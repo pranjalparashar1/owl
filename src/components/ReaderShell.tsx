@@ -14,7 +14,7 @@ import LookupDrawer, { type LookupRequest } from './LookupDrawer';
 import ReaderSettings from './ReaderSettings';
 import ChapterMenu from './ChapterMenu';
 import { ErrorScreen } from './ErrorBoundary';
-import type { OutlineItem, ReaderHandle, TapZone } from './readerTypes';
+import type { OutlineItem, ReaderHandle } from './readerTypes';
 import { BackIcon, ChevronDown, GearIcon, ScissorsIcon } from './icons';
 
 interface Props {
@@ -181,11 +181,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   clipOpen.current = !!clip;
   const blockRef = useRef(false);
   blockRef.current = pageSelect.block;
-  const onTap = useCallback((zone: TapZone) => {
+  const onTap = useCallback(() => {
     if (clipOpen.current) return; // in Clip Mode a tap picks a paragraph
     if (blockRef.current) return clearPageSelect(); // a tap puts the page highlight away
-    if (zone === 'next') return readerRef.current?.next();
-    if (zone === 'prev') return readerRef.current?.prev();
     setChrome((c) => !c);
     setSettingsOpen(false);
     setChaptersOpen(false);
@@ -401,17 +399,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               aria-valuetext={`Page ${scrubValue} of ${pageCount}`}
             />
           </div>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1 truncate text-[12px] text-muted">{scrubLabel}</div>
-            <div className="flex items-center gap-1">
-              <ToolButton label="Previous page" onClick={() => readerRef.current?.prev()}>
-                <BackIcon size={18} />
-              </ToolButton>
-              <ToolButton label="Next page" onClick={() => readerRef.current?.next()}>
-                <BackIcon size={18} className="rotate-180" />
-              </ToolButton>
-            </div>
-          </div>
+          <div className="mt-1 truncate text-[12px] text-muted">{scrubLabel}</div>
         </div>
       </footer>
 
@@ -495,16 +483,3 @@ const TITLE_MAX = 'calc(100vw - 2 * (max(16px, env(safe-area-inset-right)) + 104
 
 const barTransition = (shown: boolean) =>
   shown ? 'transform 380ms var(--ease-ios), visibility 0s' : 'transform 260ms var(--ease-ios), visibility 0s linear 260ms';
-
-function ToolButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-fg active:bg-surface-2"
-    >
-      {children}
-    </button>
-  );
-}

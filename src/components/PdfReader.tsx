@@ -5,7 +5,7 @@ import type { ReaderTheme } from '../types';
 import { PAGE_BG, isInverted, tintCanvas } from '../lib/tint';
 import { pageImageMatrices, toCanvasSpace } from '../lib/pageImages';
 import { PreviewCache, encodePreview } from '../lib/previews';
-import { tapZone, type OutlineItem, type ReaderHandle, type ReaderProps } from './readerTypes';
+import { type OutlineItem, type ReaderHandle, type ReaderProps } from './readerTypes';
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
 
 /** Zoom is a multiplier of fit-width. The default zoom (fit text) is also the furthest out. */
@@ -702,7 +702,7 @@ const PdfReader = memo(
       [numPages, locate],
     );
 
-    /** Edge taps, the arrow keys and the page buttons: one page on, or (zoomed in past the
+    /** The arrow keys: one page on, or (zoomed in past the
      * default) 85% of a screen, so no line is skipped. */
     const step = useCallback(
       (dir: 1 | -1) => {
@@ -982,8 +982,6 @@ const PdfReader = memo(
         getDocument: () => doc,
         previewUrl,
         getPageText,
-        next,
-        prev,
         zoom: stepZoom,
         getOutline: async () => {
           if (!doc) return [];
@@ -994,7 +992,7 @@ const PdfReader = memo(
         },
         prepareTheme,
       }),
-      [goToPage, previewUrl, getPageText, doc, next, prev, stepZoom, outline, prepareTheme, viaGate],
+      [goToPage, previewUrl, getPageText, doc, stepZoom, outline, prepareTheme, viaGate],
     );
 
     // ---- keyboard
@@ -1087,7 +1085,7 @@ const PdfReader = memo(
       };
     }, [zoomAt, scheduler, beginPreview, setPreview, endPreview, animatePreview]);
 
-    // ---- taps: the shell decides (edges page on and back, the centre toggles the chrome)
+    // ---- taps: the shell toggles the chrome
     const lastSelectionAt = useRef(0);
     useEffect(() => {
       const onSel = () => {
@@ -1097,11 +1095,10 @@ const PdfReader = memo(
       document.addEventListener('selectionchange', onSel);
       return () => document.removeEventListener('selectionchange', onSel);
     }, []);
-    const onClick = (e: React.MouseEvent) => {
+    const onClick = () => {
       const s = document.getSelection();
       if ((s && !s.isCollapsed) || Date.now() - lastSelectionAt.current < 500) return;
-      const rect = scrollerRef.current!.getBoundingClientRect();
-      props.onTap(tapZone(e.clientX - rect.left, rect.width));
+      props.onTap();
     };
 
     // stable so memoized pages don't re-render on every parent render

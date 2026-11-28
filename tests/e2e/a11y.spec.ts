@@ -28,7 +28,7 @@ test('icon-only controls and pages have accessible names', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
   await showChrome(page);
-  for (const name of ['Back to Library', 'Reading settings', 'Previous page', 'Next page']) {
+  for (const name of ['Back to Library', 'Reading settings']) {
     await expect(page.getByRole('button', { name })).toBeVisible();
   }
   await expect(page.getByRole('slider', { name: 'Page' })).toBeVisible();

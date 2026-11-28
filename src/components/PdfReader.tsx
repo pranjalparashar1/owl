@@ -26,6 +26,11 @@ const DETAIL_PIXELS = 5_000_000; // all tiles together; iPhone 14 at 3x: the scr
 const DETAIL_MARGIN = 0.25; // screens above and below
 const DETAIL_SIDE = 0.15; // screens left and right, when a zoomed page is wider than the screen
 const SCROLL_IDLE_MS = 140;
+/** Fling speed cap (1.9.2): past this, iOS momentum is stopped and Owl carries the glide on at
+ * this speed, slowing the way iOS does. Ordinary flicks stay native; only the hardest ones are
+ * reined in, so a fling lands on drawn pages and the reader keeps their place. */
+const FLING_CAP = 7000; // px/s
+const FLING_DECAY = 0.135; // speed left after 1 s, about iOS's normal deceleration (0.998/ms)
 const QUIET_MS = 300; // idle time before detail tiles and page-size probing run
 const PROBE_WINDOW = 20; // real page sizes are fetched for current ± this many pages
 const PROBE_BATCH = 4;
@@ -359,6 +364,8 @@ const PdfReader = memo(
     const needsRestore = useRef(true);
     /** Redraws the on-screen detail tiles once the reader is idle (set below, called on settle). */
     const refreshDetailRef = useRef<() => void>(() => {});
+    /** Tells the fling cap that the next scroll is Owl's own (a page jump, the arrow keys). */
+    const flingDisarm = useRef<() => void>(() => {});
     const zoomFocal = useRef<{ fx: number; fy: number; mx: number; my: number; page: number } | null>(null);
 
     // ---- lazy page sizes. The size table is the only thing that knows a page's size (audit M2): real
@@ -674,6 +681,87 @@ const PdfReader = memo(
       };
     }, [locate, scheduler, flushSizes]);
 
+    // ---- fling speed cap (1.9.2). A web page can't change iOS's momentum, only stop it: when a
+    // released fling runs faster than FLING_CAP, momentum is stopped (overflow hidden for one
+    // frame, the standard way to end it) and a glide takes over from FLING_CAP, decaying like
+    // iOS's own. A touch ends the glide at once. Programmatic scrolls (page jumps, arrow keys)
+    // and scrolls with the finger down are never touched.
+    useEffect(() => {
+      const el = scrollerRef.current!;
+      let touching = false;
+      let releasedAt = -1e9;
+      let prev: { t: number; top: number } | null = null;
+      let speed = 0;
+      let glide = 0;
+      const stopGlide = () => {
+        cancelAnimationFrame(glide);
+        glide = 0;
+      };
+      const startGlide = (dir: number) => {
+        // end the native momentum
+        el.style.overflowY = 'hidden';
+        void el.offsetHeight;
+        el.style.overflowY = '';
+        let v = dir * FLING_CAP;
+        let top = el.scrollTop;
+        let last = performance.now();
+        const max = el.scrollHeight - el.clientHeight;
+        const step = (t: number) => {
+          const dt = Math.min(0.05, (t - last) / 1000);
+          last = t;
+          v *= Math.pow(FLING_DECAY, dt);
+          top = Math.min(max, Math.max(0, top + v * dt));
+          el.scrollTop = top;
+          glide = Math.abs(v) > 30 && top > 0 && top < max ? requestAnimationFrame(step) : 0;
+        };
+        glide = requestAnimationFrame(step);
+      };
+      const onTouchStart = () => {
+        touching = true;
+        stopGlide();
+        prev = null;
+      };
+      const onTouchEnd = (e: TouchEvent) => {
+        if (e.touches.length) return;
+        touching = false;
+        releasedAt = performance.now();
+        prev = null;
+        speed = 0;
+      };
+      const onScroll = () => {
+        if (touching || glide) return;
+        const t = performance.now();
+        if (t - releasedAt > 3000) return; // not a fling (a jump, the arrow keys, a restore)
+        const top = el.scrollTop;
+        if (prev && t - prev.t > 4) {
+          const v = ((top - prev.top) / (t - prev.t)) * 1000;
+          speed = speed ? speed * 0.5 + v * 0.5 : v;
+          if (Math.abs(speed) > FLING_CAP) {
+            speed = 0;
+            prev = null;
+            startGlide(Math.sign(v));
+            return;
+          }
+        }
+        prev = { t, top };
+      };
+      flingDisarm.current = () => {
+        releasedAt = -1e9;
+        stopGlide();
+      };
+      el.addEventListener('touchstart', onTouchStart, { passive: true });
+      el.addEventListener('touchend', onTouchEnd, { passive: true });
+      el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+      el.addEventListener('scroll', onScroll, { passive: true });
+      return () => {
+        stopGlide();
+        el.removeEventListener('touchstart', onTouchStart);
+        el.removeEventListener('touchend', onTouchEnd);
+        el.removeEventListener('touchcancel', onTouchEnd);
+        el.removeEventListener('scroll', onScroll);
+      };
+    }, []);
+
     // ---- probe real page sizes for current ± PROBE_WINDOW, nearest first, after the current
     // page's canvas and text layer (it's an idle task). Replaces 1.1's loop over every page.
     useEffect(() => {
@@ -734,6 +822,7 @@ const PdfReader = memo(
         const behavior: ScrollBehavior =
           smooth && !prefersReducedMotion() && Math.abs(target - pageRef.current) <= 2 ? 'smooth' : 'instant';
         const { tops, heights } = geoRef.current;
+        flingDisarm.current();
         el.scrollTo({ top: padTop() + tops[target - 1] + frac * heights[target - 1] - PAD, behavior });
         if (behavior === 'instant') requestAnimationFrame(locate);
       },
@@ -747,6 +836,7 @@ const PdfReader = memo(
         const el = scrollerRef.current;
         if (!el || !numPages) return;
         const behavior: ScrollBehavior = prefersReducedMotion() ? 'instant' : 'smooth';
+        flingDisarm.current();
         if (!atDefaultRef.current) {
           el.scrollBy({ top: dir * el.clientHeight * 0.85, behavior });
           return;

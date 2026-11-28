@@ -14,8 +14,6 @@ interface Props {
   request: LookupRequest | null;
   orientation: Orientation;
   onClose: () => void;
-  /** The book's context hint ("Nvidia"): offered as a chip (never added to searches automatically). */
-  contextTag?: string;
   /** Capitalised terms near the selection on its page: one-tap chips, and they rank candidates. */
   pageTerms?: string[];
 }
@@ -35,7 +33,7 @@ const FLICK_MS = 160; // how far a release "throws" the sheet, in ms of current 
  * Side-sheet in landscape (book stays visible on the left), bottom-sheet in portrait.
  * Takes a plain query request, so any source can drive it.
  */
-export default function LookupDrawer({ request, orientation, onClose, contextTag, pageTerms }: Props) {
+export default function LookupDrawer({ request, orientation, onClose, pageTerms }: Props) {
   const open = request !== null;
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
@@ -241,10 +239,10 @@ export default function LookupDrawer({ request, orientation, onClose, contextTag
     (document.activeElement as HTMLElement | null)?.blur();
   };
 
-  // one-tap refinements: the book's context, then terms near the selection on its page
+  // one-tap refinements: the names near the selection on its page
   const chips: string[] = [];
   if (current && input.trim()) {
-    for (const t of [contextTag ?? '', ...(pageTerms ?? [])]) {
+    for (const t of pageTerms ?? []) {
       const l = t.trim().toLowerCase();
       if (l && !input.toLowerCase().includes(l) && !chips.some((c) => c.toLowerCase() === l)) chips.push(t.trim());
     }
@@ -375,7 +373,6 @@ export default function LookupDrawer({ request, orientation, onClose, contextTag
               result={rankCandidates(current.response.result, contextTerms)}
               fromCache={current.response.fromCache}
               compact={!landscape}
-              contextTag={contextTag}
               onMapOpen={() => setDetent('full')}
               onRefresh={() => run(current.query, { exactTitle: current.exactTitle, refresh: true })}
               onPickCandidate={(title) => {

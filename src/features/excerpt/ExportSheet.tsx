@@ -1,7 +1,7 @@
 /**
  * Export studio for a clip: an image (the book's own pages, or an Editorial typeset card, in any
  * theme and aspect ratio, split into a carousel when it's too tall, with tapped sentences
- * highlighted), a cropped or clean PDF, or Markdown. Loaded on demand; pdf-lib is imported only
+ * highlighted), a cropped PDF, or Markdown. Loaded on demand; pdf-lib is imported only
  * when a PDF is actually made.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +17,6 @@ import {
   originalContent,
   slideBlobs,
   type Content,
-  type Mark,
   type Ratio,
   type Slide,
   type Style,
@@ -27,7 +26,6 @@ import { canShareFile, fileName, shareFile } from './share';
 import { citationText, passageBlocks, toMarkdown, type Citation } from './text';
 
 type Format = 'image' | 'pdf' | 'markdown';
-type PdfMode = 'crop' | 'clean';
 
 interface Props {
   book: BookRecord;
@@ -55,17 +53,13 @@ const PREFS = 'owl.export.v1';
 interface Prefs {
   style: Style;
   ratio: Ratio;
-  footer: boolean;
-  mark: Mark;
 }
 function loadPrefs(): Prefs {
-  const d: Prefs = { style: 'original', ratio: 'auto', footer: true, mark: 'amber' };
+  const d: Prefs = { style: 'original', ratio: 'auto' };
   try {
     const p = JSON.parse(localStorage.getItem(PREFS) ?? '{}');
     if (p.style === 'original' || p.style === 'editorial') d.style = p.style;
     if (p.ratio === 'auto' || p.ratio === '4:5' || p.ratio === '9:16') d.ratio = p.ratio;
-    if (typeof p.footer === 'boolean') d.footer = p.footer;
-    if (p.mark === 'amber' || p.mark === 'white') d.mark = p.mark;
   } catch {
     /* storage unavailable */
   }
@@ -81,7 +75,7 @@ const RATIOS: Array<[Ratio, string]> = [
 export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust, onSave }: Props) {
   const [format, setFormat] = useState<Format>('image');
   const [prefs, setPrefs] = useState(loadPrefs);
-  const { style, ratio, footer, mark } = prefs;
+  const { style, ratio } = prefs;
   const setPref = (patch: Partial<Prefs>) =>
     setPrefs((p) => {
       const next = { ...p, ...patch };
@@ -95,7 +89,6 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
   // a dark reader exports on true black by default: #1f1f1f looks grey once it's in a chat
   const [imgTheme, setImgTheme] = useState<ReaderTheme>(theme === 'dark' ? 'black' : theme);
   const [highlights, setHighlights] = useState<ReadonlySet<number>>(new Set());
-  const [pdfMode, setPdfMode] = useState<PdfMode>('crop');
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +106,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
   }, [onClose]);
 
   // ---- image: the content is built once per style, theme and width (the slow part: rendering
-  // pages or setting type), then framed again for every footer, ratio or highlight change.
+  // pages or setting type), then framed again for every ratio or highlight change.
   const built = useRef<{ key: string; content: Promise<Content> } | null>(null);
   useEffect(
     () => () => {
@@ -140,7 +133,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
       }
       const content = await built.current.content;
       if (!alive) return;
-      const slides = frames(content, { ratio, footer: footer ? citationText(cite) : null, highlights, mark });
+      const slides = frames(content, { ratio, footer: citationText(cite), highlights });
       const hits = slides.map((sl) => sl.hits);
       const sizes = slides.map((sl) => ({ w: sl.canvas.width, h: sl.canvas.height }));
       const blobs = await slideBlobs(slides);
@@ -162,7 +155,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
     return () => {
       alive = false;
     };
-  }, [format, style, imgTheme, ratio, footer, highlights, mark, doc, range, cite, book.title, label]);
+  }, [format, style, imgTheme, ratio, highlights, doc, range, cite, book.title, label]);
   useEffect(() => setHighlights(new Set()), [style, range]);
 
   // ---- PDF and Markdown
@@ -177,14 +170,9 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
       let text: string | undefined;
       if (format === 'pdf') {
         const pdf = await import('./pdf');
-        let bytes: Uint8Array;
-        if (pdfMode === 'crop') {
-          const stored = await getBookFile(book.id);
-          if (!stored) throw new Error('The book file is missing.');
-          bytes = await pdf.exportCroppedPdf(stored.data, doc, range, cite);
-        } else {
-          bytes = await pdf.exportCleanPdf(await passageBlocks(doc, range), cite);
-        }
+        const stored = await getBookFile(book.id);
+        if (!stored) throw new Error('The book file is missing.');
+        const bytes = await pdf.exportCroppedPdf(stored.data, doc, range, cite);
         file = new File([bytes as BlobPart], fileName(book.title, label, 'pdf'), { type: 'application/pdf' });
       } else {
         text = toMarkdown(await passageBlocks(doc, range), cite);
@@ -198,7 +186,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
     return () => {
       alive = false;
     };
-  }, [format, pdfMode, doc, range, cite, book.id, book.title, label]);
+  }, [format, doc, range, cite, book.id, book.title, label]);
   useEffect(
     () => () => {
       result?.urls.forEach((u) => URL.revokeObjectURL(u));
@@ -361,58 +349,9 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-3 px-1 text-[13px]">
-                <label className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={footer}
-                    onChange={(e) => setPref({ footer: e.target.checked })}
-                    className="h-4 w-4 accent-[var(--accent)]"
-                  />
-                  Footer
-                </label>
-                <span className="min-w-0 flex-1 truncate text-right text-muted">
-                  {highlights.size ? `${highlights.size} highlighted` : 'Tap a sentence to highlight'}
-                </span>
-                <div className="flex gap-1.5" role="radiogroup" aria-label="Highlight colour">
-                  {(
-                    [
-                      ['amber', '#f5b544'],
-                      ['white', '#e7e5e4'],
-                    ] as const
-                  ).map(([id, color]) => (
-                    <button
-                      key={id}
-                      role="radio"
-                      aria-checked={mark === id}
-                      aria-label={id === 'amber' ? 'Amber' : 'White'}
-                      onClick={() => setPref({ mark: id })}
-                      className={`h-6 w-6 rounded-full ring-1 ring-line ${mark === id ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
-                      style={{ background: color }}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-          {format === 'pdf' && (
-            <div className="mt-3 space-y-2" role="radiogroup" aria-label="PDF type">
-              {(
-                [
-                  ['crop', 'Cropped pages'],
-                  ['clean', 'Clean text'],
-                ] as const
-              ).map(([id, name]) => (
-                <button
-                  key={id}
-                  role="radio"
-                  aria-checked={pdfMode === id}
-                  onClick={() => setPdfMode(id)}
-                  className={`block w-full rounded-xl px-3.5 py-2.5 text-left ring-1 ${pdfMode === id ? 'ring-2 ring-accent' : 'ring-line'}`}
-                >
-                  <div className="text-[14px] font-semibold">{name}</div>
-                </button>
-              ))}
+              <p className="px-1 text-[13px] text-muted">
+                {highlights.size ? `${highlights.size} highlighted` : 'Tap a sentence to highlight'}
+              </p>
             </div>
           )}
 

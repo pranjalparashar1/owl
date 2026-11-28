@@ -122,26 +122,3 @@ export function nearbyTerms(pageText: string, query: string, exclude: string[] =
   );
   return terms.slice(0, max).map((t) => t.label);
 }
-
-/**
- * Starting context for a book, from its PDF Subject or title: "The Nvidia Way: Jensen Huang and…"
- * → "Nvidia Way". Offered as a one-tap chip; never added to a search automatically.
- */
-export function seedContextTag(title: string, subject?: string): string {
-  const s = subject?.replace(/\s+/g, ' ').trim();
-  if (s && s.length <= 40 && s.split(' ').length <= 4) return s;
-  const main = title
-    .split(/[:–—|]| - /)[0]
-    .replace(/\s+/g, ' ')
-    .trim();
-  const words = main.split(' ').filter((w) => !isStopWord(w.replace(/[^\p{L}\p{N}]/gu, '')));
-  if (!words.length) return '';
-  return words.slice(0, 3).join(' ');
-}
-
-/** "{query} {context}" without repeating the context if the query already has it. */
-export function withContext(query: string, context?: string): string {
-  const c = context?.trim();
-  if (!c || query.toLowerCase().includes(c.toLowerCase())) return query.trim();
-  return `${query.trim()} ${c}`;
-}

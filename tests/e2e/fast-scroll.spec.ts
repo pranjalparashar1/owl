@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { closeSettings, currentPage, importAtlas, openAtlas, openSettings } from './helpers';
 
 /**
@@ -7,12 +7,6 @@ import { closeSettings, currentPage, importAtlas, openAtlas, openSettings } from
  * mounted boxes follow the fling, and the queue paints the page you land on first.
  * Chromium emulation only: iOS momentum and compositor timing still need a real iPhone.
  */
-
-async function scrollMode(page: Page) {
-  const panel = await openSettings(page);
-  await panel.getByRole('radio', { name: 'Scroll' }).click();
-  await closeSettings(page);
-}
 
 /** Share of the viewport covered by page boxes that show nothing (no canvas, no preview). */
 const blankShare = () => {
@@ -55,10 +49,9 @@ const fling = (v0: number) =>
     requestAnimationFrame(step);
   });
 
-test('a fast fling in Scroll mode shows previews, never blank pages', async ({ page }) => {
+test('a fast fling shows previews, never blank pages', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
-  await scrollMode(page);
   // previews prefetch while the reader is still (every mounted box has one, then further ahead)
   await expect
     .poll(() => page.evaluate(() => document.querySelectorAll('.pdf-page:not([style*="blob:"])').length), { timeout: 15_000 })
@@ -74,19 +67,24 @@ test('a fast fling in Scroll mode shows previews, never blank pages', async ({ p
   await expect(page.locator(`.pdf-page[data-page="${landed}"] .pdf-canvas`)).toBeAttached();
 });
 
-test('a jump in Pages mode lands on a preview at once', async ({ page }) => {
+test('a jump lands on a preview at once', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
+  // previews prefetch past the mounted boxes while the reader is still
   await expect
-    .poll(() => page.evaluate(() => document.querySelectorAll('.pdf-page[style*="blob:"]').length), { timeout: 15_000 })
-    .toBeGreaterThanOrEqual(15);
-  const shown = await page.evaluate(() => {
+    .poll(() => page.evaluate(() => document.querySelectorAll('.pdf-page:not([style*="blob:"])').length), { timeout: 15_000 })
+    .toBe(0);
+  await page.waitForTimeout(2500);
+  const shown = await page.evaluate(async () => {
     const sc = document.querySelector<HTMLElement>('.pdf-scroller')!;
-    sc.scrollLeft = sc.clientWidth * 11; // page 12, no time to render
+    const p1 = document.querySelector<HTMLElement>('.pdf-page[data-page="1"]')!;
+    const p2 = document.querySelector<HTMLElement>('.pdf-page[data-page="2"]')!;
+    sc.scrollTop += (p2.offsetTop - p1.offsetTop) * 11; // page 12, no time to render
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const box = document.querySelector<HTMLElement>('.pdf-page[data-page="12"]')!;
-    return { canvas: !!box.querySelector('.pdf-canvas'), preview: box.style.backgroundImage.includes('blob:') };
+    return { preview: box.style.backgroundImage.includes('blob:') };
   });
-  expect(shown).toEqual({ canvas: false, preview: true });
+  expect(shown).toEqual({ preview: true });
   await expect.poll(() => currentPage(page)).toBe(12);
   await expect(page.locator('.pdf-page[data-page="12"] .pdf-canvas')).toBeAttached();
 });

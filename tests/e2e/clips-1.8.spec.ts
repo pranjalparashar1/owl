@@ -84,16 +84,11 @@ async function dump(img: Locator, name: string) {
   await writeFile(`${DUMP}/${name}.png`, Buffer.from(data));
 }
 
-test('a long selection offers Clip (even with iOS-only lookup), straight to Export, and Save', async ({ page }) => {
+test('a long selection offers Clip, straight to Export, and Save', async ({ page }) => {
   await importChronicle(page);
   await openChronicle(page);
-  // iOS-only lookup: Owl shows no Look up pill, but Clip is still offered
-  const panel = await openSettings(page);
-  await panel.getByRole('radio', { name: 'iOS' }).click();
-  await page.keyboard.press('Escape');
   await goToPage(page, 5);
   await selectSpan(page, 5, 'CUDA was launched', 'Launch thousands');
-  await expect(page.getByRole('button', { name: /^Look up / })).toHaveCount(0);
   await page.getByRole('button', { name: 'Clip from selection' }).dispatchEvent('pointerdown');
   const sheet = page.getByRole('dialog', { name: 'Export p. 5' });
   await expect(sheet).toBeVisible();

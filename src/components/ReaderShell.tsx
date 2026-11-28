@@ -2,19 +2,19 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom';
 import type { BookRecord, ClipRange, ClipRecord, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
 import { getBookFile, touchBook, updateProgress } from '../db/libraryDb';
-import { nearbyTerms, seedContextTag } from '../lib/terms';
+import { nearbyTerms } from '../lib/terms';
 import { comparePoints, pointAt } from '../features/excerpt/points';
-import { clearTextSelection, restoreSelectionRange, saveSelectionRange, useTextSelection } from '../hooks/useTextSelection';
+import { clearTextSelection, useTextSelection } from '../hooks/useTextSelection';
 import { useOrientation } from '../hooks/useOrientation';
-import { usePageSelect } from '../hooks/usePageSelect';
+import { clearPageSelect, usePageSelect } from '../hooks/usePageSelect';
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
 import type { Settings } from '../lib/settings';
-import LookupPill from './LookupPill';
+import SelectionActions, { ClipPill, LookupPill } from './SelectionActions';
 import LookupDrawer, { type LookupRequest } from './LookupDrawer';
 import ReaderSettings from './ReaderSettings';
 import ChapterMenu from './ChapterMenu';
 import { ErrorScreen } from './ErrorBoundary';
-import type { OutlineItem, ReaderHandle } from './readerTypes';
+import type { OutlineItem, ReaderHandle, TapZone } from './readerTypes';
 import { BackIcon, ChevronDown, GearIcon, ScissorsIcon } from './icons';
 
 interface Props {
@@ -24,7 +24,6 @@ interface Props {
   onBack: () => void;
 }
 const SAVE_DEBOUNCE_MS = 600;
-const THUMB_W = 160; // scrubber preview render width in px (~0.04 MP)
 const THUMB_THROTTLE_MS = 70;
 const CARD_W = 132; // preview card width in CSS px
 
@@ -46,9 +45,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const readerRef = useRef<ReaderHandle>(null);
   const orientation = useOrientation();
   const selection = useTextSelection();
-  // seeded from the PDF's subject or title at import; offered as a chip in the lookup drawer
-  const contextTag = book.contextTag ?? seedContextTag(book.title);
-  const pageSelect = usePageSelect(selection.block);
+  const pageSelect = usePageSelect();
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const [chaptersOpen, setChaptersOpen] = useState(false);
   /** The theme being drawn ahead of a switch: the swatch moves at once, the screen when ready. */
@@ -106,16 +103,16 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 
   const onLocation = useCallback((loc: ReaderLocation) => setLocation(loc), []);
 
-  // ---- Clip Mode. Clipping runs in the vertical Scroll layout (so a passage can run across a
-  // page break) without changing the saved Pages/Scroll setting.
+  // ---- Clip Mode: works directly on the reader's one scroll layout (a passage can run across a
+  // page break), with no layout switch.
   const selectionRange = (): ClipRange | null => {
     const sel = document.getSelection();
     const rects = sel && sel.rangeCount ? [...sel.getRangeAt(0).getClientRects()].filter((r) => r.height > 0) : [];
     if (!rects.length) return null;
     const first = rects[0];
     const last = rects[rects.length - 1];
-    const a = pointAt(first.top + 1, first.left + first.width / 2);
-    const b = pointAt(last.bottom - 1, last.left + last.width / 2);
+    const a = pointAt(first.top + 1);
+    const b = pointAt(last.bottom - 1);
     return a && b && comparePoints(a, b) <= 0 ? { start: a, end: b } : null;
   };
   const enterClip = (initial: ClipRange | null) => {
@@ -126,8 +123,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
   /** One tap from a text selection: the Export sheet, with the selected lines already clipped. */
   const clipSelection = async () => {
-    const raw = selection.block ? pageSelect.current : selectionRange();
+    const raw = pageSelect.block ? pageSelect.range.current : selectionRange();
     clearTextSelection();
+    clearPageSelect();
     const doc = readerRef.current?.getDocument();
     if (!raw || !doc) return enterClip(raw);
     const { lineBounds } = await import('../features/excerpt/layout');
@@ -182,43 +180,34 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const clipOpen = useRef(false);
   clipOpen.current = !!clip;
   const blockRef = useRef(false);
-  blockRef.current = selection.block;
-  const onCenterTap = useCallback(() => {
+  blockRef.current = pageSelect.block;
+  const onTap = useCallback((zone: TapZone) => {
     if (clipOpen.current) return; // in Clip Mode a tap picks a paragraph
-    if (blockRef.current) return clearTextSelection(); // a tap puts the page highlight away
+    if (blockRef.current) return clearPageSelect(); // a tap puts the page highlight away
+    if (zone === 'next') return readerRef.current?.next();
+    if (zone === 'prev') return readerRef.current?.prev();
     setChrome((c) => !c);
     setSettingsOpen(false);
     setChaptersOpen(false);
   }, []);
   const onPageTurn = useCallback(() => setChrome(false), []);
 
-  // Lookup modes: 'wiki' = pill, tapping it clears the selection and opens the drawer.
-  // 'native' = no pill and we never touch the selection, so iOS's own Copy | Look Up |
-  // Translate bar is all there is. 'both' = pill too, and the selection comes back when the
-  // drawer closes so iOS's Look Up is still one tap away.
-  const mode = settings.lookupMode;
-  const savedRange = useRef<Range | null>(null);
+  // the pill clears the selection (the drawer covers the words; iOS's bar would float over it)
   const openLookup = (text: string) => {
-    savedRange.current = mode === 'both' ? saveSelectionRange() : null;
-    // the page the words are on (in Scroll mode it may not be the "current" one)
+    // the page the words are on (it may not be the "current" one)
     const node = document.getSelection()?.anchorNode;
     const el = node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
     const onPage = Number(el?.closest<HTMLElement>('.pdf-page')?.dataset.page) || locationRef.current?.page || 1;
-    clearTextSelection(); // the drawer covers the words; iOS's bar would float over it
+    clearTextSelection();
     setPageTerms([]);
     setLookupReq((r) => ({ query: text, id: (r?.id ?? 0) + 1 }));
-    // context chips: capitalised terms near the selection (pdf.js text is already parsed: fast)
+    // context chips: capitalised names near the selection (read through the reader's render gate)
     readerRef.current
       ?.getPageText(onPage)
-      .then((t) => setPageTerms(nearbyTerms(t, text, [contextTag])))
+      .then((t) => setPageTerms(nearbyTerms(t, text)))
       .catch(() => {});
   };
-  const closeLookup = useCallback(() => {
-    setLookupReq(null);
-    const r = savedRange.current;
-    savedRange.current = null;
-    if (r) requestAnimationFrame(() => restoreSelectionRange(r));
-  }, []);
+  const closeLookup = useCallback(() => setLookupReq(null), []);
 
   const readerProps = file && {
     book,
@@ -227,7 +216,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     theme: settings.theme,
     onProgressChange,
     onLocation,
-    onCenterTap,
+    onTap,
     onPageTurn,
     onError: setError,
   };
@@ -238,8 +227,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const fill = scrubMax > 1 ? ((scrubValue - 1) / (scrubMax - 1)) * 100 : 0;
   const scrubLabel = scrub !== null ? `Page ${scrub} of ${pageCount}` : (location?.label ?? '');
 
-  // ---- live scrubber preview: throttled micro-thumbnail of the page under the thumb. Only the
-  // newest request may paint; the reader cancels superseded renders, so fast drags never queue.
+  // ---- live scrubber preview: the page under the thumb, from the reader's preview cache (drawn
+  // next in line when missing). Throttled; only the newest request may paint, so drags never queue.
   const scrubRef = useRef<number | null>(null);
   scrubRef.current = scrub;
   const thumbHost = useRef<HTMLDivElement>(null);
@@ -252,9 +241,12 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     lastThumbAt.current = performance.now();
     const n = wantThumb.current;
     const seq = ++thumbSeq.current;
-    readerRef.current?.renderThumbnail(n, THUMB_W).then((c) => {
-      if (seq !== thumbSeq.current || !c || scrubRef.current === null) return;
-      thumbHost.current?.replaceChildren(c);
+    readerRef.current?.previewUrl(n).then((url) => {
+      if (seq !== thumbSeq.current || !url || scrubRef.current === null) return;
+      const img = new Image();
+      img.src = url;
+      img.alt = '';
+      thumbHost.current?.replaceChildren(img);
       thumbHost.current?.setAttribute('data-page', String(n));
     });
   }, []);
@@ -282,15 +274,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const barBase = 'fixed inset-x-0 z-30 border-line bg-chrome will-change-transform';
 
   return (
-    <div
-      className="h-dvh-safe relative w-full overflow-hidden"
-      data-lookup-mode={mode}
-      style={{ background: 'var(--reader-bg)' }}
-    >
+    <div className="h-dvh-safe relative w-full overflow-hidden" style={{ background: 'var(--reader-bg)' }}>
       <div className="absolute inset-0">
-        <Suspense fallback={null}>
-          {readerProps && <PdfReader ref={readerRef} {...readerProps} flow={clip ? 'scrolled' : settings.flow} />}
-        </Suspense>
+        <Suspense fallback={null}>{readerProps && <PdfReader ref={readerRef} {...readerProps} />}</Suspense>
       </div>
 
       {error && (
@@ -429,20 +415,16 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         </div>
       </footer>
 
-      {selection.any && !lookupReq && !clip && !exportRange && (
-        <LookupPill
-          text={mode === 'native' ? '' : selection.text}
-          orientation={orientation}
-          lift={chrome ? 76 : 0}
-          onLookup={openLookup}
-          onClip={clipSelection}
-        />
+      {(selection.any || pageSelect.block) && !lookupReq && !clip && !exportRange && (
+        <SelectionActions orientation={orientation} lift={chrome ? 76 : 0}>
+          {selection.text && <LookupPill text={selection.text} onLookup={openLookup} />}
+          <ClipPill onClip={clipSelection} />
+        </SelectionActions>
       )}
       <ReaderSettings
         open={settingsOpen}
         settings={settings}
         zoom={location?.zoom ?? 1}
-        onSettings={onSettings}
         onTheme={onTheme}
         pendingTheme={pendingTheme}
         onZoom={(dir) => readerRef.current?.zoom(dir)}
@@ -501,13 +483,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
           />
         )}
       </Suspense>
-      <LookupDrawer
-        request={lookupReq}
-        orientation={orientation}
-        onClose={closeLookup}
-        contextTag={contextTag.trim() || undefined}
-        pageTerms={pageTerms}
-      />
+      <LookupDrawer request={lookupReq} orientation={orientation} onClose={closeLookup} pageTerms={pageTerms} />
     </div>
   );
 }

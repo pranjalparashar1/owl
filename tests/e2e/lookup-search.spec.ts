@@ -37,9 +37,9 @@ test('a term only covered inside a broader article shows that section, searched 
   );
   expect(mock.requests.some((u) => /srsearch=Bumpgate&/.test(u) && u.includes('srprop=snippet|sectiontitle'))).toBe(true);
   expect(mock.requests.some((u) => u.includes('srsearch=Bumpgate Nvidia'))).toBe(false);
-  await expect(drawer.getByRole('link', { name: /Search “Bumpgate Nvidia” on Google/ })).toHaveAttribute(
+  await expect(drawer.getByRole('link', { name: /Search “Bumpgate” on Google/ })).toHaveAttribute(
     'href',
-    'https://www.google.com/search?q=Bumpgate%20Nvidia',
+    'https://www.google.com/search?q=Bumpgate',
   );
 });
 
@@ -51,10 +51,9 @@ test('context chips refine the search in one tap; not-found cards offer Google',
   await selectWord(page, 'underfill', 3);
   const drawer = await tapPill(page, 'underfill');
   await expect(drawer).toContainText('No Wikipedia article found');
-  await expect(drawer.getByRole('link', { name: /Search “underfill Nvidia” on Google/ })).toBeVisible();
+  await expect(drawer.getByRole('link', { name: /Search “underfill” on Google/ })).toBeVisible();
 
   const chips = drawer.getByRole('group', { name: 'Add context' });
-  await expect(chips.getByRole('button', { name: 'Add Nvidia to the search' })).toBeVisible();
   // nearby capitalised terms from the page itself
   await expect(chips.getByRole('button', { name: 'Add TSMC to the search' })).toBeVisible();
   await chips.getByRole('button', { name: 'Add TSMC to the search' }).click();

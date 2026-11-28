@@ -11,15 +11,15 @@ test('opens at fit text: the text column fills the screen, margins clipped', asy
   await importChronicle(page);
   await openChronicle(page);
   const geo = await page.evaluate(() => {
-    const slot = document.querySelector<HTMLElement>('.pdf-slot.is-live')!;
-    const p = slot.querySelector<HTMLElement>('.pdf-page')!;
+    const sc = document.querySelector<HTMLElement>('.pdf-scroller')!;
+    const p = sc.querySelector<HTMLElement>('.pdf-page')!;
     const spans = [...p.querySelectorAll<HTMLElement>('.textLayer span')].map((s) => s.getBoundingClientRect());
     return {
       vw: innerWidth,
       pageW: p.getBoundingClientRect().width,
       left: Math.min(...spans.map((r) => r.left)),
       right: Math.max(...spans.map((r) => r.right)),
-      overflowX: getComputedStyle(slot).overflowX,
+      overflowX: getComputedStyle(sc).overflowX,
     };
   });
   expect(geo.pageW).toBeGreaterThan(geo.vw * 1.1); // zoomed past fit width
@@ -27,7 +27,7 @@ test('opens at fit text: the text column fills the screen, margins clipped', asy
   expect(geo.right).toBeLessThan(geo.vw);
   expect(geo.left).toBeLessThan(40); // …and little margin left over
   expect(geo.vw - geo.right).toBeLessThan(40);
-  expect(geo.overflowX).toBe('hidden'); // a sideways swipe turns the page, never pans to a margin
+  expect(geo.overflowX).toBe('hidden'); // a sideways swipe never pans to a margin
 });
 
 test('a theme change swaps the visible page in the same frame as the colours', async ({ page }) => {

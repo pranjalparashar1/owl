@@ -308,23 +308,14 @@ export async function lookup(raw: string, opts: LookupOptions = {}): Promise<Loo
   const key = query.toLowerCase();
   const cached = opts.refresh ? undefined : await getCachedLookup(key).catch(() => undefined);
   const usable = cached && (cached.type === 'standard' || cached.v === LIST_VERSION);
-  if (cached && usable && Date.now() - (cached.cachedAt ?? 0) <= CACHE_TTL_MS) return fromCache(cached, key);
+  if (cached && usable && Date.now() - (cached.cachedAt ?? 0) <= CACHE_TTL_MS) return { result: cached, fromCache: true };
   try {
     return await fetchAndCache(query, key);
   } catch (e) {
     // stale copy: an old answer beats an error when offline or rate-limited
-    if (cached && (e instanceof OfflineError || e instanceof ServiceError)) return fromCache(cached, key);
+    if (cached && (e instanceof OfflineError || e instanceof ServiceError)) return { result: cached, fromCache: true };
     throw e;
   }
-}
-
-function fromCache(cached: LookupResult, key: string): LookupResponse {
-  // lists cached before 1.1.1 may still include the disambiguation page itself
-  if (cached.type === 'disambiguation' && cached.candidates) {
-    const self = cached.title.toLowerCase();
-    cached.candidates = cached.candidates.filter((c) => c.title.toLowerCase() !== self && c.title.toLowerCase() !== key);
-  }
-  return { result: cached, fromCache: true };
 }
 
 async function fetchAndCache(query: string, key: string): Promise<LookupResponse> {

@@ -3,14 +3,13 @@
  * - Dossier: several saved clips stitched into one cropped PDF behind a contents page.
  * - Cropped facsimile: the spanned pages copied from the book, each cropped to its inked part of
  *   the clip. Vector, searchable, keeps diagrams and tables, tiny.
- * - Clean text: the passage re-typeset as one continuous page, so no page break splits it.
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import type { ClipRange } from '../../types';
 import { trimSlices } from './image';
 import { spanLabel } from './layout';
-import type { Block, Citation } from './text';
+import type { Citation } from './text';
 
 function meta(out: PDFDocument, c: Citation) {
   out.setTitle(`${c.title}, ${spanLabel(c.range)}`);
@@ -156,58 +155,4 @@ function wrap(font: PDFFont, size: number, text: string, width: number) {
   }
   if (line) lines.push(line);
   return lines;
-}
-
-const plainInline = (md: string) => md.replace(/\*{1,3}([^*]+)\*{1,3}/g, '$1');
-
-export async function exportCleanPdf(blocks: Block[], c: Citation) {
-  const out = await PDFDocument.create();
-  const [regular, bold, italic] = await Promise.all([
-    out.embedFont(StandardFonts.TimesRoman),
-    out.embedFont(StandardFonts.TimesRomanBold),
-    out.embedFont(StandardFonts.TimesRomanItalic),
-  ]);
-  const W = 420;
-  const M = 44;
-  const width = W - M * 2;
-  type Run = { font: PDFFont; size: number; text: string; gapBefore: number; color?: [number, number, number] };
-  const runs: Run[] = [];
-  for (const b of blocks) {
-    const text = plainInline(b.plain);
-    if (b.kind === 'heading') runs.push({ font: bold, size: 15, text, gapBefore: runs.length ? 14 : 0 });
-    else runs.push({ font: regular, size: 12, text, gapBefore: runs.length ? (b.kind === 'item' ? 4 : 9) : 0 });
-  }
-  runs.push({
-    font: italic,
-    size: 10,
-    text: `— ${c.title}${c.author ? `, ${c.author}` : ''}, ${spanLabel(c.range)}`,
-    gapBefore: 18,
-    color: [0.4, 0.38, 0.36],
-  });
-
-  // lay out first so the single page can be exactly as tall as the passage
-  const laid: Array<{ run: Run; lines: string[] }> = runs.map((run) => ({
-    run,
-    lines: wrap(run.font, run.size, encodable(run.font, run.text), width),
-  }));
-  const lh = (r: Run) => r.size * 1.38;
-  const contentH = laid.reduce((h, l) => h + l.run.gapBefore + l.lines.length * lh(l.run), 0);
-  const H = Math.max(200, contentH + M * 2);
-  const page = out.addPage([W, H]);
-  let y = H - M;
-  for (const { run, lines } of laid) {
-    y -= run.gapBefore;
-    for (const ln of lines) {
-      y -= lh(run);
-      page.drawText(ln, {
-        x: M,
-        y: y + run.size * 0.3,
-        size: run.size,
-        font: run.font,
-        color: rgb(...(run.color ?? [0.1, 0.09, 0.08])),
-      });
-    }
-  }
-  meta(out, c);
-  return out.save();
 }

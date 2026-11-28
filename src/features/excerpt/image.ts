@@ -5,7 +5,7 @@
  */
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import type { ClipRange } from '../../types';
-import { pageLayout, slices, type PageLayout } from './layout';
+import { ENDS_SENTENCE, pageLayout, slices, type PageLayout } from './layout';
 
 /** Inked bounds of a slice, as page fractions. */
 export interface Trim {
@@ -137,8 +137,6 @@ export async function trimSlices(doc: PDFDocumentProxy, range: ClipRange): Promi
   }
   return out;
 }
-
-export const ENDS_SENTENCE = /[.!?:;"”’)\]]$/;
 
 /** Space between two stitched bands: a line gap mid-paragraph, a paragraph gap between paragraphs. */
 export function gapBetween(a: Trim, b: Trim) {

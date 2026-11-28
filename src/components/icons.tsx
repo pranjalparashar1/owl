@@ -98,23 +98,6 @@ export const RefreshIcon = (p: P) => (
     <path d="M20 11a8 8 0 0 0-14.8-4M4 4v4h4M4 13a8 8 0 0 0 14.8 4M20 20v-4h-4" />
   </svg>
 );
-export const StorageIcon = (p: P) => (
-  <svg {...base(p)}>
-    <ellipse cx="12" cy="6" rx="7" ry="2.8" />
-    <path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8" />
-  </svg>
-);
-export const ScrollIcon = (p: P) => (
-  <svg {...base(p)}>
-    <path d="M7 4h10M7 20h10M12 8v8M9 13l3 3 3-3" />
-  </svg>
-);
-export const PagesIcon = (p: P) => (
-  <svg {...base(p)}>
-    <rect x="3.5" y="5" width="7.5" height="14" rx="1" />
-    <rect x="13" y="5" width="7.5" height="14" rx="1" />
-  </svg>
-);
 
 export const ScissorsIcon = (p: P) => (
   <svg {...base(p)}>

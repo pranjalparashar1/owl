@@ -5,7 +5,7 @@
  */
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import type { ClipRange } from '../../types';
-import { pageLayout, slices, spanLabel, type Line, type PageLayout } from './layout';
+import { ENDS_SENTENCE, LIST, pageLayout, slices, spanLabel, type Line, type PageLayout } from './layout';
 
 export interface Block {
   kind: 'heading' | 'para' | 'item';
@@ -13,9 +13,6 @@ export interface Block {
   md: string;
   plain: string;
 }
-
-const LIST = /^(\d{1,3}[.)]|[•●▪◦‣*–-])\s+/;
-const ENDS_SENTENCE = /[.!?:;"”’)\]]$/;
 
 function lineMd(l: Line, heading: boolean) {
   let out = '';

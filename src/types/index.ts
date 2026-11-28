@@ -1,4 +1,4 @@
-/** Owl 1.x opens PDFs only. Records from older versions may carry another format. */
+/** Owl 1.x opens PDFs only. */
 export type BookFormat = 'pdf';
 /** `black` is the AMOLED theme: pure #000 page and chrome. */
 export type ReaderTheme = 'light' | 'sepia' | 'dark' | 'black';
@@ -14,12 +14,6 @@ export interface BookRecord {
   lastOpenedAt: number;
   coverDataUrl?: string; // Optional extracted cover thumbnail
   progress: ReadingProgress;
-  /**
-   * A one-tap refinement chip in the lookup drawer ("Nvidia") and the Google link's extra word.
-   * Seeded from the PDF's subject or title on import; books imported before 1.6.1 have none and
-   * get a seed from their title when opened. Never added to a search automatically.
-   */
-  contextTag?: string;
 }
 
 export interface ReadingProgress {
@@ -70,11 +64,6 @@ export interface ReaderLocation {
   page?: number;
   pageCount?: number;
   zoom?: number; // multiplier of fit-width (1 = 100%)
-}
-
-/** Books saved by older versions in a format this version can't open (read straight from IndexedDB). */
-export function isSupportedBook(book: { format?: unknown }): boolean {
-  return book.format === 'pdf';
 }
 
 /** A point in the book: a page and how far down it (0 = top edge, 1 = bottom edge). */

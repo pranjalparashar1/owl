@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { isSupportedBook, type BookRecord } from '../types';
+import type { BookRecord } from '../types';
 import { deleteBook, listBooks } from '../db/libraryDb';
 import { importBook } from '../services/importBook';
-import StorageSheet from './StorageSheet';
 import { useFocusTrap } from '../hooks/useFocusTrap';
-import { MoreIcon, OwlMark, PlusIcon, StorageIcon, TrashIcon } from './icons';
+import { MoreIcon, OwlMark, PlusIcon, TrashIcon } from './icons';
 
 interface Props {
   onOpen: (book: BookRecord) => void;
@@ -52,8 +51,7 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
     }, 550);
   };
   const cancel = () => window.clearTimeout(pressTimer.current);
-  const supported = isSupportedBook(book);
-  const pct = supported ? Math.round(book.progress?.percentage || 0) : 0;
+  const pct = Math.round(book.progress?.percentage || 0);
 
   return (
     <div className="group relative">
@@ -70,16 +68,11 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
           longPressed.current = true;
         }}
         onClick={() => {
-          if (longPressed.current) return;
-          // books saved by older versions in a format this one can't read: offer deletion instead
-          if (supported) onOpen();
-          else onMenu();
+          if (!longPressed.current) onOpen();
         }}
-        aria-label={supported ? `Open ${book.title}` : `${book.title}, unsupported format. Delete`}
+        aria-label={`Open ${book.title}`}
       >
-        <div
-          className={`relative aspect-[2/3] overflow-hidden ${supported ? '' : 'opacity-50 grayscale'} rounded-md bg-surface-2 shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-line transition-transform group-active:scale-[0.98]`}
-        >
+        <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-surface-2 shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-line transition-transform group-active:scale-[0.98]">
           <Cover book={book} />
           {pct > 0 && (
             <div className="absolute inset-x-0 bottom-0 h-1 bg-black/25">
@@ -90,8 +83,8 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
         <div className="mt-2 pr-7">
           <div className="text-[14px] leading-tight font-medium line-clamp-2">{book.title}</div>
           <div className="mt-0.5 text-[12px] text-muted truncate">
-            {!supported ? 'Unsupported · tap to delete' : pct > 0 ? `${pct}% read` : 'Not started'}
-            {supported && book.author ? ` · ${book.author}` : ''}
+            {pct > 0 ? `${pct}% read` : 'Not started'}
+            {book.author ? ` · ${book.author}` : ''}
           </div>
         </div>
       </button>
@@ -152,7 +145,6 @@ export default function LibraryView({ onOpen }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BookRecord | null>(null);
-  const [storageOpen, setStorageOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const refresh = () =>
@@ -205,17 +197,7 @@ export default function LibraryView({ onOpen }: Props) {
             <OwlMark size={28} />
             <h1 className="font-serif text-[21px] font-semibold tracking-tight">Owl</h1>
           </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setStorageOpen(true)}
-              className="rounded-full p-2 text-muted active:bg-surface-2"
-              aria-label="Storage"
-              title="Storage"
-            >
-              <StorageIcon size={20} />
-            </button>
-            {importButton}
-          </div>
+          {importButton}
         </div>
       </header>
 
@@ -257,7 +239,6 @@ export default function LibraryView({ onOpen }: Props) {
         )}
       </main>
 
-      {storageOpen && <StorageSheet onClose={() => setStorageOpen(false)} />}
       {pendingDelete && <ConfirmDelete book={pendingDelete} onCancel={() => setPendingDelete(null)} onConfirm={confirmDelete} />}
     </div>
   );

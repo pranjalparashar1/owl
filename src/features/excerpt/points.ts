@@ -1,18 +1,15 @@
 import type { BookPoint } from '../../types';
 
-/** Page boxes currently in the DOM (Scroll mode keeps ~17 around the current page). */
+/** Page boxes currently in the DOM (the reader keeps a window around the current page). */
 const pageBoxes = () => [...document.querySelectorAll<HTMLElement>('.pdf-page[data-page]')];
 
 /** The book point under a screen position (the nearest page if it falls between or beyond pages). */
-export function pointAt(clientY: number, clientX = window.innerWidth / 2): BookPoint | null {
+export function pointAt(clientY: number): BookPoint | null {
   let best: { el: HTMLElement; r: DOMRect; d: number } | null = null;
   for (const el of pageBoxes()) {
     const r = el.getBoundingClientRect();
     if (!r.height) continue;
-    // horizontal distance too: in Pages mode every page sits at the same height, side by side
-    const dy = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
-    const dx = clientX < r.left ? r.left - clientX : clientX > r.right ? clientX - r.right : 0;
-    const d = dy + dx;
+    const d = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
     if (!best || d < best.d) best = { el, r, d };
     if (d === 0) break;
   }

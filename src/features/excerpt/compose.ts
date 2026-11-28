@@ -9,20 +9,19 @@
  *    footer, and the chosen aspect ratio. A passage taller than one 4:5 or 9:16 frame is split at
  *    paragraph breaks into a carousel (at most MAX_SLIDES, so it fits one post on X).
  *
- * Content is built once per style/theme/ratio; changing the footer or the highlights only redraws
+ * Content is built once per style/theme/ratio; changing the ratio or the highlights only redraws
  * the frames. Every step is plain 2D canvas drawing (no ctx.filter, which iOS Safari lacks).
  */
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import { PAGE_BG, isInverted, tintCanvas } from '../../lib/tint';
 import { pageImageMatrices, toCanvasSpace } from '../../lib/pageImages';
 import type { ClipRange, ReaderTheme } from '../../types';
-import { ENDS_SENTENCE, blankFurniture, gapBetween, render, trimSlices, type Trim } from './image';
-import { boundaries, type Line, type PageLayout } from './layout';
+import { blankFurniture, gapBetween, render, trimSlices, type Trim } from './image';
+import { ENDS_SENTENCE, LIST, boundaries, type Line, type PageLayout } from './layout';
 import type { Block } from './text';
 
 export type Style = 'original' | 'editorial';
 export type Ratio = 'auto' | '4:5' | '9:16';
-export type Mark = 'amber' | 'white';
 
 export interface Rect {
   x: number;
@@ -86,8 +85,6 @@ function sentenceSpans(text: string): Array<{ a: number; b: number }> {
   }
   return out;
 }
-
-const LIST = /^(\d{1,3}[.)]|[•●▪◦‣*–-])\s+/;
 
 /** Body lines grouped into paragraphs (headings and list items on their own), as in text.ts. */
 function paragraphsOf(lines: Array<{ line: Line; layout: PageLayout; page: number }>) {
@@ -422,10 +419,9 @@ const FOOTER_INK: Record<ReaderTheme, string> = { light: '#78716c', sepia: '#7a6
 
 export interface FrameOptions {
   ratio: Ratio;
-  /** Attribution text for the footer, or null for none. */
-  footer: string | null;
+  /** Attribution text for the footer. */
+  footer: string;
   highlights: ReadonlySet<number>;
-  mark: Mark;
 }
 
 export interface Slide {
@@ -449,17 +445,11 @@ export function splitPoints(height: number, room: number, breaks: Content['break
   return cuts;
 }
 
-function paintHighlight(ctx: CanvasRenderingContext2D, theme: ReaderTheme, mark: Mark, r: Rect, pad: number) {
+function paintHighlight(ctx: CanvasRenderingContext2D, theme: ReaderTheme, r: Rect, pad: number) {
   const dark = isInverted(theme);
   ctx.save();
   ctx.globalCompositeOperation = dark ? 'screen' : 'multiply';
-  ctx.fillStyle = dark
-    ? mark === 'amber'
-      ? 'rgb(255 176 64 / 0.34)'
-      : 'rgb(255 255 255 / 0.2)'
-    : mark === 'amber'
-      ? '#ffdf86'
-      : '#e4e1dc';
+  ctx.fillStyle = dark ? 'rgb(255 176 64 / 0.34)' : '#ffdf86';
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(r.x - pad, r.y - pad * 0.4, r.w + pad * 2, r.h + pad * 0.8, pad);
   else ctx.rect(r.x - pad, r.y - pad * 0.4, r.w + pad * 2, r.h + pad * 0.8); // iOS before 16
@@ -473,7 +463,7 @@ export function frames(content: Content, opts: FrameOptions): Slide[] {
   const c = content.canvas;
   const m = Math.round(W * MARGIN);
   const fontPx = Math.round(W * 0.019);
-  const footerH = opts.footer ? Math.round(fontPx * 3) : 0;
+  const footerH = Math.round(fontPx * 3);
   const vm = opts.ratio === '9:16' ? Math.round(fixedH * STORY_SAFE) : m;
   const room = fixedH ? fixedH - vm * 2 - footerH : Infinity;
 
@@ -514,31 +504,27 @@ export function frames(content: Content, opts: FrameOptions): Slide[] {
         if (mid < a || mid >= b) continue;
         const rr = { x: x0 + r.x * f, y: y0 + (r.y - a) * f, w: r.w * f, h: r.h * f };
         hits.push({ id: s.id, ...rr });
-        if (opts.highlights.has(s.id)) paintHighlight(ctx, content.theme, opts.mark, rr, rr.h * 0.14);
+        if (opts.highlights.has(s.id)) paintHighlight(ctx, content.theme, rr, rr.h * 0.14);
       }
     }
-    if (opts.footer || n > 1) {
-      const fy = H - (fixedH ? vm : m) - footerH + fontPx * 0.6;
-      const ink = FOOTER_INK[content.theme];
-      ctx.font = `${content.style === 'editorial' ? 'italic ' : ''}${fontPx}px ${SERIF}`;
-      ctx.textBaseline = 'middle';
-      const counter = n > 1 ? `${i + 1}/${n}` : '';
-      const counterW = counter ? ctx.measureText(counter).width + fontPx : 0;
-      if (opts.footer) {
-        ctx.fillStyle = FOOTER_RULE[content.theme];
-        ctx.fillRect(m, fy, W - m * 2, Math.max(1, Math.round(W / 1000)));
-        ctx.fillStyle = ink;
-        let text = opts.footer;
-        const maxW = W - m * 2 - counterW;
-        while (ctx.measureText(text).width > maxW && text.length > 8) text = `${text.slice(0, -2).trimEnd()}…`;
-        ctx.fillText(text, m, fy + footerH / 2);
-      }
-      if (counter) {
-        ctx.fillStyle = ink;
-        ctx.textAlign = 'right';
-        ctx.fillText(counter, W - m, opts.footer ? fy + footerH / 2 : H - m / 2);
-        ctx.textAlign = 'left';
-      }
+    const fy = H - (fixedH ? vm : m) - footerH + fontPx * 0.6;
+    const ink = FOOTER_INK[content.theme];
+    ctx.font = `${content.style === 'editorial' ? 'italic ' : ''}${fontPx}px ${SERIF}`;
+    ctx.textBaseline = 'middle';
+    const counter = n > 1 ? `${i + 1}/${n}` : '';
+    const counterW = counter ? ctx.measureText(counter).width + fontPx : 0;
+    ctx.fillStyle = FOOTER_RULE[content.theme];
+    ctx.fillRect(m, fy, W - m * 2, Math.max(1, Math.round(W / 1000)));
+    ctx.fillStyle = ink;
+    let text = opts.footer;
+    const maxW = W - m * 2 - counterW;
+    while (ctx.measureText(text).width > maxW && text.length > 8) text = `${text.slice(0, -2).trimEnd()}…`;
+    ctx.fillText(text, m, fy + footerH / 2);
+    if (counter) {
+      ctx.fillStyle = ink;
+      ctx.textAlign = 'right';
+      ctx.fillText(counter, W - m, fy + footerH / 2);
+      ctx.textAlign = 'left';
     }
     slides.push({ canvas: out, hits });
   }

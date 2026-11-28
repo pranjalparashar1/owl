@@ -34,14 +34,18 @@ const FLING_DECAY = 0.135; // speed left after 1 s, about iOS's normal decelerat
 const QUIET_MS = 300; // idle time before detail tiles and page-size probing run
 const PROBE_WINDOW = 20; // real page sizes are fetched for current ± this many pages
 const PROBE_BATCH = 4;
-const MOUNT_AROUND = 8; // Scroll mode keeps current ± this many page boxes in the DOM
+/** Page canvases are kept for this many screens ahead of the reader and behind (1.9.3). */
+const LIVE_AHEAD = 6;
+const LIVE_BEHIND = 2;
+const MOUNT_AROUND = 10; // Scroll mode keeps current ± this many page boxes in the DOM
 const MOUNT_LEAD = 3; // while scrolling, the mounted window is centred this many pages ahead
 /** Previews: small JPEGs of each page, painted as the page box's background the moment it
  * appears, so a fling shows real (soft) pages instead of blank ones until the canvas lands. */
-const PREVIEW_W = 480; // px wide: ≈ 45–90 KB as JPEG (240 in 1.8.1, 320 in 1.8.9: blocky on a 3x screen)
-const PREVIEW_CACHE = 160; // ≈ 7–14 MB of blobs worst case
-const PREVIEW_AHEAD = 40; // idle prefetch covers this many pages in the reading direction…
-const PREVIEW_BEHIND = 15; // …and this many behind
+const PREVIEW_W = 720; // px wide: ≈ 90–150 KB as JPEG; about the page's width in CSS px × 1.5, so a stand-in
+// reads as soft rather than blocky on a 3x screen (240 in 1.8.1, 320 in 1.8.9, 480 in 1.9.0)
+const PREVIEW_CACHE = 120; // ≈ 11–18 MB of blobs worst case
+const PREVIEW_AHEAD = 30; // idle prefetch covers this many pages in the reading direction…
+const PREVIEW_BEHIND = 10; // …and this many behind (thumbs cover the rest of the book)
 const PREVIEW_BATCH = 1; // per idle task, so a touch never waits long on the main thread
 /** Thumbs (1.9.1): a tiny JPEG of *every* page, kept in IndexedDB per book and theme, painted
  * under the pages so no fling, however long, shows a blank page. Previews cover only the pages
@@ -543,9 +547,10 @@ const PdfReader = memo(
       const frac = (top - tops[a]) / Math.max(1, heights[a]);
       if (Math.abs(el.scrollTop - lastPosRef.current) > 4) dirRef.current = el.scrollTop > lastPosRef.current ? 1 : -1;
       lastPosRef.current = el.scrollTop;
-      // visible range plus lookahead, leaning the way the reader last moved: 3 screens ahead, 1 behind
-      const above = dirRef.current > 0 ? 1 : 3;
-      const below = dirRef.current > 0 ? 3 : 1;
+      // visible range plus lookahead, leaning the way the reader last moved (1.9.3: 6 screens ahead,
+      // 2 behind, was 3 and 1, so a quick flick lands on drawn pages instead of stand-ins)
+      const above = dirRef.current > 0 ? LIVE_BEHIND : LIVE_AHEAD;
+      const below = dirRef.current > 0 ? LIVE_AHEAD : LIVE_BEHIND;
       let first = a;
       while (first > 0 && tops[first] > top - el.clientHeight * above) first--;
       let last = a;
@@ -1135,7 +1140,7 @@ const PdfReader = memo(
       };
     }, [doc, numPages, page, theme, book.id, thumbsLoaded, drawSmall, storeThumb, saveThumbs, scheduler]);
 
-    /** The scrubber's preview of page `n` (audit M3: the same 480 px previews a fling shows). A
+    /** The scrubber's preview of page `n` (audit M3: the same 720 px previews a fling shows). A
      * missing one is drawn next in line; a newer request replaces one still waiting (null). */
     const scrubWaiting = useRef<((url: string | null) => void) | null>(null);
     const previewUrl = useCallback(

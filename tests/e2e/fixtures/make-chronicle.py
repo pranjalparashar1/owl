@@ -1,4 +1,4 @@
-"""Regenerates chronicle.pdf, the X-Ray and Clip & Export fixture: 12 A5 pages of flowing prose
+"""Regenerates chronicle.pdf, the lookup and Clip & Export fixture: 12 A5 pages of flowing prose
 with named people, places, organisations and coined terms ("Bumpgate", "CUDA"), a running header
 and page numbers (for the stitcher's void removal), headings in bold, a numbered list, and a
 paragraph that runs from the bottom of page 5 onto page 6 with a hyphenated line break, and a

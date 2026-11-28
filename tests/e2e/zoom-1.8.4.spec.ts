@@ -4,7 +4,7 @@ import { closeSettings, importChronicle, openChronicle, openSettings, showChrome
 /**
  * 1.8.4: every book opens at the default zoom (fit text inside the safe area), which is also the
  * furthest out; in landscape the text clears the Dynamic Island; a pinch scales one layer and
- * holds the render queue; X-Ray's IndexedDB store is deleted without touching anything else.
+ * holds the render queue; the old 1.6.1 index store (X-Ray, now Perch: docs/Perch.md) is deleted without touching anything else.
  * Chromium emulation: frame rate on a ProMotion iPhone and the real island need a device.
  */
 
@@ -153,7 +153,7 @@ test.describe('landscape with a Dynamic Island', () => {
   });
 });
 
-test('upgrading deletes the X-Ray store and keeps books, files, lookups and clips', async ({ page }) => {
+test('upgrading deletes the old index store and keeps books, files, lookups and clips', async ({ page }) => {
   await importChronicle(page);
   await openChronicle(page);
   await showChrome(page);

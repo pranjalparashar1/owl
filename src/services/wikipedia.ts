@@ -1,6 +1,5 @@
 import type { LookupCandidate, LookupResult, MarkedText } from '../types';
 import { getCachedLookup, putCachedLookup } from '../db/libraryDb';
-import { withContext } from '../lib/terms';
 
 const REST = 'https://en.wikipedia.org/api/rest_v1/page/summary/';
 const ACTION = 'https://en.wikipedia.org/w/api.php';
@@ -294,55 +293,29 @@ export interface LookupOptions {
   exactTitle?: boolean;
   /** Bypass the saved copy and overwrite it. */
   refresh?: boolean;
-  /**
-   * An extra search word ("Nvidia"), tried only when the word alone finds nothing. The reader no
-   * longer passes the book's context here: a title like "The Gathering Storm" matches unrelated
-   * articles. It's offered as a chip instead, and the page's own terms rank the results.
-   */
-  context?: string;
 }
 
 /**
  * Lookup pipeline: normalize → IndexedDB cache → REST summary → disambiguation page's own links,
  * or (404) MediaWiki search, which gives either a matching section inside a broader article or a
  * list of candidates. Lists come back unranked: `rankCandidates` orders them for the page.
- *
- * Exact articles are cached under the query alone (they don't depend on the book). Results that
- * used a `context` are cached per context.
+ * Nothing about the book is added to the search (a title like "The Gathering Storm" matches
+ * unrelated articles), so every result is cached under the query alone.
  */
 export async function lookup(raw: string, opts: LookupOptions = {}): Promise<LookupResponse> {
   const query = opts.exactTitle ? raw.trim() : normalizeQuery(raw);
   if (!query) throw new Error('Nothing to look up.');
   const key = query.toLowerCase();
-  const context = opts.exactTitle ? undefined : contextFor(query, opts.context);
-  const ctxKey = context ? `${key}|${context.toLowerCase()}` : key;
-
-  let cached: LookupResult | undefined;
-  if (!opts.refresh) {
-    const plain = await getCachedLookup(key).catch(() => undefined);
-    // a plain-key list or section result came from a context-free search: with a context, look again
-    cached = !context || plain?.type === 'standard' ? plain : await getCachedLookup(ctxKey).catch(() => undefined);
-    if (!cached && plain) cached = plain; // used only if fetching fails (offline)
-  }
-  const usable =
-    cached &&
-    (cached.type === 'standard' || cached.v === LIST_VERSION) &&
-    (!context || cached.type === 'standard' || (cached.context ?? '') === context);
+  const cached = opts.refresh ? undefined : await getCachedLookup(key).catch(() => undefined);
+  const usable = cached && (cached.type === 'standard' || cached.v === LIST_VERSION);
   if (cached && usable && Date.now() - (cached.cachedAt ?? 0) <= CACHE_TTL_MS) return fromCache(cached, key);
   try {
-    return await fetchAndCache(query, key, context, ctxKey);
+    return await fetchAndCache(query, key);
   } catch (e) {
-    // stale or context-less copy: an old answer beats an error when offline or rate-limited
+    // stale copy: an old answer beats an error when offline or rate-limited
     if (cached && (e instanceof OfflineError || e instanceof ServiceError)) return fromCache(cached, key);
     throw e;
   }
-}
-
-/** The context hint, unless it's empty or already part of the query. */
-function contextFor(query: string, context?: string) {
-  const c = context?.trim();
-  if (!c) return undefined;
-  return withContext(query, c) === query ? undefined : c;
 }
 
 function fromCache(cached: LookupResult, key: string): LookupResponse {
@@ -354,7 +327,7 @@ function fromCache(cached: LookupResult, key: string): LookupResponse {
   return { result: cached, fromCache: true };
 }
 
-async function fetchAndCache(query: string, key: string, context: string | undefined, ctxKey: string): Promise<LookupResponse> {
+async function fetchAndCache(query: string, key: string): Promise<LookupResponse> {
   const summary = await fetchSummary(query);
   if (summary && summary.type !== 'disambiguation') {
     const result = toStandard(query, summary);
@@ -364,7 +337,7 @@ async function fetchAndCache(query: string, key: string, context: string | undef
 
   const save = async (result: LookupResult) => {
     const r = { ...result, v: LIST_VERSION };
-    await putCachedLookup(ctxKey, r).catch(() => {});
+    await putCachedLookup(key, r).catch(() => {});
     return { result: r, fromCache: false };
   };
 
@@ -381,17 +354,12 @@ async function fetchAndCache(query: string, key: string, context: string | undef
         extract: '',
         type: 'disambiguation',
         candidates: senses,
-        context,
         cachedAt: Date.now(),
       });
     }
   }
 
-  // Search the word alone first; the extra context word only if that finds nothing.
-  let hits = await searchHits(query);
-  if (context && hits.length === 0) {
-    hits = await searchHits(withContext(query, context));
-  }
+  const hits = await searchHits(query);
   const candidates = toCandidates(hits, isDisambig ? (summary?.title?.toLowerCase() ?? key) : undefined);
 
   // A lowercase or slightly-off query ("blenheim palace") 404s on the REST API but its top
@@ -417,14 +385,13 @@ async function fetchAndCache(query: string, key: string, context: string | undef
       section: { title: top.sectiontitle, snippet: markSnippet(top.snippet) },
       pageUrl: sectionUrl(top.title, top.sectiontitle),
       candidates: candidates.filter((c) => c.title !== top.title || c.section !== top.sectiontitle),
-      context,
       cachedAt: Date.now(),
     });
   }
 
   if (candidates.length === 0) {
     return {
-      result: { query, title: query, extract: '', type: 'not_found', context, cachedAt: Date.now() },
+      result: { query, title: query, extract: '', type: 'not_found', cachedAt: Date.now() },
       fromCache: false,
     };
   }
@@ -436,7 +403,6 @@ async function fetchAndCache(query: string, key: string, context: string | undef
     extract: '',
     type: 'disambiguation',
     candidates,
-    context,
     cachedAt: Date.now(),
   });
 }

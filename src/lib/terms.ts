@@ -125,7 +125,7 @@ export function nearbyTerms(pageText: string, query: string, exclude: string[] =
 
 /**
  * Starting context for a book, from its PDF Subject or title: "The Nvidia Way: Jensen Huang and…"
- * → "Nvidia Way". Readers can edit it; it's just a hint appended to searches.
+ * → "Nvidia Way". Offered as a one-tap chip; never added to a search automatically.
  */
 export function seedContextTag(title: string, subject?: string): string {
   const s = subject?.replace(/\s+/g, ' ').trim();

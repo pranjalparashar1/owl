@@ -73,8 +73,9 @@ export function encodeJpeg(source: HTMLCanvasElement, width: number, quality: nu
   });
 }
 
-/** `encodeJpeg` as a blob URL, at preview quality (0.72 rang visibly around light text on Black). */
+/** `encodeJpeg` as a blob URL, at preview quality (0.72 rang visibly around light text on Black;
+ * 0.85 since 1.9.3, so letters keep their edges). */
 export async function encodePreview(source: HTMLCanvasElement, width: number): Promise<string | null> {
-  const blob = await encodeJpeg(source, width, 0.8);
+  const blob = await encodeJpeg(source, width, 0.85);
   return blob ? URL.createObjectURL(blob) : null;
 }

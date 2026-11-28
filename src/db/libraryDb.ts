@@ -6,14 +6,25 @@ interface OwlDB extends DBSchema {
   files: { key: string; value: { bookId: string; data: ArrayBuffer; name: string; type: string } };
   lookupCache: { key: string; value: LookupResult & { key: string; usedAt?: number } };
   clips: { key: string; value: ClipRecord; indexes: { bookId: string } };
+  /** 1.9.1: a small stand-in image of every page, per theme, so a fling never shows a blank page. */
+  thumbs: { key: string; value: ThumbRecord; indexes: { bookId: string; bookTheme: [string, string] } };
+}
+
+export interface ThumbRecord {
+  key: string; // `${bookId}|${theme}|${page}`
+  bookId: string;
+  theme: string;
+  page: number;
+  blob: Blob;
 }
 
 let dbPromise: Promise<IDBPDatabase<OwlDB>> | null = null;
 
 function db() {
   // v1: books, files, lookupCache. v3 (1.7): clips. v4 (1.8.4): deletes the 1.6.1 page-index store
-  // left by older installs (see docs/Perch.md). Books, files, saved lookups and clips are never touched.
-  dbPromise ??= openDB<OwlDB>('owlreader', 4, {
+  // left by older installs (see docs/Perch.md). v5 (1.9.1): page thumbs. Books, files, saved
+  // lookups and clips are never touched.
+  dbPromise ??= openDB<OwlDB>('owlreader', 5, {
     upgrade(d, oldVersion) {
       if (oldVersion < 1) {
         d.createObjectStore('books', { keyPath: 'id' });
@@ -21,6 +32,11 @@ function db() {
         d.createObjectStore('lookupCache', { keyPath: 'key' });
       }
       if (oldVersion < 3) d.createObjectStore('clips', { keyPath: 'id' }).createIndex('bookId', 'bookId');
+      if (oldVersion < 5) {
+        const t = d.createObjectStore('thumbs', { keyPath: 'key' });
+        t.createIndex('bookId', 'bookId');
+        t.createIndex('bookTheme', ['bookId', 'theme']);
+      }
       // idb's typed schema no longer knows the store, hence the cast
       if ((d.objectStoreNames as DOMStringList).contains('bookIndex'))
         (d as unknown as IDBDatabase).deleteObjectStore('bookIndex');
@@ -58,12 +74,14 @@ export async function getBookFile(bookId: string) {
 export async function deleteBook(bookId: string) {
   const d = await db();
   // one transaction: a book never outlives its file or its clips
-  const tx = d.transaction(['books', 'files', 'clips'], 'readwrite');
+  const tx = d.transaction(['books', 'files', 'clips', 'thumbs'], 'readwrite');
   const clipKeys = await tx.objectStore('clips').index('bookId').getAllKeys(bookId);
+  const thumbKeys = await tx.objectStore('thumbs').index('bookId').getAllKeys(bookId);
   await Promise.all([
     tx.objectStore('books').delete(bookId),
     tx.objectStore('files').delete(bookId),
     ...clipKeys.map((k) => tx.objectStore('clips').delete(k)),
+    ...thumbKeys.map((k) => tx.objectStore('thumbs').delete(k)),
     tx.done,
   ]);
 }
@@ -131,4 +149,23 @@ export function requestPersistentStorage() {
   if (persistRequested) return;
   persistRequested = true;
   navigator.storage?.persist?.().catch(() => {});
+}
+
+/** Every stored page thumb of a book in one theme (1.9.1). */
+export async function getThumbs(bookId: string, theme: string): Promise<ThumbRecord[]> {
+  try {
+    return await (await db()).getAllFromIndex('thumbs', 'bookTheme', [bookId, theme]);
+  } catch {
+    return [];
+  }
+}
+
+export async function putThumbs(records: ThumbRecord[]) {
+  if (!records.length) return;
+  try {
+    const tx = (await db()).transaction('thumbs', 'readwrite');
+    await Promise.all([...records.map((r) => tx.store.put(r)), tx.done]);
+  } catch {
+    /* storage full or unavailable: thumbs are only a speed-up */
+  }
 }

@@ -232,7 +232,9 @@ test('upgrading deletes the old index store and keeps books, files, lookups and 
         };
       }),
   );
-  expect(after.version).toBe(4);
-  expect(after.stores.sort()).toEqual(['books', 'clips', 'files', 'lookupCache']);
-  expect(after.counts).toEqual({ books: 1, clips: 1, files: 1, lookupCache: 1 });
+  // v5 (1.9.1) adds page thumbs; how many are drawn by now depends on timing
+  expect(after.version).toBe(5);
+  expect(after.stores.sort()).toEqual(['books', 'clips', 'files', 'lookupCache', 'thumbs']);
+  const { thumbs: _thumbs, ...kept } = after.counts;
+  expect(kept).toEqual({ books: 1, clips: 1, files: 1, lookupCache: 1 });
 });

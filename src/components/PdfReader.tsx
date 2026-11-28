@@ -4,7 +4,8 @@ import { pageTextFromItems } from '../lib/terms';
 import type { ReaderTheme } from '../types';
 import { PAGE_BG, isInverted, tintCanvas } from '../lib/tint';
 import { pageImageMatrices, toCanvasSpace } from '../lib/pageImages';
-import { PreviewCache, encodePreview } from '../lib/previews';
+import { PreviewCache, encodeJpeg, encodePreview } from '../lib/previews';
+import { getThumbs, putThumbs, type ThumbRecord } from '../db/libraryDb';
 import { type OutlineItem, type ReaderHandle, type ReaderProps } from './readerTypes';
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
 
@@ -37,6 +38,13 @@ const PREVIEW_CACHE = 160; // ≈ 7–14 MB of blobs worst case
 const PREVIEW_AHEAD = 40; // idle prefetch covers this many pages in the reading direction…
 const PREVIEW_BEHIND = 15; // …and this many behind
 const PREVIEW_BATCH = 1; // per idle task, so a touch never waits long on the main thread
+/** Thumbs (1.9.1): a tiny JPEG of *every* page, kept in IndexedDB per book and theme, painted
+ * under the pages so no fling, however long, shows a blank page. Previews cover only the pages
+ * near the reader; a few fast flings in a row outran them. */
+const THUMB_W = 200; // px wide: ≈ 5–10 KB each, ~4 MB for a 500-page book
+const THUMB_Q = 0.6;
+const THUMB_BATCH = 3; // per idle task
+const THUMB_SAVE_EVERY = 24; // thumbs per IndexedDB write
 
 /** Fit text: the text column fills the safe area (clear of the Dynamic Island and the rounded
  * corners in landscape), with this much space each side (CSS px). */
@@ -491,16 +499,18 @@ const PdfReader = memo(
     const geo = useMemo(() => {
       const n = sizes.length;
       const heights = new Array<number>(n);
+      const widths = new Array<number>(n);
       const tops = new Array<number>(n + 1);
       let maxW = 0;
       tops[0] = 0;
       for (let i = 0; i < n; i++) {
         const s = scaleOf(i);
         heights[i] = Math.floor(sizes[i].h * s);
-        maxW = Math.max(maxW, Math.floor(sizes[i].w * s));
+        widths[i] = Math.floor(sizes[i].w * s);
+        maxW = Math.max(maxW, widths[i]);
         tops[i + 1] = tops[i] + heights[i] + GAP;
       }
-      return { heights, tops, maxW };
+      return { heights, widths, tops, maxW };
     }, [sizes, scaleOf]);
     const geoRef = useRef(geo);
     geoRef.current = geo;
@@ -846,6 +856,68 @@ const PdfReader = memo(
       const cache = previews.current;
       return () => cache.clear();
     }, [doc]);
+    // ---- thumbs (1.9.1): every page, persisted, painted by the ghost column under the pages
+    const thumbs = useRef(new Map<number, string>());
+    const thumbFor = useRef('');
+    const unsaved = useRef<ThumbRecord[]>([]);
+    const [thumbTick, setThumbTick] = useState(0);
+    const thumbFlush = useRef(0);
+    /** Re-renders the ghost column at most every 400 ms, and never mid-scroll (a re-render then
+     * would cost the main thread a frame). */
+    const bumpThumbs = useCallback(() => {
+      if (thumbFlush.current) return;
+      const tryFlush = () => {
+        if (scheduler.scrolling || scheduler.held) {
+          thumbFlush.current = window.setTimeout(tryFlush, 400);
+          return;
+        }
+        thumbFlush.current = 0;
+        setThumbTick((t) => t + 1);
+      };
+      thumbFlush.current = window.setTimeout(tryFlush, 400);
+    }, [scheduler]);
+    const saveThumbs = useCallback(() => {
+      const batch = unsaved.current;
+      unsaved.current = [];
+      void putThumbs(batch);
+    }, []);
+    const storeThumb = useCallback(
+      async (n: number, source: HTMLCanvasElement, forTheme: ReaderTheme) => {
+        const key = `${book.id}|${forTheme}`;
+        if (thumbFor.current !== key || thumbs.current.has(n) || !source.width) return;
+        const blob = await encodeJpeg(source, THUMB_W, THUMB_Q);
+        if (!blob || thumbFor.current !== key || thumbs.current.has(n)) return;
+        thumbs.current.set(n, URL.createObjectURL(blob));
+        unsaved.current.push({ key: `${key}|${n}`, bookId: book.id, theme: forTheme, page: n, blob });
+        if (unsaved.current.length >= THUMB_SAVE_EVERY) saveThumbs();
+        bumpThumbs();
+      },
+      [book.id, bumpThumbs, saveThumbs],
+    );
+    // load the stored thumbs for this book and theme; then draw the missing ones while idle
+    const [thumbsLoaded, setThumbsLoaded] = useState('');
+    useEffect(() => {
+      const key = `${book.id}|${theme}`;
+      const map = thumbs.current;
+      thumbFor.current = key;
+      let cancelled = false;
+      getThumbs(book.id, theme).then((rows) => {
+        if (cancelled) return;
+        for (const r of rows) if (!map.has(r.page)) map.set(r.page, URL.createObjectURL(r.blob));
+        setThumbsLoaded(key);
+        setThumbTick((t) => t + 1);
+      });
+      return () => {
+        cancelled = true;
+        saveThumbs();
+        for (const u of map.values()) URL.revokeObjectURL(u);
+        map.clear();
+        thumbFor.current = '';
+        window.clearTimeout(thumbFlush.current);
+        thumbFlush.current = 0;
+      };
+    }, [book.id, theme, saveThumbs]);
+
     const storePreview = useCallback(async (n: number, source: HTMLCanvasElement, forTheme: ReaderTheme) => {
       if (previews.current.has(n) || !source.width) return;
       const url = await encodePreview(source, PREVIEW_W);
@@ -859,22 +931,25 @@ const PdfReader = memo(
     /** A page's first pass doubles as its preview: downscaled and encoded later, in idle time. */
     const onPainted = useCallback(
       (n: number, canvas: () => HTMLCanvasElement | null, forTheme: ReaderTheme) => {
-        if (previews.current.has(n)) return;
+        if (previews.current.has(n) && thumbs.current.has(n)) return;
         scheduler.requestIdle(`enc${n}`, 11, async () => {
           const c = canvas();
-          if (c && forTheme === propsRef.current.theme) await storePreview(n, c, forTheme);
+          if (!c || forTheme !== propsRef.current.theme) return;
+          await storeThumb(n, c, forTheme);
+          await storePreview(n, c, forTheme);
         });
       },
-      [scheduler, storePreview],
+      [scheduler, storePreview, storeThumb],
     );
-    const renderPreview = useCallback(
-      async (n: number) => {
-        if (!doc || previews.current.has(n)) return;
+    /** The page drawn small (`width` px), in the current theme; null if the theme changed meanwhile. */
+    const drawSmall = useCallback(
+      async (n: number, width: number): Promise<HTMLCanvasElement | null> => {
+        if (!doc) return null;
         const forTheme = propsRef.current.theme;
         const p = await doc.getPage(n);
-        // a preview needs no size from the table, and never writes one (sizes come from probes only)
+        // needs no size from the table, and never writes one (sizes come from probes only)
         const unit = p.getViewport({ scale: 1 });
-        const vp = p.getViewport({ scale: PREVIEW_W / unit.width });
+        const vp = p.getViewport({ scale: width / unit.width });
         let canvas = document.createElement('canvas');
         canvas.width = Math.round(vp.width);
         canvas.height = Math.round(vp.height);
@@ -883,15 +958,29 @@ const PdfReader = memo(
           await task.promise;
         } catch {
           canvas.width = 0;
-          return;
+          return null;
         }
-        if (forTheme !== propsRef.current.theme) return void (canvas.width = 0);
+        if (forTheme !== propsRef.current.theme) {
+          canvas.width = 0;
+          return null;
+        }
         const imgs = isInverted(forTheme) ? toCanvasSpace(await pageImageMatrices(p, task), vp.transform) : [];
         canvas = tintCanvas(canvas, forTheme, imgs);
+        return canvas;
+      },
+      [doc],
+    );
+    const renderPreview = useCallback(
+      async (n: number) => {
+        if (!doc || previews.current.has(n)) return;
+        const forTheme = propsRef.current.theme;
+        const canvas = await drawSmall(n, PREVIEW_W);
+        if (!canvas) return;
+        await storeThumb(n, canvas, forTheme);
         await storePreview(n, canvas, forTheme);
         canvas.width = 0;
       },
-      [doc, storePreview],
+      [doc, drawSmall, storePreview, storeThumb],
     );
     useEffect(() => {
       if (!doc || !numPages) return;
@@ -924,6 +1013,37 @@ const PdfReader = memo(
         scheduler.cancelIdle('preview');
       };
     }, [doc, numPages, page, theme, renderPreview, scheduler]);
+
+    // thumbs for the whole book, nearest the reader first, in idle time (ahead of the big previews:
+    // a blank page is worse than a soft one)
+    useEffect(() => {
+      if (!doc || !numPages || thumbsLoaded !== `${book.id}|${theme}`) return;
+      let cancelled = false;
+      const pending = () => {
+        const out: number[] = [];
+        for (let d = 0; d < numPages && out.length < THUMB_BATCH; d++)
+          for (const n of d ? [page + d, page - d] : [page])
+            if (n >= 1 && n <= numPages && !thumbs.current.has(n) && out.length < THUMB_BATCH) out.push(n);
+        return out;
+      };
+      const step = async () => {
+        for (const n of pending()) {
+          if (cancelled) return;
+          const c = await drawSmall(n, THUMB_W).catch(() => null);
+          if (!c) continue;
+          await storeThumb(n, c, theme);
+          c.width = 0;
+        }
+        if (cancelled) return;
+        if (pending().length) scheduler.requestIdle('thumbs', 11.5, step);
+        else saveThumbs();
+      };
+      if (pending().length) scheduler.requestIdle('thumbs', 11.5, step);
+      return () => {
+        cancelled = true;
+        scheduler.cancelIdle('thumbs');
+      };
+    }, [doc, numPages, page, theme, book.id, thumbsLoaded, drawSmall, storeThumb, saveThumbs, scheduler]);
 
     /** The scrubber's preview of page `n` (audit M3: the same 480 px previews a fling shows). A
      * missing one is drawn next in line; a newer request replaces one still waiting (null). */
@@ -1310,7 +1430,7 @@ const PdfReader = memo(
             scale={scaleOf(i)}
             active={isActive(n)}
             theme={theme}
-            preview={previews.current.get(n)}
+            preview={previews.current.get(n) ?? thumbs.current.get(n)}
             scheduler={scheduler}
             onPainted={onPainted}
             prepared={prepared.current}
@@ -1321,24 +1441,15 @@ const PdfReader = memo(
 
     // Spacers look like a column of blank pages, so a fast fling past the mounted boxes still
     // shows pages (exact for uniform PDFs, close enough for mixed ones until it settles).
-    const spacer = (height: number) => {
-      if (!ready || height <= 0) return null;
-      const { w, h } = cssSize(0);
-      const bg = PAGE_BG[theme];
-      const shift = fitShift(w);
-      return (
-        <div
-          aria-hidden
-          className="pdf-spacer"
-          style={{
-            height,
-            backgroundImage: `repeating-linear-gradient(to bottom, ${bg} 0, ${bg} ${h}px, transparent ${h}px, transparent ${h + GAP}px)`,
-            backgroundSize: `${w}px 100%`,
-            backgroundPosition: shift !== undefined ? `${shift}px top` : undefined,
-          }}
-        />
-      );
-    };
+    // Spacers hold the scroll length of the unmounted pages; the ghost column under them draws
+    // those pages (with their thumbs).
+    const spacer = (height: number) =>
+      !ready || height <= 0 ? null : <div aria-hidden className="pdf-spacer" style={{ height }} />;
+    const ghostLayout = useMemo(
+      () => ({ heights: geo.heights, widths: geo.widths, shifts: geo.widths.map((w) => fitShift(w)) }),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- fitShift reads only these
+      [geo, fitting, textBox, safeMid],
+    );
 
     return (
       <div
@@ -1351,6 +1462,7 @@ const PdfReader = memo(
             className="pdf-track"
             style={{ width: fitting ? viewport.w : Math.max(viewport.w, geo.maxW + PAD * 2 + sideInsets) }}
           >
+            {ready && <GhostColumn layout={ghostLayout} thumbs={thumbs.current} tick={thumbTick} bg={PAGE_BG[theme]} />}
             {ready && spacer(geo.tops[mountLo - 1])}
             {pageNodes}
             {ready && spacer(geo.tops[numPages] - geo.tops[mountHi])}
@@ -1372,6 +1484,44 @@ const PdfReader = memo(
 export default PdfReader;
 
 // ---------------------------------------------------------------------------
+
+/**
+ * Every page of the book as a plain box with its thumb (1.9.1), laid out exactly like the real
+ * column (same heights, gaps, padding and alignment) in a layer under it. Mounted pages paint
+ * over their ghost; everywhere else, however far a fling goes, the ghost shows the page. It
+ * re-renders only when the layout or the set of thumbs changes, never on a scroll.
+ */
+const GhostColumn = memo(function GhostColumn({
+  layout,
+  thumbs,
+  bg,
+}: {
+  layout: { heights: number[]; widths: number[]; shifts: Array<number | undefined> };
+  thumbs: Map<number, string>;
+  tick: number;
+  bg: string;
+}) {
+  return (
+    <div className="pdf-ghosts" aria-hidden>
+      {layout.heights.map((h, i) => {
+        const url = thumbs.get(i + 1);
+        return (
+          <div
+            key={i}
+            className="pdf-ghost"
+            style={{
+              height: h,
+              width: layout.widths[i],
+              marginLeft: layout.shifts[i],
+              backgroundColor: bg,
+              backgroundImage: url ? `url(${url})` : undefined,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+});
 
 interface PageProps {
   index: number;

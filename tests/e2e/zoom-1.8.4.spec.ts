@@ -77,7 +77,7 @@ test('the default zoom is the furthest out: Zoom out is disabled and a pinch out
   const cdp = await page.context().newCDPSession(page);
   await pinch(cdp, page, 300, 120);
   // the preview rubber-bands, then springs back on the compositor
-  await expect.poll(() => page.locator('.pdf-scroller').evaluate((el) => el.style.transform)).toBe('');
+  await expect.poll(() => page.locator('.pdf-track').evaluate((el) => el.style.transform)).toBe('');
   const after = await textSpan(page);
   expect(after.fontPx).toBeCloseTo(before.fontPx, 3);
   expect(await zoomValue(page)).toBe('100%');
@@ -107,7 +107,7 @@ test('a pinch zooms in around the fingers, renders nothing mid-gesture, then lay
   await pinch(cdp, page, 150, 300, 40);
   expect(await page.evaluate(() => (window as unknown as { __made: number }).__made)).toBe(0);
 
-  await expect.poll(() => page.locator('.pdf-scroller').evaluate((el) => el.style.transform)).toBe('');
+  await expect.poll(() => page.locator('.pdf-track').evaluate((el) => el.style.transform)).toBe('');
   await expect.poll(async () => (await textSpan(page)).fontPx).toBeGreaterThan(before.fontPx * 1.6);
   const pct = parseInt((await zoomValue(page)) ?? '0');
   expect(pct).toBeGreaterThan(170);

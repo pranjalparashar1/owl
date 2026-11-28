@@ -279,6 +279,8 @@ const PdfReader = memo(
     const scrollerRef = useRef<HTMLDivElement>(null);
     const pageRefs = useRef<Array<HTMLDivElement | null>>([]);
     const trackRef = useRef<HTMLDivElement>(null);
+    /** Holds the scroll range while a zoom preview shrinks the track (see beginPreview). */
+    const extentRef = useRef<HTMLDivElement>(null);
     const scheduler = useMemo(() => new RenderScheduler(), []);
     const pageRef = useRef(0);
     /** Runs `task` through the gate, next in line, and hands back its result. */
@@ -519,17 +521,50 @@ const PdfReader = memo(
     // the pages render only once the fit zoom is known, so a book never opens at the wrong zoom
     const ready = !!doc && numPages > 0 && viewport.w > 0 && textBox !== undefined;
 
+    /** A zoom preview scales the track, the column of pages *inside* the scroll box, around a
+     * point fixed in the content. The scroll box keeps its full-screen clip, so pinching out
+     * shows the pages around the old screen. (1.8.4–1.8.5 scaled the scroll box itself: its clip
+     * shrank with it, so zooming out showed the old screen in a small box with nothing around it.)
+     * `ox`, `oy`: the focal point relative to the scroll box. */
+    const beginPreview = useCallback((ox: number, oy: number) => {
+      const el = scrollerRef.current;
+      const track = trackRef.current;
+      const extent = extentRef.current;
+      if (!el || !track || !extent) return;
+      // A shrinking track would shrink the scroll range and the browser would clamp scrollTop
+      // (a jump mid-pinch near the end of the book or the right edge): pin the range as it is.
+      extent.style.width = `${el.scrollWidth}px`;
+      extent.style.height = `${el.scrollHeight}px`;
+      track.style.transformOrigin = `${el.scrollLeft + ox}px ${el.scrollTop + oy}px`;
+    }, []);
+    /** Sets the preview's scale (animated on the compositor when `ms`). One style write. */
+    const setPreview = useCallback((scale: number, ms = 0) => {
+      const track = trackRef.current;
+      if (!track) return;
+      track.style.transition = ms ? `transform ${ms}ms var(--ease-ios)` : 'none';
+      track.style.transform = `scale(${scale})`;
+    }, []);
+    const endPreview = useCallback(() => {
+      const track = trackRef.current;
+      const extent = extentRef.current;
+      if (track && track.style.transform) {
+        track.style.transition = 'none';
+        track.style.transform = '';
+      }
+      if (extent && extent.style.height) {
+        extent.style.width = '';
+        extent.style.height = '';
+      }
+    }, []);
+
     // ---- restore position after anything that changes layout (open, rotate, zoom)
     useLayoutEffect(() => {
       const el = scrollerRef.current;
       if (!el || !ready) return; // keep needsRestore until there are pages to scroll to
       const focal = zoomFocal.current;
       zoomFocal.current = null;
-      // clear the zoom preview transform in the same frame the real sizes land
-      if (el.style.transform) {
-        el.style.transition = 'none';
-        el.style.transform = '';
-      }
+      // clear the zoom preview in the same frame the real sizes land
+      endPreview();
 
       if (focal) {
         const pageEl = pageRefs.current[focal.page - 1];
@@ -547,7 +582,7 @@ const PdfReader = memo(
       const { tops, heights } = geoRef.current;
       el.scrollTop = padTop() + tops[p - 1] + frac * heights[p - 1];
       locate();
-    }, [viewport, zoom, sizes, ready, locate]);
+    }, [viewport, zoom, sizes, ready, locate, endPreview]);
 
     // ---- scroll handling. While the finger or momentum is moving we do *nothing* but note
     // that we're scrolling: no React state, no DOM changes, no pdf.js work. iOS scrolls on its
@@ -700,8 +735,7 @@ const PdfReader = memo(
         const p = pageRef.current;
         const pageEl = pageRefs.current[p - 1];
         if (pageEl) {
-          // the scroller may be scaled by a zoom preview: measure its untransformed parent (same box)
-          const rect = el.parentElement!.getBoundingClientRect();
+          const rect = el.getBoundingClientRect();
           const cx = (mx ?? rect.left + rect.width / 2) - rect.left;
           const cy = (my ?? rect.top + rect.height / 2) - rect.top;
           zoomFocal.current = {
@@ -718,22 +752,13 @@ const PdfReader = memo(
       [zoom, autoFit, fitZoom, maxZoom],
     );
 
-    /** The scroller is the one layer scaled while zooming: viewport-sized, so the compositor only
-     * scales what's on screen. */
     const zoomAnim = useRef<{ timer: number; done: () => void } | null>(null);
-    const setPreview = useCallback((scale: number, ox: number, oy: number, ms = 0) => {
-      const el = scrollerRef.current;
-      if (!el) return;
-      el.style.transformOrigin = `${ox}px ${oy}px`;
-      el.style.transition = ms ? `transform ${ms}ms var(--ease-ios)` : 'none';
-      el.style.transform = scale === 1 && !ms ? '' : `scale(${scale})`;
-    }, []);
     /** Animates the preview to `scale` on the compositor, then calls `done` (once). */
     const animatePreview = useCallback(
-      (scale: number, ox: number, oy: number, done: () => void) => {
+      (scale: number, done: () => void) => {
         zoomAnim.current?.done();
         if (prefersReducedMotion()) return done();
-        setPreview(scale, ox, oy, ZOOM_ANIM_MS);
+        setPreview(scale, ZOOM_ANIM_MS);
         let fired = false;
         const finish = () => {
           if (fired) return;
@@ -764,16 +789,17 @@ const PdfReader = memo(
           zoomAnim.current = null;
         }
         stepTarget.current = t;
-        const rect = el.parentElement!.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
         scheduler.held = true;
-        animatePreview(t / zoom, rect.width / 2, rect.height / 2, () => {
+        if (!zoomAnim.current) beginPreview(rect.width / 2, rect.height / 2);
+        animatePreview(t / zoom, () => {
           stepTarget.current = null;
           scheduler.held = false;
-          if (Math.abs(t - zoom) < 1e-3) return setPreview(1, 0, 0); // nothing to re-lay out
+          if (Math.abs(t - zoom) < 1e-3) return endPreview(); // nothing to re-lay out
           zoomAt(t, rect.left + rect.width / 2, rect.top + rect.height / 2);
         });
       },
-      [zoom, fitZoom, maxZoom, zoomAt, animatePreview, setPreview, scheduler],
+      [zoom, fitZoom, maxZoom, zoomAt, animatePreview, beginPreview, endPreview, scheduler],
     );
 
     // ---- page previews (see lib/previews.ts). Every first-pass render leaves one behind for
@@ -983,12 +1009,12 @@ const PdfReader = memo(
     }, [next, prev]);
 
     // ---- pinch to zoom. While the fingers move, the only work per touch event is one transform on
-    // the viewport-sized scroller (a compositor-only change; the render queue is held so pdf.js
+    // the track (a compositor-only change, see beginPreview; the render queue is held so pdf.js
     // never draws mid-gesture). Past the limits it rubber-bands; on release it springs back on the
     // compositor, then the page is laid out once at the new zoom and re-rendered sharp.
     useEffect(() => {
       const el = scrollerRef.current!;
-      let pinch: { dist: number; ox: number; oy: number; mx: number; my: number } | null = null;
+      let pinch: { dist: number; mx: number; my: number } | null = null;
       let scale = 1;
       let frame = 0;
       const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -1001,15 +1027,16 @@ const PdfReader = memo(
         zoomAnim.current?.done();
         const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-        const rect = el.parentElement!.getBoundingClientRect();
-        pinch = { dist: dist(e.touches) || 1, ox: mx - rect.left, oy: my - rect.top, mx, my };
+        const rect = el.getBoundingClientRect();
+        pinch = { dist: dist(e.touches) || 1, mx, my };
         scale = 1;
         scheduler.held = true;
-        setPreview(1, pinch.ox, pinch.oy);
+        beginPreview(mx - rect.left, my - rect.top);
+        setPreview(1);
       };
       const paint = () => {
         frame = 0;
-        if (pinch) el.style.transform = `scale(${scale})`;
+        if (pinch) setPreview(scale);
       };
       const onMove = (e: TouchEvent) => {
         // No preventDefault: `touch-action: pan-x pan-y` already stops Safari's page zoom, and a
@@ -1022,7 +1049,7 @@ const PdfReader = memo(
       };
       const onEnd = (e: TouchEvent) => {
         if (!pinch || e.touches.length >= 2) return;
-        const { ox, oy, mx, my } = pinch;
+        const { mx, my } = pinch;
         pinch = null;
         cancelAnimationFrame(frame);
         frame = 0;
@@ -1031,8 +1058,8 @@ const PdfReader = memo(
         const release = () => (scheduler.held = false);
         if (Math.abs(end - 1) < 0.03) {
           // nothing to change (or pinched out at the default): spring back to where it was
-          animatePreview(1, ox, oy, () => {
-            setPreview(1, ox, oy);
+          animatePreview(1, () => {
+            endPreview();
             release();
           });
           return;
@@ -1041,7 +1068,7 @@ const PdfReader = memo(
           release();
           zoomAt(zoomRef.current * end, mx, my); // the transform is cleared in the layout effect
         };
-        if (Math.abs(end - scale) > 1e-3) animatePreview(end, ox, oy, commit);
+        if (Math.abs(end - scale) > 1e-3) animatePreview(end, commit);
         else commit();
       };
       const stopGesture = (e: Event) => e.preventDefault();
@@ -1058,7 +1085,7 @@ const PdfReader = memo(
         el.removeEventListener('touchcancel', onEnd);
         el.removeEventListener('gesturestart', stopGesture);
       };
-    }, [zoomAt, scheduler, setPreview, animatePreview]);
+    }, [zoomAt, scheduler, beginPreview, setPreview, endPreview, animatePreview]);
 
     // ---- taps: the shell decides (edges page on and back, the centre toggles the chrome)
     const lastSelectionAt = useRef(0);
@@ -1174,6 +1201,7 @@ const PdfReader = memo(
             {pageNodes}
             {ready && spacer(geo.tops[numPages] - geo.tops[mountHi])}
           </div>
+          <div ref={extentRef} className="pdf-extent" aria-hidden />
         </div>
 
         <div ref={insetProbe} className="safe-probe" aria-hidden />

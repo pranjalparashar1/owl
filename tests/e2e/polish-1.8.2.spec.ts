@@ -38,7 +38,14 @@ test('a theme change swaps the visible page in the same frame as the colours', a
   await page.evaluate(() => {
     new MutationObserver(() => {
       const c = document.querySelector<HTMLCanvasElement>('.pdf-page[data-page="1"] .pdf-canvas')!;
-      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      const ctx = ((s: HTMLCanvasElement) => {
+        const k = document.createElement('canvas');
+        k.width = s.width;
+        k.height = s.height;
+        const x = k.getContext('2d', { willReadFrequently: true })!;
+        x.drawImage(s, 0, 0);
+        return x;
+      })(c);
       (window as unknown as { __px: number }).__px = ctx.getImageData(2, 2, 1, 1).data[0];
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   });

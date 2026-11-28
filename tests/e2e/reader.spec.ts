@@ -101,7 +101,14 @@ test('dark and sepia are baked into the page, not a CSS filter', async ({ page }
       page.evaluate(() => {
         const c = document.querySelector<HTMLCanvasElement>('.pdf-page[data-page="1"] canvas');
         if (!c) return null;
-        const px = c.getContext('2d')!.getImageData(Math.floor(c.width * 0.9), Math.floor(c.height * 0.9), 1, 1).data;
+        const px = ((s: HTMLCanvasElement) => {
+          const k = document.createElement('canvas');
+          k.width = s.width;
+          k.height = s.height;
+          const x = k.getContext('2d', { willReadFrequently: true })!;
+          x.drawImage(s, 0, 0);
+          return x;
+        })(c).getImageData(Math.floor(c.width * 0.9), Math.floor(c.height * 0.9), 1, 1).data;
         return { filter: getComputedStyle(c).filter, r: px[0] };
       }),
     )

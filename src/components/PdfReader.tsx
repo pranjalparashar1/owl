@@ -8,6 +8,7 @@ import { PreviewCache, encodeJpeg, encodePreview } from '../lib/previews';
 import { getThumbs, putThumbs, type ThumbRecord } from '../db/libraryDb';
 import { type OutlineItem, type ReaderHandle, type ReaderProps } from './readerTypes';
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
+import { RenderPool, bitmapCanvas } from '../lib/renderPool';
 
 /** Zoom is a multiplier of fit-width. The default zoom (fit text) is also the furthest out. */
 const MAX_ZOOM = 4;
@@ -37,6 +38,9 @@ const PROBE_BATCH = 4;
 /** Page canvases are kept for this many screens ahead of the reader and behind (1.9.3). */
 const LIVE_AHEAD = 6;
 const LIVE_BEHIND = 2;
+/** With a render pool (2.0), the live range follows the scroll this often, so pages are drawn mid-fling. */
+const LIVE_EVERY_MS = 100;
+const POOL_SPLIT_BYTES = 60 * 1024 * 1024;
 const MOUNT_AROUND = 10; // Scroll mode keeps current ± this many page boxes in the DOM
 const MOUNT_LEAD = 3; // while scrolling, the mounted window is centred this many pages ahead
 /** Previews: small JPEGs of each page, painted as the page box's background the moment it
@@ -168,6 +172,32 @@ async function drawPage(
   return canvas;
 }
 
+/** `drawPage` in a render worker when there's a pool (2.0), else on the main thread. `onTask`
+ * gets something to cancel either way. */
+async function paint(
+  pool: RenderPool | null,
+  doc: PDFDocumentProxy,
+  num: number,
+  scale: number,
+  ratio: number,
+  theme: ReaderTheme,
+  bias: number,
+  onTask?: (t: { cancel(): void }) => void,
+  isCancelled: () => boolean = () => false,
+  crop?: Crop,
+): Promise<HTMLCanvasElement | null> {
+  if (!pool || pool.broken) return drawPage(doc, num, scale, ratio, theme, onTask, isCancelled, crop);
+  const h = pool.render({ page: num, scale, ratio, theme, crop, bias });
+  onTask?.(h);
+  const bitmap = await h.promise;
+  if (!bitmap) return null;
+  if (isCancelled()) {
+    bitmap.close();
+    return null;
+  }
+  return bitmapCanvas(bitmap);
+}
+
 /** First-pass resolution for a page box (capped at 2x DPR / 2.2 MP). */
 const firstPassRatio = (baseW: number, baseH: number, scale: number) =>
   Math.min(window.devicePixelRatio || 1, FIRST_PASS_MAX_DPR, Math.sqrt(FIRST_PASS_PIXELS / (baseW * scale * baseH * scale)));
@@ -235,6 +265,7 @@ class RenderScheduler {
       return;
     }
     this.quietSince = performance.now();
+    this.schedulePlace();
     this.pump();
   }
   /** `keep`: survives `dropOutside` (work someone is waiting on, not tied to a page). */
@@ -255,6 +286,22 @@ class RenderScheduler {
    * cancel it too, but only after React commits, and settle pumps before that. */
   dropOutside(lo: number, hi: number) {
     for (const [k, v] of this.queue) if (!v.keep && (v.page < lo || v.page > hi)) this.queue.delete(k);
+  }
+  /** 2.0: finished bitmaps from the render pool go on screen one per frame, never mid-pinch. */
+  private placing: Array<() => void> = [];
+  private placeFrame = 0;
+  place(fn: () => void) {
+    this.placing.push(fn);
+    this.schedulePlace();
+  }
+  private schedulePlace() {
+    if (this.placeFrame || this._held || !this.placing.length) return;
+    this.placeFrame = requestAnimationFrame(() => {
+      this.placeFrame = 0;
+      if (this._held) return;
+      this.placing.shift()?.();
+      this.schedulePlace();
+    });
   }
   requestIdle(key: string, prio: number, task: Task) {
     this.idle.set(key, { prio, task });
@@ -449,6 +496,34 @@ const PdfReader = memo(
       };
     }, [data, viaGate]);
 
+    // ---- 2.0: draw pages in workers once the book is open (the first screen draws on the main
+    // thread meanwhile). The first worker also measures every page, so pages go live while scrolling.
+    const [pool, setPool] = useState<RenderPool | null>(null);
+    const poolRef = useRef(pool);
+    poolRef.current = pool;
+    useEffect(() => {
+      if (!doc) return;
+      let cancelled = false;
+      let opened: RenderPool | null = null;
+      // each worker holds its own parsed copy of the book: one for a big book, two otherwise
+      const count = (navigator.hardwareConcurrency || 2) >= 4 && data.byteLength < POOL_SPLIT_BYTES ? 2 : 1;
+      void RenderPool.open(data, count, pageRef.current, (list) => {
+        for (let i = 0; i < list.length; i += 3) reportSize(list[i], list[i + 1], list[i + 2]);
+      }).then((p) => {
+        if (!p) return;
+        if (cancelled) return p.destroy();
+        opened = p;
+        p.ranker = scheduler;
+        p.onBroken = () => !cancelled && setPool(null);
+        setPool(p);
+      });
+      return () => {
+        cancelled = true;
+        opened?.destroy();
+        setPool(null);
+      };
+    }, [doc, data, reportSize, scheduler]);
+
     // ---- viewport size (rotation / resize)
     useEffect(() => {
       const el = scrollerRef.current!;
@@ -529,7 +604,9 @@ const PdfReader = memo(
     const padTop = () => (trackRef.current ? parseFloat(getComputedStyle(trackRef.current).paddingTop) || 0 : 0);
 
     // ---- which page is current / which pages are near (from scroll position)
-    const locate = useCallback(() => {
+    /** `midScroll` (2.0, with a render pool): only the live range and the pool's ranking move, so
+     * pages get drawn during a fling; the page label and the mounted window wait for the settle. */
+    const locate = useCallback((midScroll = false) => {
       const el = scrollerRef.current;
       if (!el || !numPages) return;
       const { tops, heights } = geoRef.current;
@@ -562,8 +639,10 @@ const PdfReader = memo(
       scheduler.current = current;
       scheduler.dir = dirRef.current;
       scheduler.dropOutside(lo, hi);
-      if (current !== pageRef.current) setPage(current);
-      setMountAt(current);
+      if (!midScroll) {
+        if (current !== pageRef.current) setPage(current);
+        setMountAt(current);
+      }
       setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]));
     }, [numPages, scheduler]);
 
@@ -650,8 +729,14 @@ const PdfReader = memo(
       };
       // Once a frame at most: keep page boxes mounted under (and ahead of) the viewport. Reads scrollTop and the size table only; boxes show their cached preview.
       let lastTop = el.scrollTop;
+      let lastLive = 0;
       const track = () => {
         frame = 0;
+        const now = performance.now();
+        if (poolRef.current && now - lastLive > LIVE_EVERY_MS) {
+          lastLive = now;
+          locate(true);
+        }
         const n = geoRef.current.tops.length - 1;
         if (!n) return;
         const top = el.scrollTop;
@@ -829,7 +914,7 @@ const PdfReader = memo(
         const { tops, heights } = geoRef.current;
         flingDisarm.current();
         el.scrollTo({ top: padTop() + tops[target - 1] + frac * heights[target - 1] - PAD, behavior });
-        if (behavior === 'instant') requestAnimationFrame(locate);
+        if (behavior === 'instant') requestAnimationFrame(() => locate());
       },
       [numPages, locate],
     );
@@ -1038,9 +1123,15 @@ const PdfReader = memo(
     );
     /** The page drawn small (`width` px), in the current theme; null if the theme changed meanwhile. */
     const drawSmall = useCallback(
-      async (n: number, width: number): Promise<HTMLCanvasElement | null> => {
+      async (n: number, width: number, bias = BIAS_LATE): Promise<HTMLCanvasElement | null> => {
         if (!doc) return null;
         const forTheme = propsRef.current.theme;
+        if (pool && !pool.broken) {
+          const bitmap = await pool.render({ page: n, scale: 1, ratio: 1, width, theme: forTheme, bias }).promise;
+          if (!bitmap) return null;
+          if (forTheme !== propsRef.current.theme) return bitmap.close(), null;
+          return bitmapCanvas(bitmap, '');
+        }
         const p = await doc.getPage(n);
         // needs no size from the table, and never writes one (sizes come from probes only)
         const unit = p.getViewport({ scale: 1 });
@@ -1063,13 +1154,13 @@ const PdfReader = memo(
         canvas = tintCanvas(canvas, forTheme, imgs);
         return canvas;
       },
-      [doc],
+      [doc, pool],
     );
     const renderPreview = useCallback(
-      async (n: number) => {
+      async (n: number, bias?: number) => {
         if (!doc || previews.current.has(n)) return;
         const forTheme = propsRef.current.theme;
-        const canvas = await drawSmall(n, PREVIEW_W);
+        const canvas = await drawSmall(n, PREVIEW_W, bias);
         if (!canvas) return;
         await storeThumb(n, canvas, forTheme);
         await storePreview(n, canvas, forTheme);
@@ -1161,7 +1252,7 @@ const PdfReader = memo(
             BIAS_NOW,
             async () => {
               if (scrubWaiting.current !== resolve) return;
-              await renderPreview(n).catch(() => {});
+              await renderPreview(n, BIAS_NOW).catch(() => {});
               done(previews.current.get(n) ?? null);
             },
             true,
@@ -1195,7 +1286,7 @@ const PdfReader = memo(
               const i = n - 1;
               const scale = scaleOf(i);
               const ratio = firstPassRatio(sizes[i].w, sizes[i].h, scale);
-              const canvas = await drawPage(doc, n, scale, ratio, next).catch(() => null);
+              const canvas = await paint(pool, doc, n, scale, ratio, next, BIAS_NOW).catch(() => null);
               if (!canvas) return;
               if (seq !== prepareSeq.current) canvas.width = 0;
               else prepared.current.set(n, { key: canvasKey(scale, next), canvas });
@@ -1205,7 +1296,7 @@ const PdfReader = memo(
         await Promise.race([work, new Promise((r) => setTimeout(r, timeoutMs))]);
         if (seq === prepareSeq.current) prepareSeq.current++;
       },
-      [doc, numPages, scaleOf, sizes, viaGate],
+      [doc, numPages, scaleOf, sizes, viaGate, pool],
     );
 
     // ---- detail tiles (1.8.8). The page canvases are capped (2x, 2.2 MP) so scrolling stays cheap,
@@ -1218,8 +1309,8 @@ const PdfReader = memo(
       new Map<number, { key: string; canvas: HTMLCanvasElement; x0: number; y0: number; x1: number; y1: number }>(),
     );
     const detailGen = useRef(0);
-    const live = useRef({ doc, theme, scaleOf });
-    live.current = { doc, theme, scaleOf };
+    const live = useRef({ doc, theme, scaleOf, pool });
+    live.current = { doc, theme, scaleOf, pool };
     const dropDetail = useCallback((n: number) => {
       const d = details.current.get(n);
       if (!d) return;
@@ -1297,12 +1388,14 @@ const PdfReader = memo(
             const y1 = Math.min(Math.floor(r.height), Math.ceil(need.y1 + margin));
             if (x1 - x0 < 4 || y1 - y0 < 4) continue;
             const crop = { x: x0, y: y0, w: Math.round((x1 - x0) * dpr), h: Math.round((y1 - y0) * dpr) };
-            const canvas = await drawPage(
+            const canvas = await paint(
+              live.current.pool,
               d,
               n,
               scale,
               dpr,
               t,
+              BIAS_DETAIL,
               (task) => (scheduler.interrupt = () => task.cancel()),
               stale,
               crop,
@@ -1529,6 +1622,7 @@ const PdfReader = memo(
             scheduler={scheduler}
             onPainted={onPainted}
             prepared={prepared.current}
+            pool={pool}
             shift={fitShift(w)}
           />,
         );
@@ -1639,6 +1733,8 @@ interface PageProps {
   prepared: Map<number, { key: string; canvas: HTMLCanvasElement }>;
   /** Fit text: left offset that centres the text column; the margins hang off screen, clipped. */
   shift?: number;
+  /** 2.0: draws the canvas in a worker, at any time (even mid-scroll); placed one per frame. */
+  pool: RenderPool | null;
 }
 
 /**
@@ -1665,6 +1761,7 @@ const PdfPage = memo(function PdfPage({
   onPainted,
   prepared,
   shift,
+  pool,
 }: PageProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLDivElement>(null);
@@ -1721,6 +1818,22 @@ const PdfPage = memo(function PdfPage({
     const key = canvasKey(scale, theme);
     if (rendered.current?.key === key) return;
     let cancelled = false;
+    if (pool) {
+      const h = pool.render({ page: num, scale, ratio: firstPassRatio(baseW, baseH, scale), theme, bias: BIAS_CANVAS });
+      void h.promise.then((bitmap) => {
+        if (!bitmap) return;
+        if (cancelled) return bitmap.close();
+        scheduler.place(() => {
+          if (cancelled) return bitmap.close();
+          place(box, bitmapCanvas(bitmap), key);
+          onPainted(num, () => rendered.current?.canvas ?? null, theme);
+        });
+      });
+      return () => {
+        cancelled = true;
+        h.cancel();
+      };
+    }
     let renderTask: { cancel(): void } | null = null;
     scheduler.request(queueKey, num, BIAS_CANVAS, async () => {
       if (cancelled) return;
@@ -1743,7 +1856,7 @@ const PdfPage = memo(function PdfPage({
       scheduler.cancel(queueKey);
       renderTask?.cancel();
     };
-  }, [active, scale, theme, num, baseW, baseH, doc, scheduler, onPainted]);
+  }, [active, scale, theme, num, baseW, baseH, doc, scheduler, onPainted, pool]);
 
   // text layer (scale-independent)
   useEffect(() => {

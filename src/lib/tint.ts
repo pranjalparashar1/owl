@@ -14,6 +14,21 @@ export const PAGE_BG: Record<ReaderTheme, string> = {
   black: '#000000',
 };
 
+/** A page bitmap: a canvas on the main thread, an OffscreenCanvas in a render worker (2.0). */
+export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
+type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+function newCanvas(w: number, h: number): AnyCanvas {
+  if (typeof document !== 'undefined') {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+  return new OffscreenCanvas(w, h);
+}
+const ctx2d = (c: AnyCanvas, opts?: CanvasRenderingContext2DSettings) => c.getContext('2d', opts) as Ctx2D | null;
+
 /** True for the themes that flip the page's lightness. */
 export const isInverted = (theme: ReaderTheme) => theme === 'dark' || theme === 'black';
 
@@ -29,11 +44,11 @@ export const isInverted = (theme: ReaderTheme) => theme === 'dark' || theme === 
  * Sepia multiplies by the paper colour. Every step is a GPU canvas op, no `ctx.filter`; the
  * only readback is a 24×24 sample per image to tell photos from figures.
  */
-export function tintCanvas(canvas: HTMLCanvasElement, theme: ReaderTheme, images: Matrix[] = []): HTMLCanvasElement {
+export function tintCanvas<C extends AnyCanvas>(canvas: C, theme: ReaderTheme, images: Matrix[] = []): C {
   if (theme === 'light') return canvas;
   const { width: w, height: h } = canvas;
   if (theme === 'sepia') {
-    const ctx = canvas.getContext('2d')!;
+    const ctx = ctx2d(canvas)!;
     ctx.globalCompositeOperation = 'multiply';
     ctx.fillStyle = PAGE_BG.sepia;
     ctx.fillRect(0, 0, w, h);
@@ -43,10 +58,8 @@ export function tintCanvas(canvas: HTMLCanvasElement, theme: ReaderTheme, images
   // decide which images to keep before the page is touched (the sample reads the original)
   const photos = images.filter((m) => isPhoto(canvas, m));
 
-  const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
-  const ctx = out.getContext('2d')!;
+  const out = newCanvas(w, h) as C;
+  const ctx = ctx2d(out)!;
   ctx.drawImage(canvas, 0, 0);
   ctx.globalCompositeOperation = 'difference';
   ctx.fillStyle = '#ffffff';
@@ -84,7 +97,7 @@ export function tintCanvas(canvas: HTMLCanvasElement, theme: ReaderTheme, images
 }
 
 const SAMPLE = 24;
-let sampler: CanvasRenderingContext2D | null = null;
+let sampler: Ctx2D | null = null;
 
 /** Axis-aligned pixel box of a unit-square placement, clamped to the canvas. */
 function boxOf(m: Matrix, w: number, h: number) {
@@ -101,16 +114,13 @@ function boxOf(m: Matrix, w: number, h: number) {
  * Photo or figure? A scan of a page, a chart or a diagram is mostly flat light background;
  * a photo almost never is. Images under ~6 px are dropped (nothing to see, not worth a sample).
  */
-export function isPhoto(src: HTMLCanvasElement, m: Matrix): boolean {
+export function isPhoto(src: AnyCanvas, m: Matrix): boolean {
   const { x0, y0, x1, y1 } = boxOf(m, src.width, src.height);
   const bw = x1 - x0;
   const bh = y1 - y0;
   if (bw < 6 || bh < 6) return false;
   if (!sampler) {
-    const c = document.createElement('canvas');
-    c.width = SAMPLE;
-    c.height = SAMPLE;
-    sampler = c.getContext('2d', { willReadFrequently: true });
+    sampler = ctx2d(newCanvas(SAMPLE, SAMPLE), { willReadFrequently: true });
     if (!sampler) return true;
   }
   sampler.clearRect(0, 0, SAMPLE, SAMPLE);

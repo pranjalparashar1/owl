@@ -68,6 +68,49 @@ for (const [theme, bg] of [
   });
 }
 
+/** RGB at a fraction of page n from one layer (the page canvas or its detail tile), by screen position. */
+const layerPixel = (page: Page, n: number, layer: string, [fx, fy]: [number, number]) =>
+  page.evaluate(
+    ({ n, layer, fx, fy }) => {
+      const box = document.querySelector<HTMLElement>(`.pdf-page[data-page="${n}"]`);
+      const c = box?.querySelector<HTMLCanvasElement>(layer);
+      if (!box || !c) return null;
+      const b = box.getBoundingClientRect();
+      const r = c.getBoundingClientRect();
+      const x = Math.floor(((b.left + b.width * fx - r.left) / r.width) * c.width);
+      const y = Math.floor(((b.top + b.height * fy - r.top) / r.height) * c.height);
+      if (x < 0 || y < 0 || x >= c.width || y >= c.height) return null;
+      const k = document.createElement('canvas');
+      k.width = c.width;
+      k.height = c.height;
+      const ctx = k.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(c, 0, 0);
+      return [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)];
+    },
+    { n, layer, fx, fy },
+  );
+
+// Page 3: a black-and-white photo at x 60–360, y from top 60–460; pale sky above a grey rocket.
+const BW_SKY = [(60 + 300 * 0.3) / 420, (60 + 400 * 0.1) / 595] as [number, number];
+const BW_ROCKET = [(60 + 300 * 0.55) / 420, (60 + 400 * 0.5) / 595] as [number, number];
+
+test('Black: a black-and-white photo with a pale sky stays a photo on the canvas and the sharp tile (2.0.1)', async ({
+  page,
+}) => {
+  await openFigures(page);
+  await setTheme(page, 'Black');
+  await showChrome(page);
+  await page.locator('input.scrubber').fill('3');
+  await page.locator('input.scrubber').dispatchEvent('pointerup');
+  await expect(page.locator('.pdf-page[data-page="3"] .pdf-detail')).toBeAttached();
+  for (const layer of ['.pdf-canvas', '.pdf-detail']) {
+    await expect.poll(() => layerPixel(page, 3, layer, BW_SKY).then((p) => p?.[0] ?? 0)).toBeGreaterThan(150);
+    // a negative would turn the pale sky near-black and the grey rocket light grey
+    const rocket = (await layerPixel(page, 3, layer, BW_ROCKET))!;
+    expect(rocket[0]).toBeLessThan(110);
+  }
+});
+
 test('Dark: a full-page scan inverts like text instead of staying white', async ({ page }) => {
   await openFigures(page);
   await setTheme(page, 'Dark');

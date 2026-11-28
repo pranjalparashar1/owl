@@ -5,7 +5,7 @@ export interface ReaderHandle {
   /** 1-indexed. `frac` (Scroll mode) lands that far down the page instead of at its top. */
   goToPage(page: number, frac?: number): void;
   zoom(dir: 1 | -1 | 0): void; // 0 = fit the text column to the screen
-  /** The page's 320 px preview (blob URL) for the scrubber; null if superseded or failed. */
+  /** The page's 480 px preview (blob URL) for the scrubber; null if superseded or failed. */
   previewUrl(page: number): Promise<string | null>;
   /** A page's text from pdf.js (for the lookup's context chips). */
   getPageText(page: number): Promise<string>;

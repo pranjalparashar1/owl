@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { closeSettings, importChronicle, openChronicle, openSettings } from './helpers';
+import { closeSettings, importAtlas, importChronicle, openAtlas, openChronicle, openSettings } from './helpers';
 
 const FIGURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'figures.pdf');
 
@@ -63,7 +63,9 @@ test('once still, every page on screen is drawn at the full device pixel ratio, 
   expect(Math.abs(widths.canvas - widths.exact)).toBeLessThan(0.05);
 });
 
-test('after a scroll stops, the screen is drawn sharp before the pages ahead', async ({ page }) => {
+test('after a scroll stops, the screen is drawn sharp after its neighbours but before the pages further ahead', async ({
+  page,
+}) => {
   await importChronicle(page);
   await openChronicle(page);
   await expect.poll(() => allSharp(page)).toBe(true);
@@ -80,7 +82,7 @@ test('after a scroll stops, the screen is drawn sharp before the pages ahead', a
   await expect.poll(() => allSharp(page)).toBe(true);
   const log = await page.evaluate(() => (window as unknown as { log: string[] }).log);
   const firstTile = log.findIndex((e) => e.startsWith('pdf-detail'));
-  const firstAhead = log.findIndex((e) => e === 'pdf-canvas:9' || e === 'pdf-canvas:10');
+  const firstAhead = log.findIndex((e) => e === 'pdf-canvas:10' || e === 'pdf-canvas:11');
   expect(firstTile).toBeGreaterThanOrEqual(0);
   if (firstAhead >= 0) expect(firstTile).toBeLessThan(firstAhead);
 });
@@ -131,4 +133,29 @@ test('Black: the tile carries the theme and keeps photos in colour', async ({ pa
   await expect.poll(async () => (await at(0.9, 0.6))?.[0] ?? 255).toBe(0);
   const sky = (await at(60 / 420, 125 / 595))!;
   expect(sky[2]).toBeGreaterThan(sky[0] + 60);
+});
+
+test('quick scrolls land on drawn pages, not previews: tiles wait for the pages a scroll reaches next', async ({ page }) => {
+  await importAtlas(page);
+  await openAtlas(page);
+  await expect.poll(() => allSharp(page)).toBe(true);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  // a reader flicking about a screen at a time, pausing 400 ms between flicks
+  let misses = 0;
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(400);
+    misses += await page.evaluate(() => {
+      const el = document.querySelector('.pdf-scroller')!;
+      el.scrollTop += 800;
+      const view = el.getBoundingClientRect();
+      return [...document.querySelectorAll<HTMLElement>('.pdf-page')].filter((p) => {
+        const r = p.getBoundingClientRect();
+        return r.bottom > view.top && r.top < view.bottom && !p.querySelector('.pdf-canvas');
+      }).length;
+    });
+  }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  // 1.8.9 (tiles first) missed 10+ here: the pages ahead never got a canvas
+  expect(misses).toBeLessThanOrEqual(3);
 });

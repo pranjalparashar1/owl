@@ -32,8 +32,8 @@ const MOUNT_AROUND = 8; // Scroll mode keeps current ± this many page boxes in 
 const MOUNT_LEAD = 3; // while scrolling, the mounted window is centred this many pages ahead
 /** Previews: small JPEGs of each page, painted as the page box's background the moment it
  * appears, so a fling shows real (soft) pages instead of blank ones until the canvas lands. */
-const PREVIEW_W = 320; // px wide: ≈ 25–50 KB as JPEG (1.8.9: was 240, blocky on a 3x screen)
-const PREVIEW_CACHE = 240; // ≈ 6–12 MB of blobs worst case
+const PREVIEW_W = 480; // px wide: ≈ 45–90 KB as JPEG (240 in 1.8.1, 320 in 1.8.9: blocky on a 3x screen)
+const PREVIEW_CACHE = 160; // ≈ 7–14 MB of blobs worst case
 const PREVIEW_AHEAD = 40; // idle prefetch covers this many pages in the reading direction…
 const PREVIEW_BEHIND = 15; // …and this many behind
 const PREVIEW_BATCH = 1; // per idle task, so a touch never waits long on the main thread
@@ -170,8 +170,12 @@ const BIAS_SIZE = -0.5;
 const BIAS_NOW = -1e6;
 /** Nice to have when the queue is otherwise empty (the chapter list). */
 const BIAS_LATE = 50;
-/** Detail tiles for what's on screen: after real sizes (a tile needs one), before any page canvas. */
-const BIAS_DETAIL = -0.4;
+/** Detail tiles for what's on screen: after the page canvases of the current page and the two
+ * either side (what the next flick shows), before the pages further ahead. 1.8.9 ran tiles before
+ * every canvas: a reader who scrolled again within a few hundred ms cancelled the tile and the
+ * next settle started with a tile again, so the pages ahead never got a canvas and every scroll
+ * showed the low-res previews (1.9.0). */
+const BIAS_DETAIL = 2.4;
 
 /**
  * The one gate to pdf.js: every call the reader makes goes through here (Learnings rule 1). One
@@ -921,7 +925,7 @@ const PdfReader = memo(
       };
     }, [doc, numPages, page, theme, renderPreview, scheduler]);
 
-    /** The scrubber's preview of page `n` (audit M3: the same 320 px previews a fling shows). A
+    /** The scrubber's preview of page `n` (audit M3: the same 480 px previews a fling shows). A
      * missing one is drawn next in line; a newer request replaces one still waiting (null). */
     const scrubWaiting = useRef<((url: string | null) => void) | null>(null);
     const previewUrl = useCallback(

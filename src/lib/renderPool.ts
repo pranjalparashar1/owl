@@ -34,7 +34,11 @@ export class RenderPool {
   }
 
   static supported() {
-    return typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && 'transferToImageBitmap' in OffscreenCanvas.prototype;
+    return (
+      typeof Worker !== 'undefined' &&
+      typeof OffscreenCanvas !== 'undefined' &&
+      'transferToImageBitmap' in OffscreenCanvas.prototype
+    );
   }
 
   /** Opens the book in `count` workers. `onSizes` gets every page's size (scale 1) from the first
@@ -67,7 +71,10 @@ export class RenderPool {
       const pool = new RenderPool(workers);
       pool.onSizes = onSizes;
       // one tiny draw proves the whole path (fonts as paths, OffscreenCanvas, bitmap transfer)
-      const probe = await withTimeout(pool.render({ page: 1, scale: 1, ratio: 1, width: 24, theme: 'light' as ReaderTheme, bias: -1e9 }).promise, OPEN_TIMEOUT_MS);
+      const probe = await withTimeout(
+        pool.render({ page: 1, scale: 1, ratio: 1, width: 24, theme: 'light' as ReaderTheme, bias: -1e9 }).promise,
+        OPEN_TIMEOUT_MS,
+      );
       if (!probe) throw new Error('test draw failed');
       probe.close();
       return pool;

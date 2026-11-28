@@ -606,45 +606,48 @@ const PdfReader = memo(
     // ---- which page is current / which pages are near (from scroll position)
     /** `midScroll` (2.0, with a render pool): only the live range and the pool's ranking move, so
      * pages get drawn during a fling; the page label and the mounted window wait for the settle. */
-    const locate = useCallback((midScroll = false) => {
-      const el = scrollerRef.current;
-      if (!el || !numPages) return;
-      const { tops, heights } = geoRef.current;
-      const top = el.scrollTop - padTop();
-      const probe = top + el.clientHeight * 0.3;
-      // binary search the last page whose top is above the probe line
-      let a = 0;
-      let b = numPages - 1;
-      while (a < b) {
-        const m = (a + b + 1) >> 1;
-        if (tops[m] <= probe) a = m;
-        else b = m - 1;
-      }
-      const current = a + 1;
-      const frac = (top - tops[a]) / Math.max(1, heights[a]);
-      if (Math.abs(el.scrollTop - lastPosRef.current) > 4) dirRef.current = el.scrollTop > lastPosRef.current ? 1 : -1;
-      lastPosRef.current = el.scrollTop;
-      // visible range plus lookahead, leaning the way the reader last moved (1.9.3: 6 screens ahead,
-      // 2 behind, was 3 and 1, so a quick flick lands on drawn pages instead of stand-ins)
-      const above = dirRef.current > 0 ? LIVE_BEHIND : LIVE_AHEAD;
-      const below = dirRef.current > 0 ? LIVE_AHEAD : LIVE_BEHIND;
-      let first = a;
-      while (first > 0 && tops[first] > top - el.clientHeight * above) first--;
-      let last = a;
-      while (last < numPages - 1 && tops[last + 1] < top + el.clientHeight * below) last++;
-      const lo = first + 1;
-      const hi = last + 1;
-      anchor.current = { page: current, frac };
-      // the scheduler must rank by the new page now: settle pumps before React re-renders
-      scheduler.current = current;
-      scheduler.dir = dirRef.current;
-      scheduler.dropOutside(lo, hi);
-      if (!midScroll) {
-        if (current !== pageRef.current) setPage(current);
-        setMountAt(current);
-      }
-      setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]));
-    }, [numPages, scheduler]);
+    const locate = useCallback(
+      (midScroll = false) => {
+        const el = scrollerRef.current;
+        if (!el || !numPages) return;
+        const { tops, heights } = geoRef.current;
+        const top = el.scrollTop - padTop();
+        const probe = top + el.clientHeight * 0.3;
+        // binary search the last page whose top is above the probe line
+        let a = 0;
+        let b = numPages - 1;
+        while (a < b) {
+          const m = (a + b + 1) >> 1;
+          if (tops[m] <= probe) a = m;
+          else b = m - 1;
+        }
+        const current = a + 1;
+        const frac = (top - tops[a]) / Math.max(1, heights[a]);
+        if (Math.abs(el.scrollTop - lastPosRef.current) > 4) dirRef.current = el.scrollTop > lastPosRef.current ? 1 : -1;
+        lastPosRef.current = el.scrollTop;
+        // visible range plus lookahead, leaning the way the reader last moved (1.9.3: 6 screens ahead,
+        // 2 behind, was 3 and 1, so a quick flick lands on drawn pages instead of stand-ins)
+        const above = dirRef.current > 0 ? LIVE_BEHIND : LIVE_AHEAD;
+        const below = dirRef.current > 0 ? LIVE_AHEAD : LIVE_BEHIND;
+        let first = a;
+        while (first > 0 && tops[first] > top - el.clientHeight * above) first--;
+        let last = a;
+        while (last < numPages - 1 && tops[last + 1] < top + el.clientHeight * below) last++;
+        const lo = first + 1;
+        const hi = last + 1;
+        anchor.current = { page: current, frac };
+        // the scheduler must rank by the new page now: settle pumps before React re-renders
+        scheduler.current = current;
+        scheduler.dir = dirRef.current;
+        scheduler.dropOutside(lo, hi);
+        if (!midScroll) {
+          if (current !== pageRef.current) setPage(current);
+          setMountAt(current);
+        }
+        setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]));
+      },
+      [numPages, scheduler],
+    );
 
     // the pages render only once the fit zoom is known, so a book never opens at the wrong zoom
     const ready = !!doc && numPages > 0 && viewport.w > 0 && textBox !== undefined;
@@ -1129,7 +1132,7 @@ const PdfReader = memo(
         if (pool && !pool.broken) {
           const bitmap = await pool.render({ page: n, scale: 1, ratio: 1, width, theme: forTheme, bias }).promise;
           if (!bitmap) return null;
-          if (forTheme !== propsRef.current.theme) return bitmap.close(), null;
+          if (forTheme !== propsRef.current.theme) return (bitmap.close(), null);
           return bitmapCanvas(bitmap, '');
         }
         const p = await doc.getPage(n);

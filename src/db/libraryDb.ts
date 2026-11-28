@@ -8,14 +8,11 @@ interface OwlDB extends DBSchema {
   clips: { key: string; value: ClipRecord; indexes: { bookId: string } };
 }
 
-/** Stores that hold per-book data: deleting a book clears its rows in all of them, in one transaction. */
-const BOOK_STORES = ['books', 'files'] as const;
-
 let dbPromise: Promise<IDBPDatabase<OwlDB>> | null = null;
 
 function db() {
-  // v1: books, files, lookupCache. v2 (1.6.1): bookIndex for X-Ray. v3 (1.7): clips. v4 (1.8.4): X-Ray
-  // removed, so bookIndex is deleted. Books, files, saved lookups and clips are never touched.
+  // v1: books, files, lookupCache. v3 (1.7): clips. v4 (1.8.4): deletes the 1.6.1 page-index store
+  // left by older installs (see docs/Perch.md). Books, files, saved lookups and clips are never touched.
   dbPromise ??= openDB<OwlDB>('owlreader', 4, {
     upgrade(d, oldVersion) {
       if (oldVersion < 1) {
@@ -60,10 +57,12 @@ export async function getBookFile(bookId: string) {
 
 export async function deleteBook(bookId: string) {
   const d = await db();
-  const tx = d.transaction([...BOOK_STORES, 'clips'], 'readwrite');
+  // one transaction: a book never outlives its file or its clips
+  const tx = d.transaction(['books', 'files', 'clips'], 'readwrite');
   const clipKeys = await tx.objectStore('clips').index('bookId').getAllKeys(bookId);
   await Promise.all([
-    ...BOOK_STORES.map((s) => tx.objectStore(s).delete(bookId)),
+    tx.objectStore('books').delete(bookId),
+    tx.objectStore('files').delete(bookId),
     ...clipKeys.map((k) => tx.objectStore('clips').delete(k)),
     tx.done,
   ]);

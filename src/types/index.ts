@@ -15,9 +15,9 @@ export interface BookRecord {
   coverDataUrl?: string; // Optional extracted cover thumbnail
   progress: ReadingProgress;
   /**
-   * Hint appended to lookups that need disambiguating ("Nvidia"). Seeded from the PDF's subject
-   * or title on import; '' means the reader cleared it. Books imported before 1.6.1 have none
-   * and get a seed from their title when opened.
+   * A one-tap refinement chip in the lookup drawer ("Nvidia") and the Google link's extra word.
+   * Seeded from the PDF's subject or title on import; books imported before 1.6.1 have none and
+   * get a seed from their title when opened. Never added to a search automatically.
    */
   contextTag?: string;
 }
@@ -58,8 +58,6 @@ export interface LookupResult {
   type: 'standard' | 'disambiguation' | 'not_found' | 'section';
   section?: { title: string; snippet: MarkedText };
   candidates?: LookupCandidate[];
-  /** The book context the lookup was made with (results from a search depend on it). */
-  context?: string;
   /** How the list was built; lists and sections from older versions are refetched. */
   v?: number;
   cachedAt: number;

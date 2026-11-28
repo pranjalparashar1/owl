@@ -101,12 +101,6 @@ button {
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
-.pl-safe {
-  padding-left: env(safe-area-inset-left);
-}
-.pr-safe {
-  padding-right: env(safe-area-inset-right);
-}
 .px-safe {
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
@@ -588,9 +582,6 @@ button {
 }
 .animate-fade-in {
   animation: fade-in 240ms ease-out both;
-}
-.animate-pop-in {
-  animation: pop-in var(--spring-ms) var(--spring) both;
 }
 
 /* Title menu (chapters) */

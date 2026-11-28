@@ -1,6 +1,5 @@
 import type { BookRecord } from '../types';
 import { addBook, requestPersistentStorage } from '../db/libraryDb';
-import { seedContextTag } from '../lib/terms';
 
 const COVER_W = 360;
 
@@ -30,7 +29,6 @@ async function pdfMeta(data: ArrayBuffer) {
     return {
       title: info.Title?.trim() || undefined,
       author: info.Author?.trim() || undefined,
-      subject: info.Subject?.trim() || undefined,
       coverDataUrl: canvas.toDataURL('image/jpeg', 0.8),
     };
   } finally {
@@ -42,7 +40,7 @@ export async function importBook(file: File): Promise<BookRecord> {
   if (!isPdfFile(file)) throw new Error(`"${file.name}" isn't a PDF. Owl opens PDF files only.`);
   requestPersistentStorage();
   const data = await file.arrayBuffer();
-  let meta: { title?: string; author?: string; subject?: string; coverDataUrl?: string } = {};
+  let meta: { title?: string; author?: string; coverDataUrl?: string } = {};
   try {
     meta = await pdfMeta(data);
   } catch (e) {
@@ -60,7 +58,6 @@ export async function importBook(file: File): Promise<BookRecord> {
     lastOpenedAt: now,
     coverDataUrl: meta.coverDataUrl,
     progress: { percentage: 0 },
-    contextTag: seedContextTag(title, meta.subject),
   };
   await addBook(book, { data, name: file.name, type: file.type });
   return book;

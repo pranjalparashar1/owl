@@ -1,4 +1,6 @@
-# Function audit (Owl 1.8.4)
+# Function audit (Owl 1.8.4, executed in 1.8.5)
+
+Status: section 10 records what 1.8.5 did with it.
 
 An MIT Axiomatic Design audit of Owl: the functional requirements (FRs), the design parameters (DPs) that
 satisfy them, the design matrix between the two, whether that matrix is lower triangular, and what to
@@ -317,3 +319,54 @@ deleting Pages mode is the cheaper way.
 2. **Your decisions:** D1 (lookup modes), D5 (book context), M4 (one layout), D6 (page select).
 3. **2.x:** Perch, built against the triangular core: its worker sits under the gate (row 3.2), and its
    only UI is inside the lookup drawer (row 4.3–4.5). See [Perch.md](Perch.md).
+
+## 10. Executed in 1.8.5
+
+Done: **M1, M2, M3, M4a, M5, M6** and **D1, D2, D3, D4, D5, D7, D9**. Skipped on purpose:
+
+- **M4b** (`scroll-snap-type: y`): pure scroll instead, so a pinch or a pan near a page edge is never
+  pulled back to a snap point.
+- **D6**: long-press page select stays, decoupled by M5 (its own `pageBlock` store in
+  `usePageSelect.ts`), so iOS's full-page blue wash stays suppressed.
+- **D8**: arrow-key paging stays for desktop testing and iPad keyboards.
+- **D9, second half**: `findTextBox` stays separate from `layout.ts`. Sharing it would pull the export's
+  layout code into the reader's first load and change how the default zoom is measured.
+
+What each one became:
+
+| Item | In the code                                                                                                                                                                                                                                                        |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M1   | Every pdf.js call (fit probe, outline, page text, theme re-renders, scrubber previews, size probes) goes through `RenderScheduler` via `viaGate`. Urgent entries are marked `keep` so leaving the visible range never strands a promise.                           |
+| M2   | `Size.real`: a page becomes active (canvas + text) only once its real size is known; a size probe for the visible range runs first in the queue (`BIAS_SIZE`).                                                                                                     |
+| M3   | Previews paint at the guessed size straight away and never write the size table; the scrubber reuses them (`previewUrl`), so the second thumbnail cache is gone.                                                                                                   |
+| M4a  | One vertical scroller. Pages mode, the `flow` setting and the Layout row are deleted. Edge taps, arrow keys and the page buttons scroll one page (85% of a screen when zoomed past the default). Clip Mode no longer switches layouts. `pointAt` is vertical only. |
+| M5   | `usePageSelect()` owns the page block in a module store; `useTextSelection` only reports the selection.                                                                                                                                                            |
+| M6   | `SelectionActions.tsx`: one bar holding `LookupPill` and `ClipPill`.                                                                                                                                                                                               |
+| D1   | Lookup modes deleted: the pill is always offered and the selection is cleared when the drawer opens.                                                                                                                                                               |
+| D2   | Storage sheet, its button and icon, `storageCounts` and `clearLookupCache` deleted.                                                                                                                                                                                |
+| D3   | Clean-text PDF and the PDF type picker deleted; PDF export is the cropped facsimile.                                                                                                                                                                               |
+| D4   | Footer always on; amber is the only highlight.                                                                                                                                                                                                                     |
+| D5   | Book context tag deleted (import, record type, drawer chip, Google query).                                                                                                                                                                                         |
+| D7   | `isSupportedBook`, the "Unsupported" card, the old `wiki-images` cache purge and the pre-1.1.1 list filter deleted.                                                                                                                                                |
+| D9   | `LIST` and `ENDS_SENTENCE` live once, in `layout.ts`.                                                                                                                                                                                                              |
+
+Two bugs turned up while doing it, both fixed: a size probe that confirmed a guessed size still
+triggered a scroll restore, which cancelled a page turn in flight; and the open-time restore could run
+before the pages existed (now it waits for `ready`).
+
+Result: `src/` −553 lines (7,425 left, PdfReader.tsx 1,388), tests −152 (48 tests, all green), entry chunk
+92.9 kB gzip.
+
+Bench (Atlas, iPhone 14 emulation, CDP 4× CPU throttle, median of 5): frames over 25 ms / long-task
+time.
+
+| Build                                     | 12,000 px/s fling | 150→300 px pinch |
+| ----------------------------------------- | ----------------- | ---------------- |
+| 1.8.4, Pages (old default)                | n/a (sideways)    | 7 / 216 ms       |
+| 1.8.4, Scroll                             | 8 / 0 ms          | 55 / 752 ms      |
+| 1.8.5 (Scroll only, `content-visibility`) | 5 / 0 ms          | 45 / 566 ms      |
+
+The pinch's cost in emulation is the compositor commit of the mounted canvases (headless Chromium
+composites in software). `content-visibility: auto` on off-screen pages cut it by about a fifth. On an
+iPhone canvases are GPU layers, so this needs a check on the device: if a pinch in 1.8.5 feels heavier
+than 1.8.4's Pages mode, the next step is to hide off-screen canvases during the gesture.

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { LookupResult, MarkedText } from '../types';
 import { googleUrl, osmEmbedUrl, osmPageUrl } from '../services/wikipedia';
-import { withContext } from '../lib/terms';
 import { ChevronRight, CloudOffIcon, ExternalIcon, MapIcon, RefreshIcon, SearchIcon } from './icons';
 
 interface Props {
@@ -14,16 +13,14 @@ interface Props {
   onMapOpen?: () => void;
   /** Refetch from Wikipedia, replacing the saved copy. Offered on cached results. */
   onRefresh?: () => void;
-  /** The book's context hint, added to the Google escape hatch. */
-  contextTag?: string;
 }
 
 /**
  * Pure renderer for one lookup result. Deliberately knows nothing about text selection,
  * so a future "On This Page" drawer can render auto-extracted entities with it as-is.
  */
-export default function LookupCard({ result, fromCache, onPickCandidate, compact, onMapOpen, onRefresh, contextTag }: Props) {
-  const web = <WebSearch query={withContext(result.query, contextTag)} />;
+export default function LookupCard({ result, fromCache, onPickCandidate, compact, onMapOpen, onRefresh }: Props) {
+  const web = <WebSearch query={result.query} />;
   if (result.type === 'disambiguation')
     return (
       <>
@@ -93,7 +90,7 @@ function Candidates({
   );
 }
 
-/** Never strand the reader: one tap to the web, with the book's context already in the query. */
+/** Never strand the reader: one tap to the web. */
 function WebSearch({ query }: { query: string }) {
   return (
     <div className="px-4 pb-5">

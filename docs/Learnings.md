@@ -17,13 +17,13 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
    blend modes (`src/lib/tint.ts`).
 4. **Move things with `transform` and `opacity` only**, on one layer, with CSS transitions (they run on
    the compositor at the display's rate). JS per frame writes at most one style.
-5. **Nothing changes React state or the DOM mid-scroll** except the Scroll-mode mount window (one
+5. **Nothing changes React state or the DOM mid-scroll** except the mount window (one
    binary search per frame, no pdf.js).
 6. **The page you land on paints first.** Rank work by the landing page, ahead before behind,
    canvases before text layers, and drop work for pages you left.
 7. **Never leave the screen blank.** Every page box paints its cached preview as a background.
-8. **Fewer native scroll views.** On iOS every `overflow: auto` element is a scroll view. Only live
-   slots scroll. `overflow: hidden` is still pannable by a finger on iOS: to lock an axis, use
+8. **Fewer native scroll views.** On iOS every `overflow: auto` element is a scroll view. Since 1.8.5
+   there is exactly one. `overflow: hidden` is still pannable by a finger on iOS: to lock an axis, use
    `overflow: clip` on a box exactly as wide as the screen.
 9. **Never trust a search with extra words added.** Search the word alone; let the page's own names
    rank the senses at display time.
@@ -36,6 +36,8 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
 13. **Emulation passing is not iPhone passing.** Every PR lists what still needs a real device.
 14. **Check the whole brief against `main`** before calling a release done (1.5 shipped a third of its
     scope).
+15. **A no-op update must stay a no-op.** Confirming a value that was already right must not trigger
+    layout work (S12).
 
 ## 1. Scrolling, paging and zoom stutters
 
@@ -52,6 +54,7 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
 | S9  | Showing/hiding the bars re-rendered the reader                                      | `PdfReader` wasn't memoized; the shell re-renders on every chrome toggle and selection change                                                                                                                                                                                                                                                                                                | `memo(PdfReader)`                                                                                                                                                                                                                                                                                 | 1.8.2 (#17) |
 | S10 | **Page slid sideways/diagonally at fit zoom** (ReadEra doesn't)                     | Fit-text made the page wider than the screen and hid the margins with `overflow-x: hidden` on a box that was still a scroll container. **On iOS a finger can pan an `overflow-x: hidden` scroll box.** Chromium showed a 67 px sideways range                                                                                                                                                | At fit, a screen-wide box with `overflow: clip` (no scroll range at all); page shifted with `margin-left`; Scroll mode `touch-action: pan-y`, `overscroll-behavior-x: none`; JS that set `scrollLeft` deleted                                                                                     | 1.8.3 (#18) |
 | S11 | **Pinch and zoom animations stuttered**, not 120 Hz                                 | The render queue paused for scrolling but **not for pinching**, so pdf.js kept drawing mid-gesture (65 frames over 25 ms and 334 ms of long tasks per pinch in Pages mode). Pages mode also mounted every page, so laying out a new zoom cost O(book length). X-Ray's indexer used the same queue (not the main cost when profiled)                                                          | `scheduler.held` during pinch and zoom animations; scale one viewport-sized layer, one style write per frame; spring-back and buttons as CSS transitions; Pages mode mounts only ±40 pages (6 frames over 25 ms, 0 ms long tasks)                                                                 | 1.8.4 (#19) |
+| S12 | A page turn sometimes stopped short (1.8.5 dev)                                     | A size probe that only confirmed a guessed size still asked for a scroll restore, which cancelled the smooth scroll in flight                                                                                                                                                                                                                                                                | Restore only when a size actually changes; the open-time restore waits until the pages exist                                                                                                                                                                                                      | 1.8.5       |
 
 How to measure a stutter (works from the cloud): dense PDF, CDP `Emulation.setCPUThrottlingRate` 4×,
 an iOS-like fling or a CDP `Input.dispatchTouchEvent` pinch, then count frames over 25 ms and long tasks.
@@ -103,7 +106,7 @@ so every lookup test uses route mocks; real API behaviour is checked on the phon
 
 | #   | Risk or bug                                     | Cause                                                            | Fix                                                                                                                  | Version     |
 | --- | ----------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------- |
-| D1  | EPUBs saved by 1.0/1.1 after the PDF-only pivot | Old records in another format                                    | `isSupportedBook()`; they list as "Unsupported · tap to delete"; an old `#/book/<id>` link falls back to the library | 1.2 (#6)    |
+| D1  | EPUBs saved by 1.0/1.1 after the PDF-only pivot | Old records in another format                                    | `isSupportedBook()` listed them as "Unsupported · tap to delete" (removed in 1.8.5)                                  | 1.2 (#6)    |
 | D2  | Lookup cache growing forever                    | No limits                                                        | 30-day soft TTL (old copy still shown offline), 500-entry LRU cap via `usedAt`                                       | 1.5 (#9)    |
 | D3  | An upgrade blocked forever                      | Another tab or a test held an older connection                   | `blocking()` closes and drops our connection                                                                         | 1.6.1 (#11) |
 | D4  | Stores added and removed across versions        | v2 added `bookIndex` (X-Ray), v3 `clips`, v4 deleted `bookIndex` | Upgrades only add or delete stores; tested by rolling a v3 database with data in every store forward                 | 1.6.1–1.8.4 |

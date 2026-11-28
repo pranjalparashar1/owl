@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { isSupportedBook, type BookRecord } from './types';
+import type { BookRecord } from './types';
 import { getBook } from './db/libraryDb';
 import { useSettings } from './lib/settings';
 import LibraryView from './components/LibraryView';
@@ -26,7 +26,7 @@ export default function App() {
     // always re-read so we open at the latest saved position
     getBook(bookId).then((b) => {
       if (!alive) return;
-      if (b && isSupportedBook(b)) setBook(b);
+      if (b) setBook(b);
       else {
         // unknown id, or a book from an older version this one can't open
         history.replaceState(null, '', location.pathname);

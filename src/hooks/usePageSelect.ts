@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ClipRange } from '../types';
 import { comparePoints, pointAt } from '../features/excerpt/points';
-import { setBlockSelection } from './useTextSelection';
 
 const HOLD_MS = 350; // a press at least this long, without moving, is a long-press
 const MOVE_PX = 10;
@@ -16,10 +15,18 @@ const MIN_PAGE_CHARS = 120;
  * tint, one rounded bar per line) and the Clip pill. Normal word and passage selections are
  * left to iOS. The selection is read at touchend, before iOS shows its bar.
  *
- * Returns a ref holding the highlighted range, for Clip.
+ * The highlight has its own tiny store (audit M5), separate from the text selection that drives
+ * Look up: the shell offers Clip while either is set, and Look up only for a real selection.
+ *
+ * Returns whether the highlight is showing and a ref holding its range, for Clip.
  */
-export function usePageSelect(block: boolean) {
+export function usePageSelect() {
   const range = useRef<ClipRange | null>(null);
+  const block = useSyncExternalStore(
+    subscribe,
+    () => blocked,
+    () => false,
+  );
 
   useEffect(() => {
     let start: { x: number; y: number; t: number } | null = null;
@@ -48,18 +55,25 @@ export function usePageSelect(block: boolean) {
       if (!pageEl || total < MIN_PAGE_CHARS || sel.toString().length < total * PAGE_SHARE) return;
       const rects = [...r.getClientRects()].filter((x) => x.width > 0.5 && x.height > 0.5);
       if (!rects.length) return;
-      const a = pointAt(rects[0].top + 1, rects[0].left + rects[0].width / 2);
+      const a = pointAt(rects[0].top + 1);
       const last = rects[rects.length - 1];
-      const b = pointAt(last.bottom - 1, last.left + last.width / 2);
+      const b = pointAt(last.bottom - 1);
       range.current = a && b && comparePoints(a, b) <= 0 ? { start: a, end: b } : null;
       paint(rects);
       sel.removeAllRanges();
-      setBlockSelection();
+      setBlocked(true);
     };
+    // a new real selection puts the highlight away
+    const onSelection = () => {
+      const sel = document.getSelection();
+      if (blocked && sel && !sel.isCollapsed) setBlocked(false);
+    };
+    document.addEventListener('selectionchange', onSelection);
     document.addEventListener('touchstart', onStart, { passive: true });
     document.addEventListener('touchmove', onMove, { passive: true });
     document.addEventListener('touchend', onEnd, { passive: true });
     return () => {
+      document.removeEventListener('selectionchange', onSelection);
       document.removeEventListener('touchstart', onStart);
       document.removeEventListener('touchmove', onMove);
       document.removeEventListener('touchend', onEnd);
@@ -72,7 +86,24 @@ export function usePageSelect(block: boolean) {
     for (const el of document.querySelectorAll('.page-select')) el.remove();
   }, [block]);
 
-  return range;
+  return { block, range };
+}
+
+let blocked = false;
+const listeners = new Set<() => void>();
+function setBlocked(v: boolean) {
+  if (blocked === v) return;
+  blocked = v;
+  listeners.forEach((l) => l());
+}
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+/** Puts the page highlight away (a tap on the page, Clip, or leaving the book). */
+export function clearPageSelect() {
+  setBlocked(false);
 }
 
 /** One rounded bar per line, in % of the page so a zoom or rotation keeps it in place. */

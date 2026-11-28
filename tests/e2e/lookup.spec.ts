@@ -1,58 +1,17 @@
-import { expect, test, type Page } from '@playwright/test';
-import {
-  closeSettings,
-  importAtlas,
-  mockWikipedia,
-  openAtlas,
-  openSettings,
-  selectionText,
-  selectWord,
-  tapPill,
-} from './helpers';
-
-async function setMode(page: Page, label: 'Wiki' | 'iOS' | 'Both') {
-  const panel = await openSettings(page);
-  await panel.getByRole('radiogroup', { name: 'Look up with' }).getByRole('radio', { name: label }).click();
-  await closeSettings(page);
-}
+import { expect, test } from '@playwright/test';
+import { importAtlas, mockWikipedia, openAtlas, selectionText, selectWord, tapPill } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await mockWikipedia(page);
 });
 
-test('wiki mode: pill opens the drawer and clears the selection', async ({ page }) => {
+test('the pill opens the drawer and clears the selection', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
   await selectWord(page, 'Blenheim', 1);
   const drawer = await tapPill(page, 'Blenheim');
   await expect(drawer).toContainText('Blenheim is a village in Bavaria');
   expect(await selectionText(page)).toBe('');
-});
-
-test('safari mode: no pill and the selection is left alone; the choice persists', async ({ page }) => {
-  await importAtlas(page);
-  await openAtlas(page);
-  await setMode(page, 'iOS');
-  await selectWord(page, 'Blenheim', 1);
-  await page.waitForTimeout(600);
-  await expect(page.getByRole('button', { name: /^Look up / })).toHaveCount(0);
-  expect(await selectionText(page)).toBe('Blenheim');
-
-  await page.reload();
-  await expect(page.locator('.textLayer span').first()).toBeAttached();
-  const panel = await openSettings(page);
-  await expect(panel.getByRole('radio', { name: 'iOS' })).toHaveAttribute('aria-checked', 'true');
-});
-
-test('both mode: pill and native selection coexist; selection returns after the drawer', async ({ page }) => {
-  await importAtlas(page);
-  await openAtlas(page);
-  await setMode(page, 'Both');
-  await selectWord(page, 'Blenheim', 1);
-  const drawer = await tapPill(page, 'Blenheim');
-  await expect(drawer).toContainText('Blenheim is a village');
-  await drawer.getByRole('button', { name: 'Close lookup' }).click();
-  await expect.poll(() => selectionText(page)).toBe('Blenheim');
 });
 
 test('disambiguation: tapping a candidate opens that article', async ({ page }) => {

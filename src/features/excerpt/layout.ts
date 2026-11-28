@@ -6,6 +6,11 @@
 import { pdfjs, type PDFDocumentProxy, type PDFPageProxy } from '../../lib/pdfjs';
 import type { ClipRange } from '../../types';
 
+/** A list item's marker at the start of a line: "1.", "2)", or a bullet. */
+export const LIST = /^(\d{1,3}[.)]|[•●▪◦‣*–-])\s+/;
+/** A line that ends a sentence (so the next indented line starts a paragraph). */
+export const ENDS_SENTENCE = /[.!?:;"”’)\]]$/;
+
 export interface Span {
   text: string;
   bold: boolean;

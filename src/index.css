@@ -166,10 +166,10 @@ button {
   background: var(--surface-2);
   box-shadow: 0 0 0 1px var(--line);
 }
-.scrub-thumb:has(canvas) {
+.scrub-thumb:has(img) {
   aspect-ratio: auto;
 }
-.scrub-thumb canvas {
+.scrub-thumb img {
   display: block;
   width: 100%;
   height: auto;
@@ -258,53 +258,9 @@ button {
 .pdf-scroller::-webkit-scrollbar {
   display: none;
 }
-.pdf-paged {
-  display: flex;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  overscroll-behavior: contain;
-}
 .pdf-scrolled {
   overflow: auto;
   overscroll-behavior: contain;
-}
-.pdf-slot {
-  position: relative;
-  flex: 0 0 100%;
-  width: 100%;
-  height: 100%;
-  /* Every overflow:auto box is its own native scroll view on iOS; hundreds of them make the
-     carousel stutter. Only the pages near the current one (.is-live) can scroll (zoomed pan). */
-  overflow: hidden;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  overscroll-behavior: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-.pdf-slot.is-live {
-  overflow: auto;
-}
-/* Off-screen slots skip layout and paint entirely (their box size is fixed by the carousel). */
-.pdf-slot:not(.is-live) {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 100vw auto 100dvh;
-}
-.pdf-slot::-webkit-scrollbar {
-  display: none;
-}
-.pdf-slot-inner {
-  position: relative;
-  min-height: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  /* left/right: clear of the Dynamic Island and rounded corners in landscape (PdfReader adds the
-     same insets to the box widths) */
-  padding: calc(8px + env(safe-area-inset-top) * 1.25) calc(8px + env(safe-area-inset-right))
-    calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
-  box-sizing: border-box;
 }
 .pdf-track {
   position: relative;
@@ -323,11 +279,14 @@ button {
   flex: none;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
   contain: layout paint;
+  /* Mounted pages off screen skip paint (their box size is set inline). Cuts the compositor work
+     of a pinch, which scales the whole column, by about a third (bench at 4x throttle). */
+  content-visibility: auto;
 }
 .pdf-scrolled .pdf-page {
   margin-bottom: 10px; /* GAP in PdfReader.tsx: spacer heights assume it */
 }
-/* Stand-ins for unmounted pages in Scroll mode, drawn as a column of blank pages. */
+/* Stand-ins for unmounted pages, drawn as a column of blank pages. */
 .pdf-spacer {
   flex: none;
   align-self: stretch;
@@ -613,17 +572,12 @@ button {
    a box exactly as wide as the screen that clips with overflow: clip, which, unlike hidden, leaves
    nothing to scroll. iOS still lets a finger pan an overflow-x: hidden box sideways (that was the
    1.8.2 wobble), so at fit the page can only move along the reading axis. */
-.fit-text .pdf-slot-inner,
 .fit-text .pdf-track {
   overflow-x: clip;
   padding-left: 0;
   padding-right: 0;
   justify-content: flex-start;
   align-items: flex-start;
-}
-.fit-text .pdf-slot.is-live {
-  overflow-x: hidden;
-  overscroll-behavior-x: none;
 }
 .pdf-scrolled.fit-text,
 .fit-text .pdf-scrolled {

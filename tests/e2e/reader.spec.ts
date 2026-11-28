@@ -22,14 +22,10 @@ async function goTo(page: Page, n: number) {
   await expect.poll(() => currentPage(page)).toBe(n);
 }
 
-test('Pages ↔ Scroll and rotation keep the reading position', async ({ page }) => {
+test('rotation keeps the reading position', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
   await goTo(page, 40);
-
-  const panel = await openSettings(page);
-  await panel.getByRole('radio', { name: 'Scroll' }).click();
-  await closeSettings(page);
   await page.evaluate(() => document.querySelector('.pdf-scroller')!.scrollBy(0, 200));
   await page.waitForTimeout(500);
   const before = await position(page);
@@ -43,22 +39,38 @@ test('Pages ↔ Scroll and rotation keep the reading position', async ({ page })
   const back = await position(page);
   expect(back.page).toBe(40);
   expect(Math.abs(back.frac - before.frac)).toBeLessThan(0.03);
-
-  const panel2 = await openSettings(page);
-  await panel2.getByRole('radio', { name: 'Pages' }).click();
-  await expect.poll(() => currentPage(page)).toBe(40);
-  await panel2.getByRole('radio', { name: 'Scroll' }).click();
-  await closeSettings(page);
-  await page.waitForTimeout(500);
-  expect((await position(page)).page).toBe(40);
 });
 
-test('Scroll mode keeps a constant number of page boxes', async ({ page }) => {
+test('edge taps and arrow keys move one page; zoomed in, most of a screen', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
+  const tap = (x: number) =>
+    page.evaluate((fx) => {
+      const s = document.querySelector('.pdf-scroller')!;
+      const r = s.getBoundingClientRect();
+      s.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width * fx, clientY: r.top + r.height / 2 }));
+    }, x);
+  await tap(0.92);
+  await expect.poll(() => currentPage(page)).toBe(2);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => currentPage(page)).toBe(3);
+  await tap(0.08);
+  await expect.poll(() => currentPage(page)).toBe(2);
+
   const panel = await openSettings(page);
-  await panel.getByRole('radio', { name: 'Scroll' }).click();
+  await panel.getByRole('button', { name: 'Zoom in' }).click();
   await closeSettings(page);
+  await page.waitForTimeout(400);
+  const top = () => page.evaluate(() => document.querySelector('.pdf-scroller')!.scrollTop);
+  const before = await top();
+  const h = await page.evaluate(() => document.querySelector('.pdf-scroller')!.clientHeight);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => Math.round((await top()) - before)).toBe(Math.round(h * 0.85));
+});
+
+test('the reader keeps a constant number of page boxes', async ({ page }) => {
+  await importAtlas(page);
+  await openAtlas(page);
   await goTo(page, 250);
   expect(await page.locator('.pdf-page').count()).toBeLessThanOrEqual(22);
 });

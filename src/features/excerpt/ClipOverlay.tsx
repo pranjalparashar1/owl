@@ -1,5 +1,5 @@
 /**
- * Clip Mode: a two-handle curtain over the (virtualized) Scroll view. Only logical coordinates
+ * Clip Mode: a two-handle curtain over the (virtualized) page column. Only logical coordinates
  * ({ page, y }) are stored; the overlay re-reads page box positions each frame while Clip Mode is
  * open, so the reader can scroll freely across page boundaries and the handles stay put on the text.
  * Tapping a paragraph (or heading) snaps the curtain to it, and tapping another stretches it to
@@ -76,8 +76,8 @@ export default function ClipOverlay({ reader, initial, onCancel, onExport, onSav
       if (!a || !b) return;
       setRange({ start: await snap(a, 'start'), end: await snap(b, 'end') });
     };
-    // two frames: let the switch to Scroll layout land before measuring
-    raf = requestAnimationFrame(() => (raf = requestAnimationFrame(init)));
+    // one frame: let the overlay mount before measuring
+    raf = requestAnimationFrame(init);
     return () => cancelAnimationFrame(raf);
   }, [initial, reader, snap]);
 
@@ -119,7 +119,7 @@ export default function ClipOverlay({ reader, initial, onCancel, onExport, onSav
       const sel = document.getSelection();
       if (sel && !sel.isCollapsed) return;
       const doc = reader.current?.getDocument();
-      const p = pointAt(e.clientY, e.clientX);
+      const p = pointAt(e.clientY);
       if (!doc || !p) return;
       const para = await pageLayout(doc, p.page)
         .then((l) => paragraphAt(l, p.y))

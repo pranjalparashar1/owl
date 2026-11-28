@@ -125,20 +125,6 @@ async function pruneLookups(d: IDBPDatabase<OwlDB>) {
   await tx.done;
 }
 
-export async function storageCounts(): Promise<{ books: number; lookups: number }> {
-  const d = await db();
-  const [books, lookups] = await Promise.all([d.count('books'), d.count('lookupCache')]);
-  return { books, lookups };
-}
-
-/** Frees the space used by saved Wikipedia lookups (and their cached photos). Books are untouched. */
-export async function clearLookupCache() {
-  await (await db()).clear('lookupCache');
-  if ('caches' in window) {
-    for (const name of await caches.keys()) if (name.startsWith('wiki-images')) await caches.delete(name);
-  }
-}
-
 let persistRequested = false;
 /** Ask the browser to keep our storage (reduces iOS Safari eviction risk). */
 export function requestPersistentStorage() {

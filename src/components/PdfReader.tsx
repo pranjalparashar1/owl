@@ -26,7 +26,6 @@ const PROBE_WINDOW = 20; // real page sizes are fetched for current ± this many
 const PROBE_BATCH = 4;
 const MOUNT_AROUND = 8; // Scroll mode keeps current ± this many page boxes in the DOM
 const MOUNT_LEAD = 3; // while scrolling, the mounted window is centred this many pages ahead
-const THUMB_CACHE = 48; // scrubber micro-thumbnails kept (≈0.04 MP each, ~7 MB worst case)
 /** Previews: small JPEGs of each page, painted as the page box's background the moment it
  * appears, so a fling shows real (soft) pages instead of blank ones until the canvas lands. */
 const PREVIEW_W = 240; // px wide: ≈ 15–30 KB as JPEG, ~3–8 ms to render on a recent iPhone
@@ -147,23 +146,31 @@ const firstPassRatio = (baseW: number, baseH: number, scale: number) =>
   Math.min(window.devicePixelRatio || 1, FIRST_PASS_MAX_DPR, Math.sqrt(FIRST_PASS_PIXELS / (baseW * scale * baseH * scale)));
 const canvasKey = (scale: number, theme: ReaderTheme) => `${scale.toFixed(4)}|${window.devicePixelRatio || 1}|${theme}`;
 
-type Size = { w: number; h: number };
+/** `real`: measured. Otherwise a guess (page 1's size) that the layout uses until a probe lands. */
+type Size = { w: number; h: number; real?: boolean };
 type Task = () => Promise<void>;
 
 /** Main-queue bias, added to a task's distance from the current page (lower runs first):
  * text layers go after the canvases of the pages around it, so a landing paints them first. */
 const BIAS_CANVAS = 0;
 const BIAS_TEXT = 1.5;
+/** Real page sizes for the live range: before any canvas, since a page only goes live once its size is known. */
+const BIAS_SIZE = -0.5;
+/** Work that answers a tap (a lookup's page text, a theme switch, the scrubber's preview): next in line. */
+const BIAS_NOW = -1e6;
+/** Nice to have when the queue is otherwise empty (the chapter list). */
+const BIAS_LATE = 50;
 
 /**
- * One pdf.js job at a time, and never while the user is scrolling: pdf.js draws on the main
- * thread, so rendering mid-gesture is what makes native scrolling stutter on iPhone.
+ * The one gate to pdf.js: every call the reader makes goes through here (Learnings rule 1). One
+ * job at a time, and never while the user is scrolling, pinching or zooming: pdf.js draws on the
+ * main thread, so work mid-gesture is what makes native scrolling stutter on iPhone.
  * - `request`: first-pass canvases and text layers, nearest-to-current page first.
  * - `requestIdle`: sharp passes and page-size probes. They run only when nothing else is queued
  *   and the reader has been still for QUIET_MS, lowest `prio` first.
  */
 class RenderScheduler {
-  private queue = new Map<string, { page: number; bias: number; task: Task }>();
+  private queue = new Map<string, { page: number; bias: number; task: Task; keep: boolean }>();
   private idle = new Map<string, { prio: number; task: Task }>();
   private running = false;
   private timer: number | undefined;
@@ -188,8 +195,9 @@ class RenderScheduler {
     this.quietSince = performance.now();
     this.pump();
   }
-  request(key: string, page: number, bias: number, task: Task) {
-    this.queue.set(key, { page, bias, task });
+  /** `keep`: survives `dropOutside` (work someone is waiting on, not tied to a page). */
+  request(key: string, page: number, bias: number, task: Task, keep = false) {
+    this.queue.set(key, { page, bias, task, keep });
     // pump once the whole commit has queued its work, not on the first page's effect
     if (this.soon) return;
     this.soon = true;
@@ -204,7 +212,7 @@ class RenderScheduler {
   /** Drops queued work for pages outside [lo, hi] (the reader moved on). Their components
    * cancel it too, but only after React commits, and settle pumps before that. */
   dropOutside(lo: number, hi: number) {
-    for (const [k, v] of this.queue) if (v.page < lo || v.page > hi) this.queue.delete(k);
+    for (const [k, v] of this.queue) if (!v.keep && (v.page < lo || v.page > hi)) this.queue.delete(k);
   }
   requestIdle(key: string, prio: number, task: Task) {
     this.idle.set(key, { prio, task });
@@ -251,34 +259,37 @@ class RenderScheduler {
   };
 }
 
-interface Props extends ReaderProps {
-  flow: 'paginated' | 'scrolled';
-}
-
 /**
- * PDF reader built on the browser's own scrolling so iOS does the work on the compositor:
- * - Pages mode: a horizontal CSS scroll-snap carousel (native swipe, momentum and snap).
- * - Scroll mode: one vertical column of pages with native momentum scrolling.
- * Only nearby pages hold a canvas, and in Scroll mode only ~17 page boxes exist at all (spacers
- * stand in for the rest). Each live page has a canvas (a fast first pass, then a sharp pass for
- * the current page once the reader settles) and PDF.js's TextLayer on top for native selection.
- * Page sizes are fetched lazily around the current page instead of for the whole document.
+ * PDF reader built on the browser's own scrolling so iOS does the work on the compositor: one
+ * vertical column of pages with native momentum scrolling (1.8.5: the only layout).
+ * Only nearby pages hold a canvas, and only ~17 page boxes exist at all (spacers stand in for the
+ * rest). A page goes live only once its real size is known, so a size correction never moves the
+ * text you're reading. Each live page has a canvas (a fast first pass, then a sharp pass for the
+ * current page once the reader settles) and PDF.js's TextLayer on top for native selection.
  * Zoom is a multiplier of fit-to-width, so rotating keeps the same page and relative zoom. Every
  * book opens at the default zoom (fit text, inside the safe area), and that's also the furthest out.
  */
 // memo: the shell re-renders on every chrome toggle and selection change; the reader needn't.
 const PdfReader = memo(
-  forwardRef<ReaderHandle, Props>(function PdfReader(props, ref) {
-    const { book, data, theme, flow } = props;
-    const paged = flow === 'paginated';
+  forwardRef<ReaderHandle, ReaderProps>(function PdfReader(props, ref) {
+    const { book, data, theme } = props;
     const propsRef = useRef(props);
     propsRef.current = props;
 
     const scrollerRef = useRef<HTMLDivElement>(null);
-    const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
     const pageRefs = useRef<Array<HTMLDivElement | null>>([]);
     const trackRef = useRef<HTMLDivElement>(null);
     const scheduler = useMemo(() => new RenderScheduler(), []);
+    const pageRef = useRef(0);
+    /** Runs `task` through the gate, next in line, and hands back its result. */
+    const gateSeq = useRef(0);
+    const viaGate = useCallback(
+      <T,>(task: () => Promise<T>, bias = BIAS_NOW) =>
+        new Promise<T>((resolve, reject) =>
+          scheduler.request(`g${++gateSeq.current}`, pageRef.current, bias, () => task().then(resolve, reject), true),
+        ),
+      [scheduler],
+    );
 
     const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
     const [sizes, setSizes] = useState<Size[]>([]);
@@ -287,7 +298,8 @@ const PdfReader = memo(
     /** At the default zoom (fit text): zoom follows the text column, in either orientation. A
      * saved zoom is never restored: every open starts here. */
     const [autoFit, setAutoFit] = useState(true);
-    const [textBox, setTextBox] = useState<TextBox | null>(null);
+    /** undefined while it's being read: pages wait for it, so nothing renders at the wrong zoom first. */
+    const [textBox, setTextBox] = useState<TextBox | null | undefined>(undefined);
     const [outline, setOutline] = useState<OutlineItem[] | null>(null);
     const [viewport, setViewport] = useState<Size>({ w: 0, h: 0 });
     /** Safe-area insets left and right (the Dynamic Island side in landscape), from CSS env(). */
@@ -296,10 +308,9 @@ const PdfReader = memo(
     const [range, setRange] = useState<[number, number]>([page - 1, page + 1]);
 
     const numPages = sizes.length;
-    const pageRef = useRef(page);
     pageRef.current = page;
     scheduler.current = page;
-    /** Scroll mode: the page the mounted window is centred on. Follows the scroll position while
+    /** The page the mounted window is centred on. Follows the scroll position while
      * scrolling (cheap, no pdf.js work) so a fling never runs past the mounted boxes. */
     const [mountAt, setMountAt] = useState(page);
     const mountAtRef = useRef(mountAt);
@@ -311,18 +322,13 @@ const PdfReader = memo(
     /** Where to put the reader back after a layout change: page + fraction scrolled into it. */
     const anchor = useRef({ page, frac: 0 });
     const needsRestore = useRef(true);
-    // switching Pages <-> Scroll rebuilds the layout: restore before anything re-reads the position
-    const lastFlow = useRef(flow);
-    if (lastFlow.current !== flow) {
-      lastFlow.current = flow;
-      needsRestore.current = true;
-      anchor.current = { page, frac: 0 };
-    }
     const zoomFocal = useRef<{ fx: number; fy: number; mx: number; my: number; page: number } | null>(null);
 
-    // ---- lazy page sizes. Real sizes arrive from the probe or from a page's own render; they're
-    // applied in one batch while the reader is still, and the restore effect then puts the anchor
-    // page back exactly where it was, so a page above changing height never moves the text you read.
+    // ---- lazy page sizes. The size table is the only thing that knows a page's size (audit M2): real
+    // sizes come from probes (the live range first, then current ± PROBE_WINDOW while idle), never
+    // from renders. They're applied in one batch while the reader is still, and the restore effect
+    // then puts the anchor page back exactly where it was, so a page above changing height never
+    // moves the text you read. A page goes live (canvas, text layer) only once its size is real.
     const sizesRef = useRef(sizes);
     sizesRef.current = sizes;
     const probed = useRef(new Set<number>());
@@ -331,7 +337,11 @@ const PdfReader = memo(
       if (scheduler.scrolling || pendingSizes.current.size === 0) return;
       const updates = [...pendingSizes.current];
       pendingSizes.current.clear();
-      needsRestore.current = true;
+      // a guess that was right only flips `real`: the geometry is the same, so the scroll position
+      // (and any smooth scroll in flight, e.g. a page turn) is left alone
+      const cur = sizesRef.current;
+      if (updates.some(([num, sz]) => cur[num - 1] && (cur[num - 1].w !== sz.w || cur[num - 1].h !== sz.h)))
+        needsRestore.current = true;
       setSizes((prev) => {
         const next = prev.slice();
         for (const [num, sz] of updates) if (next[num - 1]) next[num - 1] = sz;
@@ -342,8 +352,8 @@ const PdfReader = memo(
       (num: number, w: number, h: number) => {
         probed.current.add(num);
         const cur = sizesRef.current[num - 1];
-        if (!cur || (Math.abs(cur.w - w) <= 1 && Math.abs(cur.h - h) <= 1)) return;
-        pendingSizes.current.set(num, { w, h });
+        if (!cur || cur.real) return;
+        pendingSizes.current.set(num, { w, h, real: true });
         flushSizes();
       },
       [flushSizes],
@@ -364,8 +374,9 @@ const PdfReader = memo(
           const first = (await d.getPage(1)).getViewport({ scale: 1 });
           const startVp = start === 1 ? first : (await d.getPage(start)).getViewport({ scale: 1 });
           if (cancelled) return;
-          const initial = Array.from({ length: d.numPages }, () => ({ w: first.width, h: first.height }));
-          initial[start - 1] = { w: startVp.width, h: startVp.height };
+          const initial: Size[] = Array.from({ length: d.numPages }, () => ({ w: first.width, h: first.height }));
+          initial[0] = { w: first.width, h: first.height, real: true };
+          initial[start - 1] = { w: startVp.width, h: startVp.height, real: true };
           probed.current = new Set([1, start]);
           pendingSizes.current.clear();
           anchor.current = { page: start, frac: 0 };
@@ -374,9 +385,9 @@ const PdfReader = memo(
           setRange([start - 1, start + 1]);
           setSizes(initial);
           setDoc(d);
-          findTextBox(d, Math.max(1, Math.min(start, d.numPages - FIT_SAMPLE + 1)))
-            .then((tb) => !cancelled && setTextBox(tb))
-            .catch(() => {});
+          viaGate(() => findTextBox(d, Math.max(1, Math.min(start, d.numPages - FIT_SAMPLE + 1))))
+            .catch(() => null)
+            .then((tb) => !cancelled && setTextBox(tb));
         },
         (err) => {
           console.error(err);
@@ -388,7 +399,7 @@ const PdfReader = memo(
         task.destroy();
         loaded?.destroy();
       };
-    }, [data]);
+    }, [data, viaGate]);
 
     // ---- viewport size (rotation / resize)
     useEffect(() => {
@@ -430,6 +441,8 @@ const PdfReader = memo(
     const maxZoom = Math.max(MAX_ZOOM, fitZoom * MAX_OVER_DEFAULT);
     const zoom = autoFit ? fitZoom : Math.min(maxZoom, Math.max(fitZoom, manualZoom));
     const atDefault = autoFit || zoom <= fitZoom * 1.001;
+    const atDefaultRef = useRef(atDefault);
+    atDefaultRef.current = atDefault;
     const fitting = atDefault && fitZoom > 1;
     const limitsRef = useRef({ min: fitZoom, max: maxZoom });
     limitsRef.current = { min: fitZoom, max: maxZoom };
@@ -469,59 +482,47 @@ const PdfReader = memo(
     const locate = useCallback(() => {
       const el = scrollerRef.current;
       if (!el || !numPages) return;
-      let current: number;
-      let frac = 0;
-      let lo: number;
-      let hi: number;
-      if (paged) {
-        const w = el.clientWidth || 1;
-        const pos = el.scrollLeft / w;
-        current = Math.min(numPages, Math.max(1, Math.round(pos) + 1));
-        lo = Math.floor(pos);
-        hi = Math.ceil(pos) + 2;
-        const slot = slotRefs.current[current - 1];
-        if (slot && slot.scrollHeight > slot.clientHeight) frac = slot.scrollTop / slot.scrollHeight;
-      } else {
-        const { tops, heights } = geoRef.current;
-        const top = el.scrollTop - padTop();
-        const probe = top + el.clientHeight * 0.3;
-        // binary search the last page whose top is above the probe line
-        let a = 0;
-        let b = numPages - 1;
-        while (a < b) {
-          const m = (a + b + 1) >> 1;
-          if (tops[m] <= probe) a = m;
-          else b = m - 1;
-        }
-        current = a + 1;
-        frac = (top - tops[a]) / Math.max(1, heights[a]);
-        if (Math.abs(el.scrollTop - lastPosRef.current) > 4) dirRef.current = el.scrollTop > lastPosRef.current ? 1 : -1;
-        lastPosRef.current = el.scrollTop;
-        // visible range plus lookahead, leaning the way the reader last moved: 3 screens ahead, 1 behind
-        const above = dirRef.current > 0 ? 1 : 3;
-        const below = dirRef.current > 0 ? 3 : 1;
-        let first = a;
-        while (first > 0 && tops[first] > top - el.clientHeight * above) first--;
-        let last = a;
-        while (last < numPages - 1 && tops[last + 1] < top + el.clientHeight * below) last++;
-        lo = first + 1;
-        hi = last + 1;
+      const { tops, heights } = geoRef.current;
+      const top = el.scrollTop - padTop();
+      const probe = top + el.clientHeight * 0.3;
+      // binary search the last page whose top is above the probe line
+      let a = 0;
+      let b = numPages - 1;
+      while (a < b) {
+        const m = (a + b + 1) >> 1;
+        if (tops[m] <= probe) a = m;
+        else b = m - 1;
       }
-      if (paged && current !== pageRef.current) dirRef.current = current > pageRef.current ? 1 : -1;
+      const current = a + 1;
+      const frac = (top - tops[a]) / Math.max(1, heights[a]);
+      if (Math.abs(el.scrollTop - lastPosRef.current) > 4) dirRef.current = el.scrollTop > lastPosRef.current ? 1 : -1;
+      lastPosRef.current = el.scrollTop;
+      // visible range plus lookahead, leaning the way the reader last moved: 3 screens ahead, 1 behind
+      const above = dirRef.current > 0 ? 1 : 3;
+      const below = dirRef.current > 0 ? 3 : 1;
+      let first = a;
+      while (first > 0 && tops[first] > top - el.clientHeight * above) first--;
+      let last = a;
+      while (last < numPages - 1 && tops[last + 1] < top + el.clientHeight * below) last++;
+      const lo = first + 1;
+      const hi = last + 1;
       anchor.current = { page: current, frac };
       // the scheduler must rank by the new page now: settle pumps before React re-renders
       scheduler.current = current;
       scheduler.dir = dirRef.current;
       scheduler.dropOutside(lo, hi);
       if (current !== pageRef.current) setPage(current);
-      if (!paged) setMountAt(current);
+      setMountAt(current);
       setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]));
-    }, [numPages, paged, scheduler]);
+    }, [numPages, scheduler]);
 
-    // ---- restore position after anything that changes layout (open, rotate, zoom, flow)
+    // the pages render only once the fit zoom is known, so a book never opens at the wrong zoom
+    const ready = !!doc && numPages > 0 && viewport.w > 0 && textBox !== undefined;
+
+    // ---- restore position after anything that changes layout (open, rotate, zoom)
     useLayoutEffect(() => {
       const el = scrollerRef.current;
-      if (!el || !numPages || !viewport.w) return;
+      if (!el || !ready) return; // keep needsRestore until there are pages to scroll to
       const focal = zoomFocal.current;
       zoomFocal.current = null;
       // clear the zoom preview transform in the same frame the real sizes land
@@ -532,11 +533,9 @@ const PdfReader = memo(
 
       if (focal) {
         const pageEl = pageRefs.current[focal.page - 1];
-        const container = paged ? slotRefs.current[focal.page - 1] : el;
-        if (pageEl && container) {
-          if (paged) el.scrollLeft = (focal.page - 1) * el.clientWidth;
-          container.scrollLeft = pageEl.offsetLeft + focal.fx * pageEl.offsetWidth - focal.mx;
-          container.scrollTop = pageEl.offsetTop + focal.fy * pageEl.offsetHeight - focal.my;
+        if (pageEl) {
+          el.scrollLeft = pageEl.offsetLeft + focal.fx * pageEl.offsetWidth - focal.mx;
+          el.scrollTop = pageEl.offsetTop + focal.fy * pageEl.offsetHeight - focal.my;
           needsRestore.current = false;
           locate();
           return;
@@ -545,16 +544,10 @@ const PdfReader = memo(
       if (!needsRestore.current) return;
       needsRestore.current = false;
       const { page: p, frac } = anchor.current;
-      if (paged) {
-        el.scrollLeft = (p - 1) * el.clientWidth;
-        const slot = slotRefs.current[p - 1];
-        if (slot) slot.scrollTop = frac * slot.scrollHeight;
-      } else {
-        const { tops, heights } = geoRef.current;
-        el.scrollTop = padTop() + tops[p - 1] + frac * heights[p - 1];
-      }
+      const { tops, heights } = geoRef.current;
+      el.scrollTop = padTop() + tops[p - 1] + frac * heights[p - 1];
       locate();
-    }, [viewport, zoom, sizes, paged, numPages, locate]);
+    }, [viewport, zoom, sizes, ready, locate]);
 
     // ---- scroll handling. While the finger or momentum is moving we do *nothing* but note
     // that we're scrolling: no React state, no DOM changes, no pdf.js work. iOS scrolls on its
@@ -570,13 +563,12 @@ const PdfReader = memo(
         flushSizes();
         scheduler.pump();
       };
-      // Scroll mode, once a frame at most: keep page boxes mounted under (and ahead of) the
-      // viewport. Reads scrollTop and the size table only; boxes show their cached preview.
+      // Once a frame at most: keep page boxes mounted under (and ahead of) the viewport. Reads scrollTop and the size table only; boxes show their cached preview.
       let lastTop = el.scrollTop;
       const track = () => {
         frame = 0;
         const n = geoRef.current.tops.length - 1;
-        if (paged || !n) return;
+        if (!n) return;
         const top = el.scrollTop;
         const dir = top >= lastTop ? 1 : -1;
         lastTop = top;
@@ -602,15 +594,12 @@ const PdfReader = memo(
         if (!frame) frame = requestAnimationFrame(track);
       };
       el.addEventListener('scroll', onScroll, { passive: true });
-      // in Pages mode the live slots scroll vertically too (tall or zoomed pages)
-      el.addEventListener('scroll', onScroll, { passive: true, capture: true });
       return () => {
         el.removeEventListener('scroll', onScroll);
-        el.removeEventListener('scroll', onScroll, { capture: true });
         window.clearTimeout(idle);
         cancelAnimationFrame(frame);
       };
-    }, [locate, scheduler, flushSizes, paged]);
+    }, [locate, scheduler, flushSizes]);
 
     // ---- probe real page sizes for current ± PROBE_WINDOW, nearest first, after the current
     // page's canvas and text layer (it's an idle task). Replaces 1.1's loop over every page.
@@ -671,27 +660,34 @@ const PdfReader = memo(
         const target = Math.min(numPages, Math.max(1, Math.round(n)));
         const behavior: ScrollBehavior =
           smooth && !prefersReducedMotion() && Math.abs(target - pageRef.current) <= 2 ? 'smooth' : 'instant';
-        if (paged) el.scrollTo({ left: (target - 1) * el.clientWidth, behavior });
-        else
-          el.scrollTo({
-            top: padTop() + geoRef.current.tops[target - 1] + frac * geoRef.current.heights[target - 1] - PAD,
-            behavior,
-          });
+        const { tops, heights } = geoRef.current;
+        el.scrollTo({ top: padTop() + tops[target - 1] + frac * heights[target - 1] - PAD, behavior });
         if (behavior === 'instant') requestAnimationFrame(locate);
       },
-      [numPages, paged, locate],
+      [numPages, locate],
     );
 
-    const next = useCallback(() => {
-      const el = scrollerRef.current;
-      if (!paged && el) el.scrollBy({ top: el.clientHeight * 0.85, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
-      else goToPage(pageRef.current + 1, true);
-    }, [goToPage, paged]);
-    const prev = useCallback(() => {
-      const el = scrollerRef.current;
-      if (!paged && el) el.scrollBy({ top: -el.clientHeight * 0.85, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
-      else goToPage(pageRef.current - 1, true);
-    }, [goToPage, paged]);
+    /** Edge taps, the arrow keys and the page buttons: one page on, or (zoomed in past the
+     * default) 85% of a screen, so no line is skipped. */
+    const step = useCallback(
+      (dir: 1 | -1) => {
+        const el = scrollerRef.current;
+        if (!el || !numPages) return;
+        const behavior: ScrollBehavior = prefersReducedMotion() ? 'instant' : 'smooth';
+        if (!atDefaultRef.current) {
+          el.scrollBy({ top: dir * el.clientHeight * 0.85, behavior });
+          return;
+        }
+        // back from part-way down a page goes to that page's own top first
+        const p = pageRef.current;
+        const pageTop = padTop() + geoRef.current.tops[p - 1] - PAD;
+        if (dir < 0 && el.scrollTop > pageTop + 4) el.scrollTo({ top: pageTop, behavior });
+        else goToPage(p + dir, true);
+      },
+      [numPages, goToPage],
+    );
+    const next = useCallback(() => step(1), [step]);
+    const prev = useCallback(() => step(-1), [step]);
 
     /** Change zoom keeping the point under (mx, my) — viewport coords — fixed on screen. At or
      * below the default zoom it snaps back to the default. */
@@ -703,8 +699,7 @@ const PdfReader = memo(
         if (!el || (toDefault ? autoFit : z === zoom && !autoFit)) return;
         const p = pageRef.current;
         const pageEl = pageRefs.current[p - 1];
-        const container = paged ? slotRefs.current[p - 1] : el;
-        if (pageEl && container) {
+        if (pageEl) {
           // the scroller may be scaled by a zoom preview: measure its untransformed parent (same box)
           const rect = el.parentElement!.getBoundingClientRect();
           const cx = (mx ?? rect.left + rect.width / 2) - rect.left;
@@ -713,18 +708,18 @@ const PdfReader = memo(
             page: p,
             mx: cx,
             my: cy,
-            fx: (container.scrollLeft + cx - pageEl.offsetLeft) / pageEl.offsetWidth,
-            fy: (container.scrollTop + cy - pageEl.offsetTop) / pageEl.offsetHeight,
+            fx: (el.scrollLeft + cx - pageEl.offsetLeft) / pageEl.offsetWidth,
+            fy: (el.scrollTop + cy - pageEl.offsetTop) / pageEl.offsetHeight,
           };
         }
         setManualZoom(toDefault ? fitZoom : z);
         setAutoFit(toDefault);
       },
-      [zoom, paged, autoFit, fitZoom, maxZoom],
+      [zoom, autoFit, fitZoom, maxZoom],
     );
 
     /** The scroller is the one layer scaled while zooming: viewport-sized, so the compositor only
-     * scales what's on screen, the same way in Pages and Scroll mode. */
+     * scales what's on screen. */
     const zoomAnim = useRef<{ timer: number; done: () => void } | null>(null);
     const setPreview = useCallback((scale: number, ox: number, oy: number, ms = 0) => {
       const el = scrollerRef.current;
@@ -781,72 +776,6 @@ const PdfReader = memo(
       [zoom, fitZoom, maxZoom, zoomAt, animatePreview, setPreview, scheduler],
     );
 
-    // ---- scrubber micro-thumbnails: tiny renders that bypass the queue (they're <10 ms and the
-    // reader isn't scrolling while you drag). A newer request cancels the one in flight, and a
-    // small LRU makes dragging back and forth instant. Dropped on theme change and book close.
-    const thumbs = useRef(new Map<string, HTMLCanvasElement>());
-    const thumbJob = useRef<{ cancel: () => void } | null>(null);
-    useEffect(() => {
-      const cache = thumbs.current;
-      return () => {
-        thumbJob.current?.cancel();
-        for (const c of cache.values()) c.width = 0;
-        cache.clear();
-      };
-    }, [doc, theme]);
-    const renderThumbnail = useCallback(
-      async (n: number, widthPx: number): Promise<HTMLCanvasElement | null> => {
-        if (!doc || n < 1 || n > doc.numPages) return null;
-        const key = `${n}|${Math.round(widthPx)}`;
-        const cache = thumbs.current;
-        const hit = cache.get(key);
-        if (hit) {
-          cache.delete(key); // refresh LRU order
-          cache.set(key, hit);
-          return hit;
-        }
-        thumbJob.current?.cancel();
-        let cancelled = false;
-        let task: { cancel(): void; promise: Promise<unknown> } | null = null;
-        thumbJob.current = {
-          cancel: () => {
-            cancelled = true;
-            task?.cancel();
-          },
-        };
-        try {
-          const p = await doc.getPage(n);
-          if (cancelled) return null;
-          const vp = p.getViewport({ scale: widthPx / p.getViewport({ scale: 1 }).width });
-          let canvas = document.createElement('canvas');
-          canvas.width = Math.round(vp.width);
-          canvas.height = Math.round(vp.height);
-          task = p.render({ canvas, viewport: vp, background: '#ffffff' });
-          await task.promise;
-          if (cancelled) {
-            canvas.width = 0;
-            return null;
-          }
-          const imgs = isInverted(theme) ? toCanvasSpace(await pageImageMatrices(p, task), vp.transform) : [];
-          if (cancelled) {
-            canvas.width = 0;
-            return null;
-          }
-          canvas = tintCanvas(canvas, theme, imgs);
-          cache.set(key, canvas);
-          while (cache.size > THUMB_CACHE) {
-            const [oldKey, old] = cache.entries().next().value!;
-            cache.delete(oldKey);
-            old.width = 0;
-          }
-          return canvas;
-        } catch {
-          return null;
-        }
-      },
-      [doc, theme],
-    );
-
     // ---- page previews (see lib/previews.ts). Every first-pass render leaves one behind for
     // free; idle time prefetches the rest around the reader, leaning the way they're reading.
     // (Not rendered on landing: a small render costs nearly as much as the first pass, which is
@@ -889,8 +818,8 @@ const PdfReader = memo(
         if (!doc || previews.current.has(n)) return;
         const forTheme = propsRef.current.theme;
         const p = await doc.getPage(n);
+        // a preview needs no size from the table, and never writes one (sizes come from probes only)
         const unit = p.getViewport({ scale: 1 });
-        reportSize(n, unit.width, unit.height); // a free size probe
         const vp = p.getViewport({ scale: PREVIEW_W / unit.width });
         let canvas = document.createElement('canvas');
         canvas.width = Math.round(vp.width);
@@ -908,7 +837,7 @@ const PdfReader = memo(
         await storePreview(n, canvas, forTheme);
         canvas.width = 0;
       },
-      [doc, storePreview, reportSize],
+      [doc, storePreview],
     );
     useEffect(() => {
       if (!doc || !numPages) return;
@@ -942,10 +871,41 @@ const PdfReader = memo(
       };
     }, [doc, numPages, page, theme, renderPreview, scheduler]);
 
+    /** The scrubber's preview of page `n` (audit M3: the same 240 px previews a fling shows). A
+     * missing one is drawn next in line; a newer request replaces one still waiting (null). */
+    const scrubWaiting = useRef<((url: string | null) => void) | null>(null);
+    const previewUrl = useCallback(
+      (n: number) =>
+        new Promise<string | null>((resolve) => {
+          if (!doc || n < 1 || n > doc.numPages) return resolve(null);
+          const hit = previews.current.get(n);
+          if (hit) return resolve(hit);
+          scrubWaiting.current?.(null);
+          scrubWaiting.current = resolve;
+          const done = (url: string | null) => {
+            if (scrubWaiting.current === resolve) scrubWaiting.current = null;
+            resolve(url);
+          };
+          scheduler.request(
+            'scrub',
+            pageRef.current,
+            BIAS_NOW,
+            async () => {
+              if (scrubWaiting.current !== resolve) return;
+              await renderPreview(n).catch(() => {});
+              done(previews.current.get(n) ?? null);
+            },
+            true,
+          );
+        }),
+      [doc, renderPreview, scheduler],
+    );
+
     // ---- theme change: the visible pages are drawn in the new theme *before* it's applied, then
     // swapped in during the same commit (see PdfPage), so the crossfade lands on finished pages
     // instead of a light page repainting dark a beat later.
     const prepared = useRef(new Map<number, { key: string; canvas: HTMLCanvasElement }>());
+    const prepareSeq = useRef(0);
     const prepareTheme = useCallback(
       async (next: ReaderTheme, timeoutMs = 700) => {
         const el = scrollerRef.current;
@@ -954,32 +914,39 @@ const PdfReader = memo(
         prepared.current.clear();
         const view = el.getBoundingClientRect();
         const nums: number[] = [];
-        if (paged) nums.push(pageRef.current);
-        else
-          for (const [i, p] of pageRefs.current.entries()) {
-            const r = p?.isConnected ? p.getBoundingClientRect() : null;
-            if (r && r.bottom > view.top && r.top < view.bottom) nums.push(i + 1);
-          }
-        const work = Promise.all(
-          nums.slice(0, 3).map(async (n) => {
-            const i = n - 1;
-            const scale = scaleOf(i);
-            const ratio = firstPassRatio(sizes[i].w, sizes[i].h, scale);
-            const canvas = await drawPage(doc, n, scale, ratio, next).catch(() => null);
-            if (canvas) prepared.current.set(n, { key: canvasKey(scale, next), canvas });
-          }),
+        for (const [i, p] of pageRefs.current.entries()) {
+          const r = p?.isConnected ? p.getBoundingClientRect() : null;
+          if (r && r.bottom > view.top && r.top < view.bottom) nums.push(i + 1);
+        }
+        // a canvas finishing after the switch (timed out) is freed, not kept
+        const seq = ++prepareSeq.current;
+        const work = viaGate(() =>
+          Promise.all(
+            nums.slice(0, 3).map(async (n) => {
+              const i = n - 1;
+              const scale = scaleOf(i);
+              const ratio = firstPassRatio(sizes[i].w, sizes[i].h, scale);
+              const canvas = await drawPage(doc, n, scale, ratio, next).catch(() => null);
+              if (!canvas) return;
+              if (seq !== prepareSeq.current) canvas.width = 0;
+              else prepared.current.set(n, { key: canvasKey(scale, next), canvas });
+            }),
+          ),
         );
         await Promise.race([work, new Promise((r) => setTimeout(r, timeoutMs))]);
+        if (seq === prepareSeq.current) prepareSeq.current++;
       },
-      [doc, numPages, paged, scaleOf, sizes],
+      [doc, numPages, scaleOf, sizes, viaGate],
     );
 
     const getPageText = useCallback(
       async (n: number): Promise<string> => {
         if (!doc || n < 1 || n > doc.numPages) throw new Error('No such page');
-        return pageTextFromItems((await (await doc.getPage(n)).getTextContent()).items as Array<{ str?: string }>);
+        return viaGate(async () =>
+          pageTextFromItems((await (await doc.getPage(n)).getTextContent()).items as Array<{ str?: string }>),
+        );
       },
-      [doc],
+      [doc, viaGate],
     );
 
     useImperativeHandle(
@@ -987,7 +954,7 @@ const PdfReader = memo(
       () => ({
         goToPage: (n, frac) => goToPage(n, false, frac),
         getDocument: () => doc,
-        renderThumbnail,
+        previewUrl,
         getPageText,
         next,
         prev,
@@ -995,13 +962,13 @@ const PdfReader = memo(
         getOutline: async () => {
           if (!doc) return [];
           if (outline) return outline;
-          const o = await readOutline(doc);
+          const o = await viaGate(() => readOutline(doc), BIAS_LATE);
           setOutline(o);
           return o;
         },
         prepareTheme,
       }),
-      [goToPage, renderThumbnail, getPageText, doc, next, prev, stepZoom, outline, prepareTheme],
+      [goToPage, previewUrl, getPageText, doc, next, prev, stepZoom, outline, prepareTheme, viaGate],
     );
 
     // ---- keyboard
@@ -1093,7 +1060,7 @@ const PdfReader = memo(
       };
     }, [zoomAt, scheduler, setPreview, animatePreview]);
 
-    // ---- taps: edges turn pages (Pages mode), centre toggles the chrome
+    // ---- taps: the shell decides (edges page on and back, the centre toggles the chrome)
     const lastSelectionAt = useRef(0);
     useEffect(() => {
       const onSel = () => {
@@ -1107,10 +1074,7 @@ const PdfReader = memo(
       const s = document.getSelection();
       if ((s && !s.isCollapsed) || Date.now() - lastSelectionAt.current < 500) return;
       const rect = scrollerRef.current!.getBoundingClientRect();
-      const zone = paged ? tapZone(e.clientX - rect.left, rect.width) : 'center';
-      if (zone === 'center') props.onCenterTap();
-      else if (zone === 'next') next();
-      else prev();
+      props.onTap(tapZone(e.clientX - rect.left, rect.width));
     };
 
     // stable so memoized pages don't re-render on every parent render
@@ -1119,77 +1083,60 @@ const PdfReader = memo(
     }, []);
 
     const [lo, hi] = range;
-    const isActive = (n: number) => n >= lo && n <= hi;
-    const ready = doc && numPages > 0 && viewport.w > 0;
+    /** Live: near the current page *and* its real size is known (audit M2). Until then the box shows
+     * its preview at the guessed size, so a long jump paints at once. */
+    const isActive = (n: number) => n >= lo && n <= hi && !!sizes[n - 1]?.real;
+
+    // real sizes for the live range, ahead of its canvases (one task, all pages at once)
+    useEffect(() => {
+      if (!doc || !numPages) return;
+      const need: number[] = [];
+      for (let n = Math.max(1, lo); n <= Math.min(numPages, hi); n++) if (!sizes[n - 1]?.real) need.push(n);
+      if (!need.length) return;
+      scheduler.request('sizes', pageRef.current, BIAS_SIZE, async () => {
+        const vps = await Promise.all(need.map(async (n) => [n, (await doc.getPage(n)).getViewport({ scale: 1 })] as const));
+        for (const [n, v] of vps) reportSize(n, v.width, v.height);
+      });
+    }, [doc, numPages, lo, hi, sizes, reportSize, scheduler]);
 
     // Only the boxes around the current page (plus the live canvas range) are mounted, so a zoom
-    // re-lays out a fixed number of pages however long the PDF is. Scroll mode: ~17 boxes, spacers
-    // stand in for the rest. Pages mode: the prefetched previews' range (so a jump still lands on
-    // one), the other slots stay as empty snap stops.
-    const around = paged ? PREVIEW_AHEAD : MOUNT_AROUND;
-    const at = paged ? page : mountAt;
-    const mountLo = Math.max(1, Math.min(lo, at - around));
-    const mountHi = Math.min(numPages, Math.max(hi, at + around));
+    // re-lays out a fixed number of pages however long the PDF is: ~17 boxes, spacers stand in for
+    // the rest.
+    const mountLo = Math.max(1, Math.min(lo, mountAt - MOUNT_AROUND));
+    const mountHi = Math.min(numPages, Math.max(hi, mountAt + MOUNT_AROUND));
     /** Left offset that centres the text column in the safe area at the default zoom. */
     const fitShift = (w: number) => (fitting && textBox ? Math.round(safeMid - ((textBox.x0 + textBox.x1) / 2) * w) : undefined);
     const sideInsets = insets.l + insets.r;
     mountedRef.current = [mountLo, mountHi];
 
-    const renderPage = (i: number) => {
-      const n = i + 1;
-      const { w, h } = cssSize(i);
-      const node = (
-        <PdfPage
-          key={n}
-          index={i}
-          register={registerPage}
-          doc={doc!}
-          num={n}
-          baseW={sizes[i].w}
-          baseH={sizes[i].h}
-          width={w}
-          height={h}
-          scale={scaleOf(i)}
-          active={isActive(n)}
-          current={n === page}
-          theme={theme}
-          preview={previews.current.get(n)}
-          scheduler={scheduler}
-          onRealSize={reportSize}
-          onPainted={onPainted}
-          prepared={prepared.current}
-          shift={fitShift(w)}
-        />
-      );
-      if (!paged) return node;
-      return (
-        <div
-          key={n}
-          ref={(el) => {
-            slotRefs.current[i] = el;
-          }}
-          // only live slots are scroll containers: on iOS every overflow:auto element is its
-          // own native scroll view, and hundreds of them make the carousel stutter
-          className={isActive(n) ? 'pdf-slot is-live' : 'pdf-slot'}
-        >
-          <div
-            className="pdf-slot-inner"
-            style={{ width: fitting ? viewport.w : Math.max(viewport.w, w + PAD * 2 + sideInsets) }}
-          >
-            {node}
-          </div>
-        </div>
-      );
-    };
-
     const pageNodes: React.ReactNode[] = [];
-    if (ready && paged) {
-      for (let i = 0; i < numPages; i++) {
+    if (ready)
+      for (let i = mountLo - 1; i < mountHi; i++) {
         const n = i + 1;
-        if (n >= mountLo && n <= mountHi) pageNodes.push(renderPage(i));
-        else pageNodes.push(<div key={n} className="pdf-slot" ref={(el) => void (slotRefs.current[i] = el)} />);
+        const { w, h } = cssSize(i);
+        pageNodes.push(
+          <PdfPage
+            key={n}
+            index={i}
+            register={registerPage}
+            doc={doc!}
+            num={n}
+            baseW={sizes[i].w}
+            baseH={sizes[i].h}
+            width={w}
+            height={h}
+            scale={scaleOf(i)}
+            active={isActive(n)}
+            current={n === page}
+            theme={theme}
+            preview={previews.current.get(n)}
+            scheduler={scheduler}
+            onPainted={onPainted}
+            prepared={prepared.current}
+            shift={fitShift(w)}
+          />,
+        );
       }
-    } else if (ready) for (let i = mountLo - 1; i < mountHi; i++) pageNodes.push(renderPage(i));
 
     // Spacers look like a column of blank pages, so a fast fling past the mounted boxes still
     // shows pages (exact for uniform PDFs, close enough for mixed ones until it settles).
@@ -1217,25 +1164,16 @@ const PdfReader = memo(
         className={`relative h-full w-full pdf-theme-${theme}${fitting ? ' fit-text' : ''}`}
         style={{ background: 'var(--reader-bg)' }}
       >
-        <div
-          ref={scrollerRef}
-          onClick={onClick}
-          className={paged ? 'pdf-scroller pdf-paged' : 'pdf-scroller pdf-scrolled'}
-          data-flow={flow}
-        >
-          {paged ? (
-            pageNodes
-          ) : (
-            <div
-              ref={trackRef}
-              className="pdf-track"
-              style={{ width: fitting ? viewport.w : Math.max(viewport.w, geo.maxW + PAD * 2 + sideInsets) }}
-            >
-              {ready && spacer(geo.tops[mountLo - 1])}
-              {pageNodes}
-              {ready && spacer(geo.tops[numPages] - geo.tops[mountHi])}
-            </div>
-          )}
+        <div ref={scrollerRef} onClick={onClick} className="pdf-scroller pdf-scrolled">
+          <div
+            ref={trackRef}
+            className="pdf-track"
+            style={{ width: fitting ? viewport.w : Math.max(viewport.w, geo.maxW + PAD * 2 + sideInsets) }}
+          >
+            {ready && spacer(geo.tops[mountLo - 1])}
+            {pageNodes}
+            {ready && spacer(geo.tops[numPages] - geo.tops[mountHi])}
+          </div>
         </div>
 
         <div ref={insetProbe} className="safe-probe" aria-hidden />
@@ -1258,7 +1196,7 @@ interface PageProps {
   register: (index: number, el: HTMLDivElement | null) => void;
   doc: PDFDocumentProxy;
   num: number;
-  /** Size at scale 1 that the layout assumed (real or estimated). */
+  /** Real size at scale 1 (a page is only active once the size table knows it). */
   baseW: number;
   baseH: number;
   width: number;
@@ -1270,7 +1208,6 @@ interface PageProps {
   /** Blob URL of this page's preview, painted under the canvas (and instead of it while none). */
   preview: string | undefined;
   scheduler: RenderScheduler;
-  onRealSize: (num: number, w: number, h: number) => void;
   onPainted: (num: number, canvas: () => HTMLCanvasElement | null, theme: ReaderTheme) => void;
   /** Canvases already drawn for a theme that's about to apply (see prepareTheme). */
   prepared: Map<number, { key: string; canvas: HTMLCanvasElement }>;
@@ -1300,7 +1237,6 @@ const PdfPage = memo(function PdfPage({
   theme,
   preview,
   scheduler,
-  onRealSize,
   onPainted,
   prepared,
   shift,
@@ -1361,14 +1297,6 @@ const PdfPage = memo(function PdfPage({
 
     const draw = async (sharp: boolean) => {
       if (cancelled) return;
-      const p = await doc.getPage(num);
-      if (cancelled) return;
-      const unit = p.getViewport({ scale: 1 });
-      if (Math.abs(unit.width - baseW) > 1 || Math.abs(unit.height - baseH) > 1) {
-        // the layout guessed this page's size; report it and render again at the right size
-        onRealSize(num, unit.width, unit.height);
-        return;
-      }
       const canvas = await drawPage(
         doc,
         num,
@@ -1395,7 +1323,7 @@ const PdfPage = memo(function PdfPage({
       scheduler.cancelIdle(`sharp${num}`);
       renderTask?.cancel();
     };
-  }, [active, current, scale, theme, num, baseW, baseH, doc, scheduler, onRealSize, onPainted]);
+  }, [active, current, scale, theme, num, baseW, baseH, doc, scheduler, onPainted]);
 
   // text layer (scale-independent)
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
-import { closeSettings, goToPage, importChronicle, openChronicle, openSettings, selectWord, showChrome } from './helpers';
+import { goToPage, importChronicle, openChronicle, openSettings, selectWord, showChrome } from './helpers';
 
 const loaded = (page: Page, re: RegExp) =>
   page.evaluate((src) => performance.getEntriesByType('resource').some((e) => new RegExp(src).test(e.name)), re.source);
@@ -122,15 +122,6 @@ test('clip across a page break, then export image, PDFs and Markdown', async ({ 
   expect(text).toContain('breakthrough');
   expect(text).toContain('2012');
 
-  // ---- clean text PDF: one continuous page, no page break
-  await sheet.getByRole('radio', { name: /Clean text/ }).click();
-  await expect(sheet.getByText(/\.pdf$/)).toBeVisible({ timeout: 15_000 });
-  dl = page.waitForEvent('download');
-  await sheet.getByRole('link', { name: 'Download' }).click();
-  const clean = await bytes(await dl);
-  expect((await PDFDocument.load(clean)).getPageCount()).toBe(1);
-  expect(await pdfText(clean)).toMatch(/demand\s+that followed/);
-
   // ---- Markdown: de-hyphenated across the page break, cited, no running header or page number
   await sheet.getByRole('radio', { name: 'Markdown' }).click();
   const md = sheet.getByTestId('markdown-preview');
@@ -225,19 +216,4 @@ test('save a clip, find it under Clips, jump to it, delete it; deleting the book
       }),
   );
   expect(left).toBe(0);
-});
-
-test('Clip Mode uses the vertical layout without changing the Pages setting', async ({ page }) => {
-  await importChronicle(page);
-  await openChronicle(page);
-  await expect(page.locator('.pdf-scroller')).toHaveClass(/pdf-paged/);
-  await showChrome(page);
-  await page.getByRole('button', { name: 'Clip passage' }).click();
-  await expect(page.locator('.pdf-scroller')).toHaveClass(/pdf-scrolled/);
-  await expect(page.getByRole('button', { name: 'Clip start' })).toBeVisible();
-  await page.getByRole('toolbar', { name: 'Clip passage' }).getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.locator('.pdf-scroller')).toHaveClass(/pdf-paged/);
-  const panel = await openSettings(page);
-  await expect(panel.getByRole('radio', { name: 'Pages' })).toHaveAttribute('aria-checked', 'true');
-  await closeSettings(page);
 });

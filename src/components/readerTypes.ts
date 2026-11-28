@@ -7,8 +7,8 @@ export interface ReaderHandle {
   next(): void;
   prev(): void;
   zoom(dir: 1 | -1 | 0): void; // 0 = fit the text column to the screen
-  /** Tiny render of a page for the scrubber preview; null if superseded or failed. */
-  renderThumbnail(page: number, widthPx: number): Promise<HTMLCanvasElement | null>;
+  /** The page's 240 px preview (blob URL) for the scrubber; null if superseded or failed. */
+  previewUrl(page: number): Promise<string | null>;
   /** A page's text from pdf.js (for the lookup's context chips). */
   getPageText(page: number): Promise<string>;
   /** The open pdf.js document, for on-demand tools (Clip & Export). */
@@ -35,13 +35,16 @@ export interface ReaderProps {
   /** Single funnel for position updates (saved to IndexedDB by the shell). */
   onProgressChange: (p: ReadingProgress) => void;
   onLocation: (loc: ReaderLocation) => void;
-  onCenterTap: () => void;
+  /** A tap on the page that isn't ending a selection: edges page back and on, the centre toggles the chrome. */
+  onTap: (zone: TapZone) => void;
   onPageTurn: () => void;
   onError: (message: string) => void;
 }
 
-/** Which third of the reading area was tapped. */
-export function tapZone(x: number, width: number): 'prev' | 'center' | 'next' {
+export type TapZone = 'prev' | 'center' | 'next';
+
+/** Which part of the reading area was tapped. */
+export function tapZone(x: number, width: number): TapZone {
   const f = x / width;
   if (f < 0.28) return 'prev';
   if (f > 0.72) return 'next';

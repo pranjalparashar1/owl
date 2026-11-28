@@ -1,14 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { ReaderTheme } from '../types';
-import type { LookupMode, Settings } from '../lib/settings';
-import { ChevronRight, MinusIcon, PagesIcon, PlusIcon, ScissorsIcon, ScrollIcon } from './icons';
-
-const LOOKUP_MODES: Array<{ id: LookupMode; label: string }> = [
-  { id: 'wiki', label: 'Wiki' },
-  { id: 'native', label: 'iOS' },
-  { id: 'both', label: 'Both' },
-];
+import type { Settings } from '../lib/settings';
+import { ChevronRight, MinusIcon, PlusIcon, ScissorsIcon } from './icons';
 
 const THEMES: Array<{ id: ReaderTheme; label: string; swatch: string; ink: string }> = [
   { id: 'light', label: 'Light', swatch: '#ffffff', ink: '#1c1917' },
@@ -22,7 +16,6 @@ interface Props {
   settings: Settings;
   /** Current PDF zoom relative to the default (1 = default, which is also the furthest out). */
   zoom: number;
-  onSettings: (patch: Partial<Settings>) => void;
   /** Theme changes go through the shell, which crossfades them. */
   onTheme: (theme: ReaderTheme) => void;
   /** A theme being switched to: its swatch shows as selected right away. */
@@ -34,18 +27,8 @@ interface Props {
   onClips: () => void;
 }
 
-/** Reading settings popover: clips, theme, layout, look up and zoom. */
-export default function ReaderSettings({
-  open,
-  settings,
-  zoom,
-  onSettings,
-  onTheme,
-  pendingTheme,
-  onZoom,
-  onClose,
-  onClips,
-}: Props) {
+/** Reading settings popover: clips, theme and zoom. */
+export default function ReaderSettings({ open, settings, zoom, onTheme, pendingTheme, onZoom, onClose, onClips }: Props) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -99,46 +82,6 @@ export default function ReaderSettings({
               style={{ background: t.swatch, color: t.ink }}
             >
               <span className="font-serif text-[18px] leading-none">Aa</span>
-            </button>
-          ))}
-        </div>
-
-        <Label>Layout</Label>
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Layout">
-          {(
-            [
-              { id: 'paginated', label: 'Pages', icon: <PagesIcon size={18} /> },
-              { id: 'scrolled', label: 'Scroll', icon: <ScrollIcon size={18} /> },
-            ] as const
-          ).map((o) => (
-            <button
-              key={o.id}
-              role="radio"
-              aria-checked={settings.flow === o.id}
-              onClick={() => onSettings({ flow: o.id })}
-              className={`flex items-center justify-center gap-2 seg-press rounded-lg py-2 text-[14px] font-medium ${
-                settings.flow === o.id ? 'bg-surface shadow-sm ring-1 ring-line' : 'text-muted'
-              }`}
-            >
-              {o.icon}
-              {o.label}
-            </button>
-          ))}
-        </div>
-
-        <Label>Look up</Label>
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Look up with">
-          {LOOKUP_MODES.map((m) => (
-            <button
-              key={m.id}
-              role="radio"
-              aria-checked={settings.lookupMode === m.id}
-              onClick={() => onSettings({ lookupMode: m.id })}
-              className={`seg-press rounded-lg py-2 text-[14px] font-medium ${
-                settings.lookupMode === m.id ? 'bg-surface shadow-sm ring-1 ring-line' : 'text-muted'
-              }`}
-            >
-              {m.label}
             </button>
           ))}
         </div>

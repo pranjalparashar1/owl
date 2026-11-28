@@ -13,7 +13,7 @@ const waitForText = (page: Page) => expect(page.locator('.pdf-page .textLayer sp
 /** Where the live page's text sits on screen. */
 const textSpan = (page: Page) =>
   page.evaluate(() => {
-    const p = document.querySelector<HTMLElement>('.pdf-slot.is-live .pdf-page, .pdf-scrolled .pdf-page')!;
+    const p = document.querySelector<HTMLElement>('.pdf-scrolled .pdf-page')!;
     const spans = [...p.querySelectorAll<HTMLElement>('.textLayer span')].map((s) => s.getBoundingClientRect());
     return {
       vw: innerWidth,
@@ -113,11 +113,7 @@ test('a pinch zooms in around the fingers, renders nothing mid-gesture, then lay
   expect(pct).toBeGreaterThan(170);
   expect(pct).toBeLessThan(230);
   // zoomed past the default, the page pans sideways again
-  const range = await page
-    .locator('.pdf-slot.is-live')
-    .first()
-    .evaluate((el) => el.scrollWidth - el.clientWidth)
-    .catch(() => 0);
+  const range = await page.locator('.pdf-scroller').evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(range).toBeGreaterThan(50);
 });
 
@@ -141,15 +137,6 @@ test.describe('landscape with a Dynamic Island', () => {
     // and fills it: the column starts 14 px inside the inset (this page's lines are ragged right)
     expect(s.left).toBeGreaterThan(47 + 8);
     expect(s.left).toBeLessThan(47 + 20);
-
-    // Scroll mode too
-    const panel = await openSettings(page);
-    await panel.getByRole('radio', { name: 'Scroll' }).click();
-    await closeSettings(page);
-    await waitForText(page);
-    const t = await textSpan(page);
-    expect(t.left).toBeGreaterThan(47);
-    expect(t.right).toBeLessThan(t.vw - 47);
   });
 });
 

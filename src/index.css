@@ -270,6 +270,9 @@ button {
      same insets to the box widths) */
   padding: calc(8px + env(safe-area-inset-top) * 1.25) calc(8px + env(safe-area-inset-right))
     calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+  /* whole px, so pages (and their full-resolution tiles) sit on whole device pixels: 1.25 × a
+     59 px inset is 73.75, which would put every page a quarter pixel off and blur it (1.8.8) */
+  padding-top: round(up, calc(8px + env(safe-area-inset-top) * 1.25), 1px);
   box-sizing: border-box;
   min-height: 100%;
   will-change: transform; /* zoom previews scale this layer; keep it composited so a pinch starts at once */
@@ -317,6 +320,11 @@ button {
   inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
+}
+/* Full-resolution tile of what's on screen, over .pdf-canvas (placed by PdfReader in px). */
+.pdf-detail {
+  position: absolute;
   pointer-events: none;
 }
 

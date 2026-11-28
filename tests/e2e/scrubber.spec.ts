@@ -14,11 +14,11 @@ test('dragging the scrubber shows live previews and lands on the previewed page'
   await expect(page.locator('.scrub-thumb')).toHaveAttribute('data-page', '200');
   expect(drag.previewed.size).toBeGreaterThanOrEqual(6);
   // the book stays put while dragging: page 1 is still rendered, page 200 isn't yet
-  await expect(page.locator('.pdf-page[data-page="1"] canvas')).toBeAttached();
-  await expect(page.locator('.pdf-page[data-page="200"] canvas')).toHaveCount(0);
+  await expect(page.locator('.pdf-page[data-page="1"] .pdf-canvas')).toBeAttached();
+  await expect(page.locator('.pdf-page[data-page="200"] .pdf-canvas')).toHaveCount(0);
 
   await drag.release();
   await expect(card).toBeHidden();
   await expect.poll(() => currentPage(page)).toBe(200);
-  await expect(page.locator('.pdf-page[data-page="200"] canvas')).toBeAttached();
+  await expect(page.locator('.pdf-page[data-page="200"] .pdf-canvas')).toBeAttached();
 });

@@ -18,10 +18,13 @@ const GAP = 10; // between pages in Scroll mode (matches .pdf-scrolled .pdf-page
 /** First pass: fast to draw and cheap to upload to the GPU while the reader is moving. */
 const FIRST_PASS_PIXELS = 2_200_000;
 const FIRST_PASS_MAX_DPR = 2;
-/** Crispness pass for the current page only, once the reader has settled on it. */
-const SHARP_PASS_PIXELS = 4_500_000;
+/** Detail tiles (1.8.8): once the reader settles, what's on screen (plus up to half a screen
+ * above and below) is drawn again at the screen's full resolution, lined up with its pixels. */
+const DETAIL_PIXELS = 6_000_000; // all tiles together; iPhone 14 at 3x: the screen ± ~0.5 screen
+const DETAIL_MARGIN = 0.5; // screens above and below
+const DETAIL_SIDE = 0.15; // screens left and right, when a zoomed page is wider than the screen
 const SCROLL_IDLE_MS = 140;
-const QUIET_MS = 300; // idle time before the sharp pass and page-size probing run
+const QUIET_MS = 300; // idle time before detail tiles and page-size probing run
 const PROBE_WINDOW = 20; // real page sizes are fetched for current ± this many pages
 const PROBE_BATCH = 4;
 const MOUNT_AROUND = 8; // Scroll mode keeps current ± this many page boxes in the DOM
@@ -96,7 +99,10 @@ async function readOutline(doc: PDFDocumentProxy): Promise<OutlineItem[]> {
   return out;
 }
 
-/** Renders one page into a fresh canvas with the theme baked in (see tint.ts). */
+/** Part of a page: `x`, `y` in page CSS px, `w`, `h` in canvas pixels. */
+type Crop = { x: number; y: number; w: number; h: number };
+
+/** Renders one page (or the `crop` of it) into a fresh canvas with the theme baked in (see tint.ts). */
 async function drawPage(
   doc: PDFDocumentProxy,
   num: number,
@@ -105,17 +111,20 @@ async function drawPage(
   theme: ReaderTheme,
   onTask?: (t: { cancel(): void }) => void,
   isCancelled: () => boolean = () => false,
+  crop?: Crop,
 ): Promise<HTMLCanvasElement | null> {
   const p = await doc.getPage(num);
   if (isCancelled()) return null;
   const viewport = p.getViewport({ scale });
   let canvas = document.createElement('canvas');
-  canvas.width = Math.floor(viewport.width * ratio);
-  canvas.height = Math.floor(viewport.height * ratio);
+  canvas.width = crop ? crop.w : Math.floor(viewport.width * ratio);
+  canvas.height = crop ? crop.h : Math.floor(viewport.height * ratio);
+  const dx = crop ? -crop.x * ratio : 0;
+  const dy = crop ? -crop.y * ratio : 0;
   const task = p.render({
     canvas,
     viewport,
-    transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined,
+    transform: ratio !== 1 || crop ? [ratio, 0, 0, ratio, dx, dy] : undefined,
     background: '#ffffff',
   });
   onTask?.(task);
@@ -130,7 +139,7 @@ async function drawPage(
     return null;
   }
   // dark/black: find the page's photos so they keep their colours (see tint.ts)
-  const imgs = isInverted(theme) ? toCanvasSpace(await pageImageMatrices(p, task), viewport.transform, ratio) : [];
+  const imgs = isInverted(theme) ? toCanvasSpace(await pageImageMatrices(p, task), viewport.transform, ratio, dx, dy) : [];
   if (isCancelled()) {
     canvas.width = 0;
     return null;
@@ -166,7 +175,7 @@ const BIAS_LATE = 50;
  * job at a time, and never while the user is scrolling, pinching or zooming: pdf.js draws on the
  * main thread, so work mid-gesture is what makes native scrolling stutter on iPhone.
  * - `request`: first-pass canvases and text layers, nearest-to-current page first.
- * - `requestIdle`: sharp passes and page-size probes. They run only when nothing else is queued
+ * - `requestIdle`: detail tiles, previews and page-size probes. They run only when nothing else is queued
  *   and the reader has been still for QUIET_MS, lowest `prio` first.
  */
 class RenderScheduler {
@@ -188,6 +197,9 @@ class RenderScheduler {
   set scrolling(v: boolean) {
     this._scrolling = v;
     if (!v) this.quietSince = performance.now();
+  }
+  get held() {
+    return this._held;
   }
   set held(v: boolean) {
     this._held = v;
@@ -264,8 +276,8 @@ class RenderScheduler {
  * vertical column of pages with native momentum scrolling (1.8.5: the only layout).
  * Only nearby pages hold a canvas, and only ~17 page boxes exist at all (spacers stand in for the
  * rest). A page goes live only once its real size is known, so a size correction never moves the
- * text you're reading. Each live page has a canvas (a fast first pass, then a sharp pass for the
- * current page once the reader settles) and PDF.js's TextLayer on top for native selection.
+ * text you're reading. Each live page has a canvas (capped so scrolling stays cheap; once the reader
+ * settles, detail tiles redraw what's on screen at full resolution) and PDF.js's TextLayer on top for native selection.
  * Zoom is a multiplier of fit-to-width, so rotating keeps the same page and relative zoom. Every
  * book opens at the default zoom (fit text, inside the safe area), and that's also the furthest out.
  */
@@ -324,6 +336,8 @@ const PdfReader = memo(
     /** Where to put the reader back after a layout change: page + fraction scrolled into it. */
     const anchor = useRef({ page, frac: 0 });
     const needsRestore = useRef(true);
+    /** Redraws the on-screen detail tiles once the reader is idle (set below, called on settle). */
+    const refreshDetailRef = useRef<() => void>(() => {});
     const zoomFocal = useRef<{ fx: number; fy: number; mx: number; my: number; page: number } | null>(null);
 
     // ---- lazy page sizes. The size table is the only thing that knows a page's size (audit M2): real
@@ -596,6 +610,7 @@ const PdfReader = memo(
         scheduler.scrolling = false;
         locate();
         flushSizes();
+        refreshDetailRef.current();
         scheduler.pump();
       };
       // Once a frame at most: keep page boxes mounted under (and ahead of) the viewport. Reads scrollTop and the size table only; boxes show their cached preview.
@@ -965,6 +980,115 @@ const PdfReader = memo(
       [doc, numPages, scaleOf, sizes, viaGate],
     );
 
+    // ---- detail tiles (1.8.8). The page canvases are capped (2x, 2.2 MP) so scrolling stays cheap,
+    // and an iPhone screen is 3x: text drawn at 2x and stretched reads slightly soft. So once the
+    // reader is still, the part of each page that's on screen (plus a margin) is drawn again at
+    // the full device pixel ratio, placed on whole device pixels so nothing is resampled, and laid
+    // over the page canvas. A tile is redrawn only when the view leaves it, and dropped on any
+    // zoom or theme change (its pixels would be wrong) or when its page leaves the screen.
+    const details = useRef(
+      new Map<number, { key: string; canvas: HTMLCanvasElement; x0: number; y0: number; x1: number; y1: number }>(),
+    );
+    const detailGen = useRef(0);
+    const live = useRef({ doc, theme, scaleOf });
+    live.current = { doc, theme, scaleOf };
+    const dropDetail = useCallback((n: number) => {
+      const d = details.current.get(n);
+      if (!d) return;
+      d.canvas.width = 0;
+      d.canvas.height = 0;
+      d.canvas.remove();
+      details.current.delete(n);
+    }, []);
+    const clearDetails = useCallback(() => {
+      detailGen.current++;
+      for (const n of [...details.current.keys()]) dropDetail(n);
+    }, [dropDetail]);
+    const refreshDetail = useCallback(() => {
+      scheduler.requestIdle('detail', -1, async () => {
+        const el = scrollerRef.current;
+        const { doc: d } = live.current;
+        if (!el || !d) return;
+        const gen = detailGen.current;
+        const stale = () => gen !== detailGen.current || scheduler.scrolling || scheduler.held;
+        const dpr = window.devicePixelRatio || 1;
+        const view = el.getBoundingClientRect();
+        const [mLo, mHi] = mountedRef.current;
+        const seen: Array<{ n: number; box: HTMLDivElement; r: DOMRect }> = [];
+        for (let n = mLo; n <= mHi; n++) {
+          const box = pageRefs.current[n - 1];
+          // only live pages (real size, page canvas drawn): a guessed size would misplace the tile
+          if (!box?.isConnected || !box.querySelector(':scope > .pdf-canvas')) continue;
+          const r = box.getBoundingClientRect();
+          if (r.bottom > view.top && r.top < view.bottom && r.right > view.left && r.left < view.right) seen.push({ n, box, r });
+        }
+        for (const n of [...details.current.keys()]) if (!seen.some((v) => v.n === n)) dropDetail(n);
+        if (!seen.length) return;
+        // margins within the pixel budget
+        const wide = Math.max(...seen.map((v) => v.r.width)) > view.width + 1;
+        const side = wide ? view.width * DETAIL_SIDE : 0;
+        const across = Math.min(view.width + side * 2, Math.max(...seen.map((v) => v.r.width)));
+        const tall = DETAIL_PIXELS / (dpr * dpr) / across;
+        const margin = Math.max(0, Math.min(view.height * DETAIL_MARGIN, (tall - view.height) / 2));
+        // nearest the middle of the screen first
+        const mid = (view.top + view.bottom) / 2;
+        seen.sort((a, b) => Math.abs((a.r.top + a.r.bottom) / 2 - mid) - Math.abs((b.r.top + b.r.bottom) / 2 - mid));
+        for (const { n, box, r } of seen) {
+          if (stale()) return;
+          const { theme: t, scaleOf: sOf } = live.current;
+          const scale = sOf(n - 1);
+          const key = `${canvasKey(scale, t)}|${dpr}`;
+          // what must be sharp now (on screen), and what to draw (with the margin), in page px
+          const need = {
+            x0: Math.max(0, view.left - r.left),
+            x1: Math.min(r.width, view.right - r.left),
+            y0: Math.max(0, view.top - r.top),
+            y1: Math.min(r.height, view.bottom - r.top),
+          };
+          const have = details.current.get(n);
+          if (
+            have?.key === key &&
+            have.x0 <= need.x0 + 0.5 &&
+            have.x1 >= need.x1 - 0.5 &&
+            have.y0 <= need.y0 + 0.5 &&
+            have.y1 >= need.y1 - 0.5
+          )
+            continue;
+          // Whole CSS px inside the page box: layout stores positions in 1/64 px, so a third of a
+          // pixel can't be placed exactly, but a whole one can. Page boxes sit on whole px (the
+          // track's top padding is rounded in CSS) and iOS scrolls by device pixels, so the tile
+          // lands on whole device pixels and is shown 1:1, never resampled.
+          const x0 = Math.floor(Math.max(0, need.x0 - side));
+          const x1 = Math.min(Math.floor(r.width), Math.ceil(need.x1 + side));
+          const y0 = Math.floor(Math.max(0, need.y0 - margin));
+          const y1 = Math.min(Math.floor(r.height), Math.ceil(need.y1 + margin));
+          if (x1 - x0 < 4 || y1 - y0 < 4) continue;
+          const crop = { x: x0, y: y0, w: Math.round((x1 - x0) * dpr), h: Math.round((y1 - y0) * dpr) };
+          const canvas = await drawPage(d, n, scale, dpr, t, undefined, stale, crop).catch(() => null);
+          if (!canvas) return;
+          if (stale() || !box.isConnected || live.current.theme !== t) {
+            canvas.width = 0;
+            return;
+          }
+          canvas.className = 'pdf-detail';
+          canvas.style.left = `${x0}px`;
+          canvas.style.top = `${y0}px`;
+          canvas.style.width = `${x1 - x0}px`;
+          canvas.style.height = `${y1 - y0}px`;
+          box.insertBefore(canvas, box.querySelector(':scope > .textLayer'));
+          dropDetail(n);
+          details.current.set(n, { key, canvas, x0, y0, x1, y1 });
+        }
+      });
+    }, [scheduler, dropDetail]);
+    // a zoom, rotation or theme change makes every tile wrong: drop them before the frame paints
+    useLayoutEffect(() => {
+      clearDetails();
+      if (ready) refreshDetail();
+    }, [zoom, availW, theme, ready, clearDetails, refreshDetail]);
+    useEffect(() => () => clearDetails(), [doc, clearDetails]);
+    refreshDetailRef.current = refreshDetail;
+
     const getPageText = useCallback(
       async (n: number): Promise<string> => {
         if (!doc || n < 1 || n > doc.numPages) throw new Error('No such page');
@@ -1151,7 +1275,6 @@ const PdfReader = memo(
             height={h}
             scale={scaleOf(i)}
             active={isActive(n)}
-            current={n === page}
             theme={theme}
             preview={previews.current.get(n)}
             scheduler={scheduler}
@@ -1228,7 +1351,6 @@ interface PageProps {
   height: number;
   scale: number;
   active: boolean;
-  current: boolean;
   theme: ReaderTheme;
   /** Blob URL of this page's preview, painted under the canvas (and instead of it while none). */
   preview: string | undefined;
@@ -1242,7 +1364,7 @@ interface PageProps {
 
 /**
  * A page box at its final CSS size. While active it holds a canvas (stretched to the box, so a
- * zoom or rotation shows the old bitmap scaled on the GPU until the sharp re-render lands) and a
+ * zoom or rotation shows the old bitmap scaled on the GPU until the re-render lands) and a
  * text layer. pdf.js positions text-layer spans in percentages scaled by --total-scale-factor,
  * so the text layer only needs that variable updated on zoom, not a re-render.
  */
@@ -1258,7 +1380,6 @@ const PdfPage = memo(function PdfPage({
   height,
   scale,
   active,
-  current,
   theme,
   preview,
   scheduler,
@@ -1268,18 +1389,18 @@ const PdfPage = memo(function PdfPage({
 }: PageProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLDivElement>(null);
-  const rendered = useRef<{ key: string; sharp: boolean; canvas: HTMLCanvasElement } | null>(null);
+  const rendered = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
   const textDone = useRef(false);
 
   /** Puts a finished canvas in the box, freeing the one it replaces. */
-  const place = (box: HTMLDivElement, canvas: HTMLCanvasElement, key: string, sharp: boolean) => {
+  const place = (box: HTMLDivElement, canvas: HTMLCanvasElement, key: string) => {
     const old = rendered.current?.canvas;
     box.prepend(canvas);
     if (old) {
       old.width = 0;
       old.remove();
     }
-    rendered.current = { key, sharp, canvas };
+    rendered.current = { key, canvas };
   };
 
   // theme change: take the canvas drawn ahead for this page, in the same commit as the theme
@@ -1289,19 +1410,18 @@ const PdfPage = memo(function PdfPage({
     if (!box || !active || !hit) return;
     prepared.delete(num);
     if (hit.key !== canvasKey(scale, theme)) return void (hit.canvas.width = 0);
-    place(box, hit.canvas, hit.key, false);
+    place(box, hit.canvas, hit.key);
     onPainted(num, () => rendered.current?.canvas ?? null, theme);
   }, [theme, scale, active, num, prepared, onPainted]);
 
-  // canvas: first pass (capped at 2x DPR / 2.2 MP) via the main queue; for the current page a
-  // sharp pass (full DPR, up to 4.5 MP) as an idle task once the reader has settled on it.
+  // canvas: one pass (capped at 2x DPR / 2.2 MP) via the main queue. It covers the whole page and
+  // is what a scroll shows; the parent's detail tiles sharpen what's on screen once it settles.
   useEffect(() => {
     const box = boxRef.current;
     if (!box) return;
     const queueKey = `c${num}`;
     if (!active) {
       scheduler.cancel(queueKey);
-      scheduler.cancelIdle(`sharp${num}`);
       if (rendered.current) {
         // free the bitmap right away: iOS counts canvas memory until the element is collected
         rendered.current.canvas.width = 0;
@@ -1311,44 +1431,32 @@ const PdfPage = memo(function PdfPage({
       }
       return;
     }
-    const dpr = window.devicePixelRatio || 1;
     const key = canvasKey(scale, theme);
-    const area = baseW * scale * baseH * scale;
-    const firstRatio = firstPassRatio(baseW, baseH, scale);
-    const sharpRatio = Math.min(dpr, Math.sqrt(SHARP_PASS_PIXELS / area));
-    const needsSharp = sharpRatio > firstRatio * 1.05;
+    if (rendered.current?.key === key) return;
     let cancelled = false;
     let renderTask: { cancel(): void } | null = null;
-
-    const draw = async (sharp: boolean) => {
+    scheduler.request(queueKey, num, BIAS_CANVAS, async () => {
       if (cancelled) return;
+      const ratio = firstPassRatio(baseW, baseH, scale);
       const canvas = await drawPage(
         doc,
         num,
         scale,
-        sharp ? sharpRatio : firstRatio,
+        ratio,
         theme,
         (t) => (renderTask = t),
         () => cancelled,
       );
       if (!canvas) return;
-      place(box, canvas, key, sharp || !needsSharp);
-      if (!sharp) onPainted(num, () => rendered.current?.canvas ?? null, theme);
-    };
-
-    if (rendered.current?.key !== key) scheduler.request(queueKey, num, BIAS_CANVAS, () => draw(false));
-    if (current && needsSharp) {
-      scheduler.requestIdle(`sharp${num}`, 0, async () => {
-        if (rendered.current?.key === key && !rendered.current.sharp) await draw(true);
-      });
-    }
+      place(box, canvas, key);
+      onPainted(num, () => rendered.current?.canvas ?? null, theme);
+    });
     return () => {
       cancelled = true;
       scheduler.cancel(queueKey);
-      scheduler.cancelIdle(`sharp${num}`);
       renderTask?.cancel();
     };
-  }, [active, current, scale, theme, num, baseW, baseH, doc, scheduler, onPainted]);
+  }, [active, scale, theme, num, baseW, baseH, doc, scheduler, onPainted]);
 
   // text layer (scale-independent)
   useEffect(() => {

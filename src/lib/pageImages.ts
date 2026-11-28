@@ -123,7 +123,7 @@ export async function pageImageMatrices(page: PDFPageProxy, renderTask?: unknown
  * Image placements in a rendered canvas's pixels. `viewportTransform` is the pdf.js viewport's
  * `transform`; `ratio` is any extra device-pixel scale passed to `render({ transform })`.
  */
-export function toCanvasSpace(list: Matrix[], viewportTransform: number[], ratio = 1): Matrix[] {
-  const base = mul([ratio, 0, 0, ratio, 0, 0], viewportTransform);
+export function toCanvasSpace(list: Matrix[], viewportTransform: number[], ratio = 1, dx = 0, dy = 0): Matrix[] {
+  const base = mul([ratio, 0, 0, ratio, dx, dy], viewportTransform);
   return list.map((m) => mul(base, m));
 }

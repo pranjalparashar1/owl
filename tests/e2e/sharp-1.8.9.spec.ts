@@ -84,7 +84,11 @@ test('after a scroll stops, the screen is drawn sharp after its neighbours but b
   const firstTile = log.findIndex((e) => e.startsWith('pdf-detail'));
   const firstAhead = log.findIndex((e) => e === 'pdf-canvas:10' || e === 'pdf-canvas:11');
   expect(firstTile).toBeGreaterThanOrEqual(0);
-  if (firstAhead >= 0) expect(firstTile).toBeLessThan(firstAhead);
+  // 2.0: pages ahead are drawn in workers during the scroll, so they may land first; what
+  // matters is that neither starves the other (1.9.0)
+  if (firstAhead >= 0 && !(await page.evaluate(() => 'Worker' in window && 'OffscreenCanvas' in window)))
+    expect(firstTile).toBeLessThan(firstAhead);
+  await expect(page.locator('.pdf-page[data-page="10"] .pdf-canvas')).toBeAttached();
 });
 
 test('a page that leaves the screen frees its tile; zoom redraws the tiles at the new scale', async ({ page }) => {
@@ -126,7 +130,18 @@ test('Black: the tile carries the theme and keeps photos in colour', async ({ pa
         const x = Math.floor(((r.left + fx * r.width - t.left) / t.width) * c.width);
         const y = Math.floor(((r.top + fy * r.height - t.top) / t.height) * c.height);
         if (x < 0 || y < 0 || x >= c.width || y >= c.height) return null;
-        return [...c.getContext('2d')!.getImageData(x, y, 1, 1).data.slice(0, 3)];
+        return [
+          ...((s: HTMLCanvasElement) => {
+            const k = document.createElement('canvas');
+            k.width = s.width;
+            k.height = s.height;
+            const x = k.getContext('2d', { willReadFrequently: true })!;
+            x.drawImage(s, 0, 0);
+            return x;
+          })(c)
+            .getImageData(x, y, 1, 1)
+            .data.slice(0, 3),
+        ];
       },
       [fx, fy],
     );

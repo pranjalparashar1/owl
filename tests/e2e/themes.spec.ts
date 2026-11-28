@@ -24,7 +24,14 @@ const pixels = (page: Page, n: number, points: Array<[number, number]>) =>
     ({ n, points }) => {
       const c = document.querySelector<HTMLCanvasElement>(`.pdf-page[data-page="${n}"] .pdf-canvas`);
       if (!c) return null;
-      const ctx = c.getContext('2d')!;
+      const ctx = ((s: HTMLCanvasElement) => {
+        const k = document.createElement('canvas');
+        k.width = s.width;
+        k.height = s.height;
+        const x = k.getContext('2d', { willReadFrequently: true })!;
+        x.drawImage(s, 0, 0);
+        return x;
+      })(c);
       return points.map(([x, y]) => [
         ...ctx.getImageData(Math.floor(c.width * x), Math.floor(c.height * y), 1, 1).data.slice(0, 3),
       ]);

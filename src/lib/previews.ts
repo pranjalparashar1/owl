@@ -42,8 +42,8 @@ export class PreviewCache {
   }
 }
 
-/** Downscales a rendered (already tinted) page to `width` px and encodes it as a JPEG blob URL. */
-export function encodePreview(source: HTMLCanvasElement, width: number): Promise<string | null> {
+/** Downscales a rendered (already tinted) page to `width` px and encodes it as a JPEG blob. */
+export function encodeJpeg(source: HTMLCanvasElement, width: number, quality: number): Promise<Blob | null> {
   const w = Math.max(1, Math.min(width, source.width));
   const h = Math.max(1, Math.round((source.height * w) / source.width));
   let canvas = source;
@@ -51,7 +51,8 @@ export function encodePreview(source: HTMLCanvasElement, width: number): Promise
     canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return Promise.resolve(null);
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(source, 0, 0, w, h);
   }
@@ -60,13 +61,20 @@ export function encodePreview(source: HTMLCanvasElement, width: number): Promise
       canvas.toBlob(
         (blob) => {
           if (canvas !== source) canvas.width = 0;
-          resolve(blob ? URL.createObjectURL(blob) : null);
+          resolve(blob);
         },
         'image/jpeg',
-        0.8, // 0.72 rang visibly around light text on the Black theme
+        quality,
       );
     } catch {
+      if (canvas !== source) canvas.width = 0;
       resolve(null);
     }
   });
+}
+
+/** `encodeJpeg` as a blob URL, at preview quality (0.72 rang visibly around light text on Black). */
+export async function encodePreview(source: HTMLCanvasElement, width: number): Promise<string | null> {
+  const blob = await encodeJpeg(source, width, 0.8);
+  return blob ? URL.createObjectURL(blob) : null;
 }

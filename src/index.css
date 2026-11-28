@@ -299,12 +299,29 @@ button {
 .pdf-scrolled .pdf-page {
   margin-bottom: 10px; /* GAP in PdfReader.tsx: spacer heights assume it */
 }
-/* Stand-ins for unmounted pages, drawn as a column of blank pages. */
+/* Scroll length of the unmounted pages (the ghost column draws them). */
 .pdf-spacer {
   flex: none;
   align-self: stretch;
-  background-repeat: no-repeat;
-  background-position: center top;
+}
+/* 1.9.1: every page as a box with its thumb, laid out like the real column and under it, so a
+   fling never shows a blank page (see GhostColumn in PdfReader.tsx). */
+.pdf-ghosts {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  padding: inherit;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.pdf-ghost {
+  flex: none;
+  margin-bottom: 10px; /* GAP, as .pdf-scrolled .pdf-page */
+  background-size: 100% 100%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  content-visibility: auto;
 }
 /* Read by PdfReader to keep the text column inside the safe area. */
 .safe-probe {

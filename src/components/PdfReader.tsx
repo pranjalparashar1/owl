@@ -124,6 +124,10 @@ async function readOutline(doc: PDFDocumentProxy): Promise<OutlineItem[]> {
 /** Part of a page: `x`, `y` in page CSS px, `w`, `h` in canvas pixels. */
 type Crop = { x: number; y: number; w: number; h: number };
 
+/** Theme a page thumb is stored under. Dark and Black thumbs from before 2.0.1 may show photos
+ * as negatives (Learnings R12), so they're stored under a new name and the old ones go unread. */
+const storedTheme = (t: ReaderTheme) => (isInverted(t) ? `${t}|photos2` : t);
+
 /** Renders one page (or the `crop` of it) into a fresh canvas with the theme baked in (see tint.ts). */
 async function drawPage(
   doc: PDFDocumentProxy,
@@ -1071,7 +1075,13 @@ const PdfReader = memo(
         const blob = await encodeJpeg(source, THUMB_W, THUMB_Q);
         if (!blob || thumbFor.current !== key || thumbs.current.has(n)) return;
         thumbs.current.set(n, URL.createObjectURL(blob));
-        unsaved.current.push({ key: `${key}|${n}`, bookId: book.id, theme: forTheme, page: n, blob });
+        unsaved.current.push({
+          key: `${book.id}|${storedTheme(forTheme)}|${n}`,
+          bookId: book.id,
+          theme: storedTheme(forTheme),
+          page: n,
+          blob,
+        });
         if (unsaved.current.length >= THUMB_SAVE_EVERY) saveThumbs();
         bumpThumbs();
       },
@@ -1084,7 +1094,7 @@ const PdfReader = memo(
       const map = thumbs.current;
       thumbFor.current = key;
       let cancelled = false;
-      getThumbs(book.id, theme).then((rows) => {
+      getThumbs(book.id, storedTheme(theme)).then((rows) => {
         if (cancelled) return;
         for (const r of rows) if (!map.has(r.page)) map.set(r.page, URL.createObjectURL(r.blob));
         setThumbsLoaded(key);

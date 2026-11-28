@@ -1,4 +1,5 @@
 import type { PDFPageProxy } from './pdfjs';
+import { photoFromPixels, type ImageSource } from './tint';
 
 /** Affine matrix [a, b, c, d, e, f], the same layout as canvas `setTransform` and pdf.js. */
 export type Matrix = [number, number, number, number, number, number];
@@ -28,6 +29,19 @@ const mul = (m: Matrix, n: ArrayLike<number>): Matrix => [
   m[1] * n[4] + m[3] * n[5] + m[5],
 ];
 
+/**
+ * A raster image the page paints: where (`m`, unit square to user space, or to canvas pixels
+ * after `toCanvasSpace`) and, when its own pixels could be read, whether it's a photo. `photo`
+ * is decided once per image from the image itself, so the page canvas, its detail tiles, the
+ * previews and the thumbs all agree (2.0.1); when it's unknown `tintCanvas` samples the render.
+ */
+export interface PageImage {
+  m: Matrix;
+  photo?: boolean;
+  /** pdf.js object id (XObject images) or the inline image data. Dropped by `toCanvasSpace`. */
+  src?: string | object;
+}
+
 interface OpList {
   fnArray: ArrayLike<number>;
   argsArray: unknown[];
@@ -39,8 +53,8 @@ interface OpList {
  * are left out on purpose: they're painted in the fill colour, like text, so they should
  * invert with it. Images inside annotation appearances are left out too.
  */
-export function imageMatrices(ops: OpList): Matrix[] {
-  const out: Matrix[] = [];
+export function imageMatrices(ops: OpList): PageImage[] {
+  const out: PageImage[] = [];
   let ctm: Matrix = [1, 0, 0, 1, 0, 0];
   const stack: Matrix[] = [];
   let annot = 0;
@@ -77,19 +91,20 @@ export function imageMatrices(ops: OpList): Matrix[] {
         break;
       case IMAGE:
       case INLINE_IMAGE:
-        if (!annot) out.push(ctm);
+        if (!annot) out.push({ m: ctm, src: srcOf(args?.[0]) });
         break;
       case IMAGE_REPEAT: {
         if (annot || !args) break;
-        const [, sx, sy, positions] = args as [unknown, number, number, ArrayLike<number>];
-        for (let k = 0; k + 1 < positions.length; k += 2) out.push(mul(ctm, [sx, 0, 0, sy, positions[k], positions[k + 1]]));
+        const [id, sx, sy, positions] = args as [unknown, number, number, ArrayLike<number>];
+        for (let k = 0; k + 1 < positions.length; k += 2)
+          out.push({ m: mul(ctm, [sx, 0, 0, sy, positions[k], positions[k + 1]]), src: srcOf(id) });
         break;
       }
       case INLINE_IMAGE_GROUP: {
         if (annot || !args) break;
         const map = args[1] as Array<{ transform: number[] }>;
         // pdf.js applies entry.transform then scale(1, -1) and draws into (0, -1, 1, 1): the unit square
-        for (const e of map) out.push(mul(ctm, e.transform));
+        for (const e of map) out.push({ m: mul(ctm, e.transform), src: srcOf(args[0]) });
         break;
       }
     }
@@ -97,13 +112,46 @@ export function imageMatrices(ops: OpList): Matrix[] {
   return out;
 }
 
-const cache = new WeakMap<PDFPageProxy, Matrix[]>();
+const srcOf = (a: unknown) => (typeof a === 'string' || (a && typeof a === 'object') ? (a as string | object) : undefined);
+
+interface PdfObjs {
+  get(id: string): unknown;
+}
+
+/** The decoded image pdf.js painted: an ImageBitmap, or RGB(A) bytes. Null if it's gone. */
+function decoded(page: PDFPageProxy, src: string | object): ImageSource | null {
+  let img: unknown = src;
+  if (typeof src === 'string') {
+    const p = page as unknown as { objs: PdfObjs; commonObjs: PdfObjs };
+    try {
+      img = (src.startsWith('g_') ? p.commonObjs : p.objs).get(src);
+    } catch {
+      return null; // not resolved, or already cleaned up
+    }
+  }
+  return img && typeof img === 'object' ? (img as ImageSource) : null;
+}
+
+/** Photo or figure for each image, from the image's own pixels (same answer at any zoom or crop). */
+function judge(page: PDFPageProxy, list: PageImage[]): PageImage[] {
+  const seen = new Map<string | object, boolean | undefined>();
+  return list.map(({ m, src }) => {
+    if (!src) return { m };
+    if (!seen.has(src)) {
+      const img = decoded(page, src);
+      seen.set(src, img ? photoFromPixels(img) : undefined);
+    }
+    return { m, photo: seen.get(src) };
+  });
+}
+
+const cache = new WeakMap<PDFPageProxy, PageImage[]>();
 
 /**
  * Image placements for a page that has just been rendered. Reads the operator list the render
  * already fetched (no second trip to the worker); falls back to asking pdf.js for it.
  */
-export async function pageImageMatrices(page: PDFPageProxy, renderTask?: unknown): Promise<Matrix[]> {
+export async function pageImageMatrices(page: PDFPageProxy, renderTask?: unknown): Promise<PageImage[]> {
   const hit = cache.get(page);
   if (hit) return hit;
   let ops = (renderTask as { _internalRenderTask?: { operatorList?: OpList } } | undefined)?._internalRenderTask?.operatorList;
@@ -114,7 +162,7 @@ export async function pageImageMatrices(page: PDFPageProxy, renderTask?: unknown
       return [];
     }
   }
-  const list = imageMatrices(ops);
+  const list = judge(page, imageMatrices(ops));
   cache.set(page, list);
   return list;
 }
@@ -123,7 +171,7 @@ export async function pageImageMatrices(page: PDFPageProxy, renderTask?: unknown
  * Image placements in a rendered canvas's pixels. `viewportTransform` is the pdf.js viewport's
  * `transform`; `ratio` is any extra device-pixel scale passed to `render({ transform })`.
  */
-export function toCanvasSpace(list: Matrix[], viewportTransform: number[], ratio = 1, dx = 0, dy = 0): Matrix[] {
+export function toCanvasSpace(list: PageImage[], viewportTransform: number[], ratio = 1, dx = 0, dy = 0): PageImage[] {
   const base = mul([ratio, 0, 0, ratio, dx, dy], viewportTransform);
-  return list.map((m) => mul(base, m));
+  return list.map(({ m, photo }) => ({ m: mul(base, m), photo }));
 }

@@ -41,7 +41,7 @@ test('rotation keeps the reading position', async ({ page }) => {
   expect(Math.abs(back.frac - before.frac)).toBeLessThan(0.03);
 });
 
-test('edge taps and arrow keys move one page; zoomed in, most of a screen', async ({ page }) => {
+test('taps never move the page; arrow keys move one page, zoomed in most of a screen', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
   const tap = (x: number) =>
@@ -50,12 +50,16 @@ test('edge taps and arrow keys move one page; zoomed in, most of a screen', asyn
       const r = s.getBoundingClientRect();
       s.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width * fx, clientY: r.top + r.height / 2 }));
     }, x);
+  const scrollTop = () => page.evaluate(() => document.querySelector('.pdf-scroller')!.scrollTop);
+  const start = await scrollTop();
   await tap(0.92);
-  await expect.poll(() => currentPage(page)).toBe(2);
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(() => currentPage(page)).toBe(3);
   await tap(0.08);
+  await page.waitForTimeout(500);
+  expect(await scrollTop()).toBe(start);
+  await page.keyboard.press('ArrowRight');
   await expect.poll(() => currentPage(page)).toBe(2);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => currentPage(page)).toBe(1);
 
   const panel = await openSettings(page);
   await panel.getByRole('button', { name: 'Zoom in' }).click();

@@ -4,8 +4,6 @@ import type { PDFDocumentProxy } from '../lib/pdfjs';
 export interface ReaderHandle {
   /** 1-indexed. `frac` (Scroll mode) lands that far down the page instead of at its top. */
   goToPage(page: number, frac?: number): void;
-  next(): void;
-  prev(): void;
   zoom(dir: 1 | -1 | 0): void; // 0 = fit the text column to the screen
   /** The page's 240 px preview (blob URL) for the scrubber; null if superseded or failed. */
   previewUrl(page: number): Promise<string | null>;
@@ -35,18 +33,8 @@ export interface ReaderProps {
   /** Single funnel for position updates (saved to IndexedDB by the shell). */
   onProgressChange: (p: ReadingProgress) => void;
   onLocation: (loc: ReaderLocation) => void;
-  /** A tap on the page that isn't ending a selection: edges page back and on, the centre toggles the chrome. */
-  onTap: (zone: TapZone) => void;
+  /** A tap on the page that isn't ending a selection: toggles the chrome. */
+  onTap: () => void;
   onPageTurn: () => void;
   onError: (message: string) => void;
-}
-
-export type TapZone = 'prev' | 'center' | 'next';
-
-/** Which part of the reading area was tapped. */
-export function tapZone(x: number, width: number): TapZone {
-  const f = x / width;
-  if (f < 0.28) return 'prev';
-  if (f > 0.72) return 'next';
-  return 'center';
 }

@@ -54,6 +54,35 @@ test('once still, every page on screen is drawn at the full device pixel ratio, 
     .locator('.pdf-page[data-page="2"] .pdf-canvas')
     .evaluate((c: HTMLCanvasElement) => c.width / c.getBoundingClientRect().width);
   expect(ratio).toBeLessThanOrEqual(2.01);
+  // 1.8.9: the page canvas is the page's exact size (as the tile and the text layer are), not
+  // the box floored to whole px, so text doesn't jump when a tile lands on it
+  const widths = await page.locator('.pdf-page[data-page="2"]').evaluate((p) => ({
+    canvas: p.querySelector('.pdf-canvas')!.getBoundingClientRect().width,
+    exact: parseFloat(getComputedStyle(p).getPropertyValue('--total-scale-factor')) * 419.53, // A5 width in pt
+  }));
+  expect(Math.abs(widths.canvas - widths.exact)).toBeLessThan(0.05);
+});
+
+test('after a scroll stops, the screen is drawn sharp before the pages ahead', async ({ page }) => {
+  await importChronicle(page);
+  await openChronicle(page);
+  await expect.poll(() => allSharp(page)).toBe(true);
+  await page.evaluate(() => {
+    const log: string[] = [];
+    (window as unknown as { log: string[] }).log = log;
+    new MutationObserver((ms) => {
+      for (const m of ms)
+        for (const n of m.addedNodes)
+          if (n instanceof HTMLCanvasElement) log.push(`${n.className}:${(n.parentElement as HTMLElement).dataset.page}`);
+    }).observe(document.querySelector('.pdf-track')!, { subtree: true, childList: true });
+  });
+  await page.locator('.pdf-scroller').evaluate((el) => (el.scrollTop = 6 * 635 + 100));
+  await expect.poll(() => allSharp(page)).toBe(true);
+  const log = await page.evaluate(() => (window as unknown as { log: string[] }).log);
+  const firstTile = log.findIndex((e) => e.startsWith('pdf-detail'));
+  const firstAhead = log.findIndex((e) => e === 'pdf-canvas:9' || e === 'pdf-canvas:10');
+  expect(firstTile).toBeGreaterThanOrEqual(0);
+  if (firstAhead >= 0) expect(firstTile).toBeLessThan(firstAhead);
 });
 
 test('a page that leaves the screen frees its tile; zoom redraws the tiles at the new scale', async ({ page }) => {

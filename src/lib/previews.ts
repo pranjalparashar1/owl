@@ -63,7 +63,7 @@ export function encodePreview(source: HTMLCanvasElement, width: number): Promise
           resolve(blob ? URL.createObjectURL(blob) : null);
         },
         'image/jpeg',
-        0.72,
+        0.8, // 0.72 rang visibly around light text on the Black theme
       );
     } catch {
       resolve(null);

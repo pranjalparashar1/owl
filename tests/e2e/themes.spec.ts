@@ -9,7 +9,7 @@ async function openFigures(page: Page) {
   await page.goto('/');
   await page.locator('input[type=file]').first().setInputFiles(FIGURES);
   await page.getByRole('button', { name: 'Open Figure Sampler' }).click();
-  await expect(page.locator('.pdf-page[data-page="1"] canvas')).toBeAttached();
+  await expect(page.locator('.pdf-page[data-page="1"] .pdf-canvas')).toBeAttached();
 }
 
 async function setTheme(page: Page, name: string) {
@@ -22,7 +22,7 @@ async function setTheme(page: Page, name: string) {
 const pixels = (page: Page, n: number, points: Array<[number, number]>) =>
   page.evaluate(
     ({ n, points }) => {
-      const c = document.querySelector<HTMLCanvasElement>(`.pdf-page[data-page="${n}"] canvas`);
+      const c = document.querySelector<HTMLCanvasElement>(`.pdf-page[data-page="${n}"] .pdf-canvas`);
       if (!c) return null;
       const ctx = c.getContext('2d')!;
       return points.map(([x, y]) => [
@@ -57,7 +57,7 @@ for (const [theme, bg] of [
     // the chart's white background inverts with the page
     expect(Math.max(...chartBg)).toBeLessThan(60);
     // no CSS filter on the page bitmap (iOS guardrail)
-    await expect(page.locator('.pdf-page[data-page="1"] canvas')).toHaveCSS('filter', 'none');
+    await expect(page.locator('.pdf-page[data-page="1"] .pdf-canvas')).toHaveCSS('filter', 'none');
   });
 }
 

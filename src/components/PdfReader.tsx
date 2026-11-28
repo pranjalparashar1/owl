@@ -18,10 +18,11 @@ const GAP = 10; // between pages in Scroll mode (matches .pdf-scrolled .pdf-page
 /** First pass: fast to draw and cheap to upload to the GPU while the reader is moving. */
 const FIRST_PASS_PIXELS = 2_200_000;
 const FIRST_PASS_MAX_DPR = 2;
-/** Detail tiles (1.8.8): once the reader settles, what's on screen (plus up to half a screen
- * above and below) is drawn again at the screen's full resolution, lined up with its pixels. */
-const DETAIL_PIXELS = 6_000_000; // all tiles together; iPhone 14 at 3x: the screen ± ~0.5 screen
-const DETAIL_MARGIN = 0.5; // screens above and below
+/** Detail tiles (1.8.8): once the reader settles, what's on screen (plus a margin above and
+ * below) is drawn again at the screen's full resolution, lined up with its pixels. 1.8.9: they're
+ * the first job after a scroll stops, so sharp text lands in one draw instead of a soft one first. */
+const DETAIL_PIXELS = 5_000_000; // all tiles together; iPhone 14 at 3x: the screen ± ~0.25 screen
+const DETAIL_MARGIN = 0.25; // screens above and below
 const DETAIL_SIDE = 0.15; // screens left and right, when a zoomed page is wider than the screen
 const SCROLL_IDLE_MS = 140;
 const QUIET_MS = 300; // idle time before detail tiles and page-size probing run
@@ -31,8 +32,8 @@ const MOUNT_AROUND = 8; // Scroll mode keeps current ± this many page boxes in 
 const MOUNT_LEAD = 3; // while scrolling, the mounted window is centred this many pages ahead
 /** Previews: small JPEGs of each page, painted as the page box's background the moment it
  * appears, so a fling shows real (soft) pages instead of blank ones until the canvas lands. */
-const PREVIEW_W = 240; // px wide: ≈ 15–30 KB as JPEG, ~3–8 ms to render on a recent iPhone
-const PREVIEW_CACHE = 320; // ≈ 5–9 MB of blobs worst case
+const PREVIEW_W = 320; // px wide: ≈ 25–50 KB as JPEG (1.8.9: was 240, blocky on a 3x screen)
+const PREVIEW_CACHE = 240; // ≈ 6–12 MB of blobs worst case
 const PREVIEW_AHEAD = 40; // idle prefetch covers this many pages in the reading direction…
 const PREVIEW_BEHIND = 15; // …and this many behind
 const PREVIEW_BATCH = 1; // per idle task, so a touch never waits long on the main thread
@@ -169,6 +170,8 @@ const BIAS_SIZE = -0.5;
 const BIAS_NOW = -1e6;
 /** Nice to have when the queue is otherwise empty (the chapter list). */
 const BIAS_LATE = 50;
+/** Detail tiles for what's on screen: after real sizes (a tile needs one), before any page canvas. */
+const BIAS_DETAIL = -0.4;
 
 /**
  * The one gate to pdf.js: every call the reader makes goes through here (Learnings rule 1). One
@@ -187,6 +190,8 @@ class RenderScheduler {
   private _scrolling = false;
   /** A pinch or zoom animation is running: nothing renders until it ends (see pump). */
   private _held = false;
+  /** Cancels the render in flight that a gesture should cut short (a detail tile). */
+  interrupt: (() => void) | null = null;
   current = 1;
   /** Way the reader is moving: of two pages equally near, the one ahead goes first. */
   dir = 1;
@@ -195,6 +200,7 @@ class RenderScheduler {
     return this._scrolling;
   }
   set scrolling(v: boolean) {
+    if (v && !this._scrolling) this.interrupt?.();
     this._scrolling = v;
     if (!v) this.quietSince = performance.now();
   }
@@ -203,7 +209,10 @@ class RenderScheduler {
   }
   set held(v: boolean) {
     this._held = v;
-    if (v) return;
+    if (v) {
+      this.interrupt?.();
+      return;
+    }
     this.quietSince = performance.now();
     this.pump();
   }
@@ -912,7 +921,7 @@ const PdfReader = memo(
       };
     }, [doc, numPages, page, theme, renderPreview, scheduler]);
 
-    /** The scrubber's preview of page `n` (audit M3: the same 240 px previews a fling shows). A
+    /** The scrubber's preview of page `n` (audit M3: the same 320 px previews a fling shows). A
      * missing one is drawn next in line; a newer request replaces one still waiting (null). */
     const scrubWaiting = useRef<((url: string | null) => void) | null>(null);
     const previewUrl = useCallback(
@@ -1005,81 +1014,98 @@ const PdfReader = memo(
       for (const n of [...details.current.keys()]) dropDetail(n);
     }, [dropDetail]);
     const refreshDetail = useCallback(() => {
-      scheduler.requestIdle('detail', -1, async () => {
-        const el = scrollerRef.current;
-        const { doc: d } = live.current;
-        if (!el || !d) return;
-        const gen = detailGen.current;
-        const stale = () => gen !== detailGen.current || scheduler.scrolling || scheduler.held;
-        const dpr = window.devicePixelRatio || 1;
-        const view = el.getBoundingClientRect();
-        const [mLo, mHi] = mountedRef.current;
-        const seen: Array<{ n: number; box: HTMLDivElement; r: DOMRect }> = [];
-        for (let n = mLo; n <= mHi; n++) {
-          const box = pageRefs.current[n - 1];
-          // only live pages (real size, page canvas drawn): a guessed size would misplace the tile
-          if (!box?.isConnected || !box.querySelector(':scope > .pdf-canvas')) continue;
-          const r = box.getBoundingClientRect();
-          if (r.bottom > view.top && r.top < view.bottom && r.right > view.left && r.left < view.right) seen.push({ n, box, r });
-        }
-        for (const n of [...details.current.keys()]) if (!seen.some((v) => v.n === n)) dropDetail(n);
-        if (!seen.length) return;
-        // margins within the pixel budget
-        const wide = Math.max(...seen.map((v) => v.r.width)) > view.width + 1;
-        const side = wide ? view.width * DETAIL_SIDE : 0;
-        const across = Math.min(view.width + side * 2, Math.max(...seen.map((v) => v.r.width)));
-        const tall = DETAIL_PIXELS / (dpr * dpr) / across;
-        const margin = Math.max(0, Math.min(view.height * DETAIL_MARGIN, (tall - view.height) / 2));
-        // nearest the middle of the screen first
-        const mid = (view.top + view.bottom) / 2;
-        seen.sort((a, b) => Math.abs((a.r.top + a.r.bottom) / 2 - mid) - Math.abs((b.r.top + b.r.bottom) / 2 - mid));
-        for (const { n, box, r } of seen) {
-          if (stale()) return;
-          const { theme: t, scaleOf: sOf } = live.current;
-          const scale = sOf(n - 1);
-          const key = `${canvasKey(scale, t)}|${dpr}`;
-          // what must be sharp now (on screen), and what to draw (with the margin), in page px
-          const need = {
-            x0: Math.max(0, view.left - r.left),
-            x1: Math.min(r.width, view.right - r.left),
-            y0: Math.max(0, view.top - r.top),
-            y1: Math.min(r.height, view.bottom - r.top),
-          };
-          const have = details.current.get(n);
-          if (
-            have?.key === key &&
-            have.x0 <= need.x0 + 0.5 &&
-            have.x1 >= need.x1 - 0.5 &&
-            have.y0 <= need.y0 + 0.5 &&
-            have.y1 >= need.y1 - 0.5
-          )
-            continue;
-          // Whole CSS px inside the page box: layout stores positions in 1/64 px, so a third of a
-          // pixel can't be placed exactly, but a whole one can. Page boxes sit on whole px (the
-          // track's top padding is rounded in CSS) and iOS scrolls by device pixels, so the tile
-          // lands on whole device pixels and is shown 1:1, never resampled.
-          const x0 = Math.floor(Math.max(0, need.x0 - side));
-          const x1 = Math.min(Math.floor(r.width), Math.ceil(need.x1 + side));
-          const y0 = Math.floor(Math.max(0, need.y0 - margin));
-          const y1 = Math.min(Math.floor(r.height), Math.ceil(need.y1 + margin));
-          if (x1 - x0 < 4 || y1 - y0 < 4) continue;
-          const crop = { x: x0, y: y0, w: Math.round((x1 - x0) * dpr), h: Math.round((y1 - y0) * dpr) };
-          const canvas = await drawPage(d, n, scale, dpr, t, undefined, stale, crop).catch(() => null);
-          if (!canvas) return;
-          if (stale() || !box.isConnected || live.current.theme !== t) {
-            canvas.width = 0;
-            return;
+      scheduler.request(
+        'detail',
+        pageRef.current,
+        BIAS_DETAIL,
+        async () => {
+          const el = scrollerRef.current;
+          const { doc: d } = live.current;
+          if (!el || !d) return;
+          const gen = detailGen.current;
+          const stale = () => gen !== detailGen.current || scheduler.scrolling || scheduler.held;
+          const dpr = window.devicePixelRatio || 1;
+          const view = el.getBoundingClientRect();
+          const [mLo, mHi] = mountedRef.current;
+          const seen: Array<{ n: number; box: HTMLDivElement; r: DOMRect }> = [];
+          for (let n = mLo; n <= mHi; n++) {
+            const box = pageRefs.current[n - 1];
+            // only live pages (real size): a guessed size would misplace the tile
+            if (!box?.isConnected || box.dataset.live === undefined) continue;
+            const r = box.getBoundingClientRect();
+            if (r.bottom > view.top && r.top < view.bottom && r.right > view.left && r.left < view.right)
+              seen.push({ n, box, r });
           }
-          canvas.className = 'pdf-detail';
-          canvas.style.left = `${x0}px`;
-          canvas.style.top = `${y0}px`;
-          canvas.style.width = `${x1 - x0}px`;
-          canvas.style.height = `${y1 - y0}px`;
-          box.insertBefore(canvas, box.querySelector(':scope > .textLayer'));
-          dropDetail(n);
-          details.current.set(n, { key, canvas, x0, y0, x1, y1 });
-        }
-      });
+          for (const n of [...details.current.keys()]) if (!seen.some((v) => v.n === n)) dropDetail(n);
+          if (!seen.length) return;
+          // margins within the pixel budget
+          const wide = Math.max(...seen.map((v) => v.r.width)) > view.width + 1;
+          const side = wide ? view.width * DETAIL_SIDE : 0;
+          const across = Math.min(view.width + side * 2, Math.max(...seen.map((v) => v.r.width)));
+          const tall = DETAIL_PIXELS / (dpr * dpr) / across;
+          const margin = Math.max(0, Math.min(view.height * DETAIL_MARGIN, (tall - view.height) / 2));
+          // nearest the middle of the screen first
+          const mid = (view.top + view.bottom) / 2;
+          seen.sort((a, b) => Math.abs((a.r.top + a.r.bottom) / 2 - mid) - Math.abs((b.r.top + b.r.bottom) / 2 - mid));
+          for (const { n, box, r } of seen) {
+            if (stale()) return;
+            const { theme: t, scaleOf: sOf } = live.current;
+            const scale = sOf(n - 1);
+            const key = `${canvasKey(scale, t)}|${dpr}`;
+            // what must be sharp now (on screen), and what to draw (with the margin), in page px
+            const need = {
+              x0: Math.max(0, view.left - r.left),
+              x1: Math.min(r.width, view.right - r.left),
+              y0: Math.max(0, view.top - r.top),
+              y1: Math.min(r.height, view.bottom - r.top),
+            };
+            const have = details.current.get(n);
+            if (
+              have?.key === key &&
+              have.x0 <= need.x0 + 0.5 &&
+              have.x1 >= need.x1 - 0.5 &&
+              have.y0 <= need.y0 + 0.5 &&
+              have.y1 >= need.y1 - 0.5
+            )
+              continue;
+            // Whole CSS px inside the page box: layout stores positions in 1/64 px, so a third of a
+            // pixel can't be placed exactly, but a whole one can. Page boxes sit on whole px (the
+            // track's top padding is rounded in CSS) and iOS scrolls by device pixels, so the tile
+            // lands on whole device pixels and is shown 1:1, never resampled.
+            const x0 = Math.floor(Math.max(0, need.x0 - side));
+            const x1 = Math.min(Math.floor(r.width), Math.ceil(need.x1 + side));
+            const y0 = Math.floor(Math.max(0, need.y0 - margin));
+            const y1 = Math.min(Math.floor(r.height), Math.ceil(need.y1 + margin));
+            if (x1 - x0 < 4 || y1 - y0 < 4) continue;
+            const crop = { x: x0, y: y0, w: Math.round((x1 - x0) * dpr), h: Math.round((y1 - y0) * dpr) };
+            const canvas = await drawPage(
+              d,
+              n,
+              scale,
+              dpr,
+              t,
+              (task) => (scheduler.interrupt = () => task.cancel()),
+              stale,
+              crop,
+            ).catch(() => null);
+            scheduler.interrupt = null;
+            if (!canvas) return;
+            if (stale() || !box.isConnected || live.current.theme !== t) {
+              canvas.width = 0;
+              return;
+            }
+            canvas.className = 'pdf-detail';
+            canvas.style.left = `${x0}px`;
+            canvas.style.top = `${y0}px`;
+            canvas.style.width = `${x1 - x0}px`;
+            canvas.style.height = `${y1 - y0}px`;
+            box.insertBefore(canvas, box.querySelector(':scope > .textLayer'));
+            dropDetail(n);
+            details.current.set(n, { key, canvas, x0, y0, x1, y1 });
+          }
+        },
+        true,
+      );
     }, [scheduler, dropDetail]);
     // a zoom, rotation or theme change makes every tile wrong: drop them before the frame paints
     useLayoutEffect(() => {
@@ -1087,6 +1113,10 @@ const PdfReader = memo(
       if (ready) refreshDetail();
     }, [zoom, availW, theme, ready, clearDetails, refreshDetail]);
     useEffect(() => () => clearDetails(), [doc, clearDetails]);
+    // a page that goes live after the reader stopped (a long jump waits on its real size)
+    useEffect(() => {
+      if (ready) refreshDetail();
+    }, [range, sizes, ready, refreshDetail]);
     refreshDetailRef.current = refreshDetail;
 
     const getPageText = useCallback(
@@ -1392,8 +1422,16 @@ const PdfPage = memo(function PdfPage({
   const rendered = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
   const textDone = useRef(false);
 
+  const fit = useRef({ w: 1, h: 1 });
+  fit.current = { w: (baseW * scale) / width, h: (baseH * scale) / height };
   /** Puts a finished canvas in the box, freeing the one it replaces. */
   const place = (box: HTMLDivElement, canvas: HTMLCanvasElement, key: string) => {
+    // The box is floored to whole px; the page (and its detail tile, and the text layer) is not.
+    // Stretching the bitmap to the box shrank it by up to a pixel, so text jumped as a tile landed
+    // on top (1.8.9). Sized in % of the box, it still stretches with a zoom preview.
+    const f = fit.current;
+    canvas.style.width = `${f.w * 100}%`;
+    canvas.style.height = `${f.h * 100}%`;
     const old = rendered.current?.canvas;
     box.prepend(canvas);
     if (old) {
@@ -1501,6 +1539,7 @@ const PdfPage = memo(function PdfPage({
       }}
       className="pdf-page"
       data-page={num}
+      data-live={active ? '' : undefined}
       role="group"
       aria-roledescription="page"
       aria-label={`Page ${num}`}

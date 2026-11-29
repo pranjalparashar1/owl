@@ -1,0 +1,403 @@
+/**
+ * 2.1 Spread mode: the book blocks of a run of pages, typeset into one section of CSS columns
+ * (one column per screen in portrait, two side by side on a wide screen), and the mapping
+ * between a place in the book and a column.
+ *
+ * A place is a Pos: a PDF page, a block on it and a character in that block (for a scanned page,
+ * c is how far down it is, in thousandths). It doesn't depend on the text size or the screen, so
+ * it survives a relayout, and it converts to and from the page + fraction Classic uses.
+ */
+import type { Block, PageFlow, Run, TextBlock } from './extract';
+import { stripsOf } from './scan';
+
+export interface Pos {
+  page: number;
+  b: number;
+  c: number;
+}
+export const cmpPos = (a: Pos, b: Pos) => a.page - b.page || a.b - b.b || a.c - b.c;
+
+const blockText = (b: TextBlock) => b.runs.map((r) => r.t).join('');
+
+/** A page + fraction (Classic's position) as a Pos. */
+export function posFromY(flow: PageFlow, y: number): Pos {
+  if (flow.scanned) return { page: flow.page, b: 0, c: Math.round(Math.min(1, Math.max(0, y)) * 1000) };
+  const bs = flow.blocks;
+  for (let i = bs.length - 1; i >= 0; i--) {
+    const b = bs[i];
+    if (b.y0 <= y + 0.002) {
+      if (b.k === 'fig' || y >= b.y1) return { page: flow.page, b: i, c: 0 };
+      const len = blockText(b).length;
+      const f = (y - b.y0) / Math.max(0.001, b.y1 - b.y0);
+      return { page: flow.page, b: i, c: Math.max(0, Math.min(len - 1, Math.floor(len * f))) };
+    }
+  }
+  return { page: flow.page, b: 0, c: 0 };
+}
+
+/** A Pos as Classic's page + fraction down it. */
+export function yFromPos(flow: PageFlow | undefined, p: Pos): number {
+  if (!flow) return 0;
+  if (flow.scanned) return p.c / 1000;
+  const b = flow.blocks[p.b];
+  if (!b) return 0;
+  if (b.k === 'fig') return b.y0;
+  const len = Math.max(1, blockText(b).length);
+  return b.y0 + (b.y1 - b.y0) * Math.min(1, p.c / len);
+}
+
+// ---------------------------------------------------------------- joining pages
+
+interface Part {
+  page: number;
+  b: number;
+}
+interface Piece {
+  k: Block['k'] | 'scan';
+  parts: Part[];
+}
+
+/** Pages' blocks as pieces: a paragraph carried over a page break is one piece, and a page's
+ * notes wait until the paragraph running across the break has ended. */
+function assemble(flows: PageFlow[], chapterStarts: Set<number>): Piece[] {
+  const out: Piece[] = [];
+  let held: Piece[] = [];
+  let lastP: { piece: Piece; block: TextBlock } | null = null;
+  const emit = (p: Piece) => {
+    out.push(...held, p);
+    held = [];
+  };
+  for (const flow of flows) {
+    if (flow.scanned) {
+      emit({ k: 'scan', parts: [{ page: flow.page, b: 0 }] });
+      lastP = null;
+      continue;
+    }
+    flow.blocks.forEach((b, i) => {
+      const part = { page: flow.page, b: i };
+      if (b.k === 'note') return void held.push({ k: 'note', parts: [part] });
+      if (
+        i === 0 &&
+        b.k === 'p' &&
+        lastP &&
+        lastP.block.open &&
+        !b.indent &&
+        !b.center &&
+        !chapterStarts.has(flow.page) &&
+        Math.abs((b.rel ?? 1) - (lastP.block.rel ?? 1)) < 0.1
+      ) {
+        lastP.piece.parts.push(part);
+        lastP.block = b;
+        return;
+      }
+      const piece: Piece = { k: b.k, parts: [part] };
+      emit(piece);
+      lastP = b.k === 'p' && !b.center ? { piece, block: b } : null;
+    });
+    // a page that ends on a figure or heading breaks the paragraph
+    const last = flow.blocks[flow.blocks.length - 1];
+    if (!last || last.k !== 'p') lastP = lastP && last?.k === 'note' ? lastP : null;
+  }
+  out.push(...held);
+  return out;
+}
+
+// ---------------------------------------------------------------- typesetting
+
+export interface Geometry {
+  /** column width and height, CSS px */
+  colW: number;
+  colH: number;
+  /** distance from one column to the next */
+  pitch: number;
+  /** columns per screen */
+  cols: number;
+  /** text size, CSS px */
+  font: number;
+}
+
+function sliceRuns(runs: Run[], c0: number, c1: number): Run[] {
+  const out: Run[] = [];
+  let at = 0;
+  for (const r of runs) {
+    const a = Math.max(c0, at);
+    const b = Math.min(c1, at + r.t.length);
+    if (b > a) out.push({ ...r, t: r.t.slice(a - at, b - at) });
+    at += r.t.length;
+    if (at >= c1) break;
+  }
+  return out;
+}
+
+function appendRuns(host: HTMLElement, runs: Run[]) {
+  for (const r of runs) {
+    let node: Node = document.createTextNode(r.t);
+    if (r.sup) node = wrap('sup', node);
+    if (r.b) node = wrap('b', node);
+    if (r.i) node = wrap('i', node);
+    host.appendChild(node);
+  }
+}
+const wrap = (tag: string, n: Node) => {
+  const e = document.createElement(tag);
+  e.appendChild(n);
+  return e;
+};
+const mark = (el: HTMLElement, p: Pos) => {
+  el.dataset.p = String(p.page);
+  el.dataset.b = String(p.b);
+  el.dataset.c = String(p.c);
+};
+
+/**
+ * Builds a section's DOM: the pieces of `flows` from `start` up to `end` (exclusive; null = to
+ * the end of the last page). Every text run sits in a `.sg` span marked with its Pos; figures and
+ * scan strips are `<figure>`s marked the same way, drawn later (see SpreadReader).
+ */
+export function typeset(
+  host: HTMLElement,
+  flows: PageFlow[],
+  chapterStarts: Set<number>,
+  start: Pos,
+  end: Pos | null,
+  g: Geometry,
+): void {
+  const pieces = assemble(flows, chapterStarts);
+  const byPage = new Map(flows.map((f) => [f.page, f]));
+  const frag = document.createDocumentFragment();
+  let prevKind: string | null = null;
+  const before = (p: Part, c: number) => cmpPos({ page: p.page, b: p.b, c }, start) < 0;
+  const reached = (p: Part, c: number) => end !== null && cmpPos({ page: p.page, b: p.b, c }, end) >= 0;
+
+  for (const piece of pieces) {
+    const flow0 = byPage.get(piece.parts[0].page)!;
+    if (piece.k === 'scan') {
+      const info = flow0.scan;
+      const part = piece.parts[0];
+      if (!info || reached(part, Math.round(info.y0 * 1000))) continue;
+      const pw = (flow0.width ?? 1) * (info.x1 - info.x0);
+      const scale = (g.colW / pw) * (flow0.height ?? 1); // CSS px per page fraction of height
+      // short strips (a few lines each) pack a page full, the way lines of text do
+      for (const [y0, y1] of stripsOf(info, scale, g.colH / 6)) {
+        const c = Math.round(y0 * 1000);
+        if (cmpPos({ page: part.page, b: 0, c: Math.round(y1 * 1000) }, start) <= 0) continue;
+        if (reached(part, c)) break;
+        const fig = document.createElement('figure');
+        fig.className = 'sp-fig sp-scan';
+        fig.style.width = `${g.colW}px`;
+        fig.style.height = `${Math.floor((y1 - y0) * scale)}px`;
+        fig.dataset.rect = [info.x0, y0, info.x1, y1].join(',');
+        mark(fig, { page: part.page, b: 0, c });
+        frag.appendChild(fig);
+      }
+      prevKind = 'fig';
+      continue;
+    }
+    const block0 = flow0.blocks[piece.parts[0].b];
+    if (piece.k === 'fig') {
+      const part = piece.parts[0];
+      if (before(part, 1) || reached(part, 0)) continue;
+      const b = block0 as Extract<Block, { k: 'fig' }>;
+      const fw = (b.x1 - b.x0) * (flow0.width ?? 1);
+      const fh = (b.y1 - b.y0) * (flow0.height ?? 1);
+      // a figure keeps its size relative to the text, like the page had it
+      const k = g.font / (bodyPts(flow0) || 11);
+      let w = Math.min(g.colW, fw * k);
+      let h = (w * fh) / fw;
+      if (h > g.colH) [w, h] = [(g.colH * fw) / fh, g.colH];
+      const fig = document.createElement('figure');
+      fig.className = 'sp-fig';
+      fig.style.width = `${Math.floor(w)}px`;
+      fig.style.height = `${Math.floor(h)}px`;
+      fig.dataset.rect = [b.x0, b.y0, b.x1, b.y1].join(',');
+      mark(fig, { page: part.page, b: part.b, c: 0 });
+      frag.appendChild(fig);
+      prevKind = 'fig';
+      continue;
+    }
+    // text: the parts that fall inside [start, end)
+    const tb = block0 as TextBlock;
+    let el: HTMLElement;
+    if (piece.k === 'h') {
+      el = document.createElement(tb.level === 1 ? 'h2' : tb.level === 2 ? 'h3' : 'h4');
+      el.className = `sp-h${tb.center ? ' sp-center' : ''}`;
+    } else {
+      el = document.createElement('p');
+      el.className = piece.k === 'cap' ? 'sp-cap' : piece.k === 'note' ? 'sp-note' : 'sp-p';
+      if (tb.center) el.classList.add('sp-center');
+    }
+    let any = false;
+    let sliced = false;
+    let lastText = '';
+    for (const part of piece.parts) {
+      const blk = byPage.get(part.page)!.blocks[part.b] as TextBlock;
+      const len = blockText(blk).length;
+      if (reached(part, 0)) break;
+      if (before(part, len)) continue;
+      const c0 = cmpPos({ page: part.page, b: part.b, c: 0 }, start) < 0 ? start.c : 0;
+      const c1 = end && end.page === part.page && end.b === part.b ? end.c : len;
+      if (c0 > 0) sliced = true;
+      const runs = sliceRuns(blk.runs, c0, c1);
+      if (!runs.length) continue;
+      // join with the part before it: drop a hyphen at the page break before a lowercase letter
+      if (any) {
+        const first = runs[0].t;
+        const last = el.lastChild as HTMLElement | null;
+        if (/[a-zà-ÿ]-$/i.test(lastText) && /^[a-zà-ÿ]/.test(first) && last?.lastChild) {
+          const t = lastNode(last);
+          if (t) t.data = t.data.replace(/-$/, '');
+        } else if (!/\s$/.test(lastText)) el.appendChild(document.createTextNode(' '));
+      }
+      const sg = document.createElement('span');
+      sg.className = 'sg';
+      mark(sg, { page: part.page, b: part.b, c: c0 });
+      appendRuns(sg, runs);
+      el.appendChild(sg);
+      lastText = runs[runs.length - 1].t;
+      any = true;
+    }
+    if (!any) continue;
+    if (piece.k === 'p') {
+      // book style: every paragraph indented but the first after a heading, figure or break, and
+      // one carried over from before this section
+      const first = prevKind === null && !tb.indent;
+      if (tb.center || sliced || first || (prevKind !== 'p' && prevKind !== 'cap' && prevKind !== 'note')) el.classList.add('ni');
+    }
+    if (piece.k === 'h' && tb.level === 1 && prevKind !== null) el.classList.add('sp-break');
+    frag.appendChild(el);
+    prevKind = tb.center && piece.k === 'p' ? 'center' : piece.k;
+  }
+  const endMark = document.createElement('span');
+  endMark.className = 'sp-end';
+  frag.appendChild(endMark);
+  host.replaceChildren(frag);
+}
+
+const lastNode = (el: Node): Text | null => {
+  let n: Node | null = el;
+  while (n && n.nodeType !== 3) n = n.lastChild;
+  return n as Text | null;
+};
+
+/** The page's body size in points (most common size), from its paragraphs' relative sizes. */
+function bodyPts(flow: PageFlow): number {
+  return flow.body ?? 11;
+}
+
+// ---------------------------------------------------------------- measuring
+
+/** Every marked element in document order. */
+export const marks = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>('[data-p]')];
+export const posOf = (el: HTMLElement): Pos => ({ page: +el.dataset.p!, b: +el.dataset.b!, c: +el.dataset.c! });
+
+/** Column index (from the host's left) of a client rect. */
+const colOf = (host: DOMRect, r: DOMRect, pitch: number) => Math.floor((r.left - host.left + 1) / pitch);
+
+/** How many columns the section's content fills. */
+export function columnCount(host: HTMLElement, pitch: number): number {
+  const h = host.getBoundingClientRect();
+  let right = 0;
+  // the last piece's last line (the end mark can spill alone into an empty column)
+  const last = host.querySelector('.sp-end')?.previousElementSibling;
+  if (last) for (const r of last.getClientRects()) if (r.width > 0) right = Math.max(right, colOf(h, r, pitch) + 1);
+  return Math.max(1, right);
+}
+
+/** The text node and offset where `el` (a mark) has its `c`-th character from the mark's start. */
+function caretIn(el: HTMLElement, off: number): { node: Text; i: number } | null {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let n = walker.nextNode() as Text | null;
+  let last: Text | null = null;
+  while (n) {
+    if (off < n.data.length) return { node: n, i: off };
+    off -= n.data.length;
+    last = n;
+    n = walker.nextNode() as Text | null;
+  }
+  return last ? { node: last, i: Math.max(0, last.data.length - 1) } : null;
+}
+
+const range = document.createRange?.bind(document);
+
+/** The column holding `p` (or the place just after it, if it isn't laid out here). -1 if before all. */
+export function columnOfPos(host: HTMLElement, p: Pos, pitch: number): number {
+  const list = marks(host);
+  if (!list.length) return 0;
+  const h = host.getBoundingClientRect();
+  // the last mark at or before p
+  let best = -1;
+  for (let i = 0; i < list.length; i++) if (cmpPos(posOf(list[i]), p) <= 0) best = i;
+  if (best < 0) return -1;
+  const el = list[best];
+  const at = posOf(el);
+  if (el.tagName === 'FIGURE' || at.page !== p.page || at.b !== p.b) {
+    const r = el.getClientRects()[0];
+    // past this mark's end: the next mark's column
+    if (at.page !== p.page || at.b !== p.b) {
+      const nx = list[best + 1];
+      const rr = nx?.getClientRects()[0] ?? el.getClientRects()[el.getClientRects().length - 1];
+      return rr ? colOf(h, rr, pitch) : 0;
+    }
+    return r ? colOf(h, r, pitch) : 0;
+  }
+  const car = caretIn(el, p.c - at.c);
+  if (!car || !range) return colOf(h, el.getClientRects()[0], pitch);
+  const rg = range();
+  rg.setStart(car.node, car.i);
+  rg.setEnd(car.node, Math.min(car.node.data.length, car.i + 1));
+  const r = rg.getClientRects()[0] ?? el.getClientRects()[0];
+  return r ? colOf(h, r, pitch) : 0;
+}
+
+/** True when `p` is the first thing in its column (nothing of the section above it there). */
+export function atColumnTop(host: HTMLElement, p: Pos): boolean {
+  const list = marks(host);
+  const h = host.getBoundingClientRect();
+  const i = list.findIndex((el) => cmpPos(posOf(el), p) >= 0);
+  if (i < 0) return false;
+  const r = list[i].getClientRects()[0];
+  return !!r && r.top - h.top < 4;
+}
+
+/** The place at the top of column `col`: the first character laid out there. */
+export function posAtColumn(host: HTMLElement, col: number, pitch: number): Pos | null {
+  const h = host.getBoundingClientRect();
+  const left = h.left + col * pitch - 1;
+  const right = left + pitch;
+  for (const el of marks(host)) {
+    const rects = [...el.getClientRects()];
+    const inCol = rects.filter((r) => r.left >= left && r.left < right);
+    if (!inCol.length) continue;
+    const at = posOf(el);
+    // the whole mark starts in this column
+    if (rects[0].left >= left || el.tagName === 'FIGURE') return at;
+    // it runs in from the column before: find the first character here
+    if (!range) return at;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let off = 0;
+    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+      const rg = range();
+      rg.selectNodeContents(n);
+      const nr = [...rg.getClientRects()];
+      if (!nr.some((r) => r.left >= left && r.left < right)) {
+        if (nr.length && nr[nr.length - 1].left >= right) return { ...at, c: at.c + off };
+        off += n.data.length;
+        continue;
+      }
+      // binary search for the first character whose box is in this column
+      let lo = 0;
+      let hi = n.data.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        rg.setStart(n, mid);
+        rg.setEnd(n, mid + 1);
+        const r = rg.getClientRects()[0];
+        if (r && r.left >= left) hi = mid;
+        else lo = mid + 1;
+      }
+      return { ...at, c: at.c + off + lo };
+    }
+    return at;
+  }
+  return null;
+}

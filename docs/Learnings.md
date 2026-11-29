@@ -126,6 +126,15 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     slid by a CSS transition, offset moved on landing) so touches got through; on the phone
     scrolling turned "extremely janky and stuttery" and it was reverted the same hour. Don't
     replace iOS's momentum to fix a gesture; a pinch on a moving page needs the page stopped first.
+32. **Spread mode keeps its own rules** (2.1). Reflow runs in the render workers (fonts are only
+    known after the operator list loads, so italics need `getOperatorList`). A section ends on a
+    full book page: it borrows the next run's start and the next section begins where that
+    page stops; only a section built backwards, up to a known start, can end short. A relayout
+    (text size, screen size, mode switch) keeps the spot being read (`anchorRef`), not the new
+    screen's top, or the saved spot creeps back every time. `getClientRects` ignores
+    `overflow: clip`, so count what a section shows from its kept pages, not from what's laid
+    out. Portrait only (pranjal): a Home Screen app can't lock rotation per mode, so landscape
+    shows the same single page, centred.
 
 ## 1. Scrolling, paging and zoom stutters
 

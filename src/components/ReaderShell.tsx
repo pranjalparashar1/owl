@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { BookRecord, ClipRange, ClipRecord, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
+import type { BookPoint, BookRecord, ClipRange, ClipRecord, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
 import { getBookFile, touchBook, updateProgress } from '../db/libraryDb';
 import { nearbyTerms } from '../lib/terms';
 import { comparePoints, pointAt } from '../features/clip/points';
@@ -8,7 +8,7 @@ import { clearTextSelection, useTextSelection } from '../hooks/useTextSelection'
 import { useOrientation } from '../hooks/useOrientation';
 import { clearPageHighlight, usePageHighlight } from '../hooks/usePageHighlight';
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
-import type { Settings } from '../lib/settings';
+import { DEFAULT_TEXT_SIZE, TEXT_SIZES, type ReadingMode, type Settings } from '../lib/settings';
 import SelectionActions, { LookupPill } from './SelectionActions';
 import LookupDrawer, { type LookupRequest } from './LookupDrawer';
 import SettingsPanel from './SettingsPanel';
@@ -30,6 +30,8 @@ const SCRUB_CARD_W = 132; // preview card width in CSS px
 
 // PDF.js is ~450 kB: keep it out of the library screen's first load.
 const PdfReader = lazy(() => import('./PdfReader'));
+// 2.1: Spread mode, the text set as book pages (its own chunk; Classic never loads it)
+const SpreadReader = lazy(() => import('../features/spread/SpreadReader'));
 // Clip & Export (1.7) loads only when used: none of it is parsed during normal reading.
 const ClipMode = lazy(() => import('../features/clip/ClipMode'));
 const ExportSheet = lazy(() => import('../features/clip/ExportSheet'));
@@ -105,6 +107,30 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   }, [flush]);
 
   const onLocation = useCallback((loc: ReaderLocation) => setLocation(loc), []);
+
+  // ---- 2.1 reading modes: the new reader opens where the old one was
+  const spread = settings.readingMode === 'spread';
+  const [startAt, setStartAt] = useState<BookPoint | null>(null);
+  const onMode = (mode: ReadingMode) => {
+    if (mode === settings.readingMode) return;
+    const at = readerRef.current?.getPosition() ?? null;
+    if (at) {
+      setStartAt(at);
+      onProgressChange({ ...book.progress, pdfPage: at.page, pdfY: Math.round(at.y * 1000) / 1000 });
+    }
+    setLocation(null);
+    setSettingsOpen(false);
+    onSettings({ readingMode: mode });
+  };
+  const textSizeRef = useRef(settings.textSize);
+  textSizeRef.current = settings.textSize;
+  const onTextSize = useCallback(
+    (dir: 1 | -1 | 0) => {
+      const next = dir === 0 ? DEFAULT_TEXT_SIZE : Math.min(TEXT_SIZES.length - 1, Math.max(0, textSizeRef.current + dir));
+      if (next !== textSizeRef.current) onSettings({ textSize: next });
+    },
+    [onSettings],
+  );
 
   // ---- Clip Mode: works directly on the reader's one scroll layout (a passage can run across a
   // page break), with no layout switch.
@@ -200,7 +226,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     // the page the words are on (it may not be the "current" one)
     const node = document.getSelection()?.anchorNode;
     const el = node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
-    const onPage = Number(el?.closest<HTMLElement>('.pdf-page')?.dataset.page) || locationRef.current?.page || 1;
+    const host = el?.closest<HTMLElement>('.pdf-page, .sg');
+    const onPage = Number(host?.dataset.page ?? host?.dataset.p) || locationRef.current?.page || 1;
     clearTextSelection();
     setPageTerms([]);
     setLookupReq((r) => ({ query: text, id: (r?.id ?? 0) + 1 }));
@@ -222,6 +249,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     onTap,
     onPageTurn,
     onError: setError,
+    startAt,
+    textSize: TEXT_SIZES[settings.textSize],
+    onTextSize,
   };
 
   const pageCount = location?.pageCount ?? 0;
@@ -292,7 +322,14 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   return (
     <div className="reader-shell fixed inset-0 overflow-hidden" style={{ background: 'var(--reader-bg)' }}>
       <div className="absolute inset-0">
-        <Suspense fallback={null}>{readerProps && <PdfReader ref={readerRef} {...readerProps} />}</Suspense>
+        <Suspense fallback={null}>
+          {readerProps &&
+            (spread ? (
+              <SpreadReader key="spread" ref={readerRef} {...readerProps} />
+            ) : (
+              <PdfReader key="classic" ref={readerRef} {...readerProps} />
+            ))}
+        </Suspense>
       </div>
 
       {error && (
@@ -350,19 +387,22 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
           <div className="-mr-2 flex items-center">
             {/* 2.0.3: the one way in to Clip. With words selected (or a page highlighted) it clips
                 those; otherwise it opens Clip Mode. Pressing it mustn't collapse the selection. */}
-            <button
-              onPointerDown={(e) => e.preventDefault()}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() =>
-                pageHighlight.block || document.getSelection()?.isCollapsed === false ? void clipSelection() : enterClip(null)
-              }
-              disabled={!location}
-              aria-label="Clip passage"
-              title="Clip"
-              className="flex h-11 w-9 items-center justify-center rounded-full text-tint active:opacity-50 disabled:opacity-40"
-            >
-              <ScissorsIcon size={21} />
-            </button>
+            {/* 2.1: Clip works on Classic's page layout; Spread gets it later */}
+            {!spread && (
+              <button
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() =>
+                  pageHighlight.block || document.getSelection()?.isCollapsed === false ? void clipSelection() : enterClip(null)
+                }
+                disabled={!location}
+                aria-label="Clip passage"
+                title="Clip"
+                className="flex h-11 w-9 items-center justify-center rounded-full text-tint active:opacity-50 disabled:opacity-40"
+              >
+                <ScissorsIcon size={21} />
+              </button>
+            )}
             <button
               onClick={() => setSettingsOpen((o) => !o)}
               aria-label="Reading settings"
@@ -441,6 +481,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         onTheme={onTheme}
         pendingTheme={pendingTheme}
         onZoom={(dir) => readerRef.current?.zoom(dir)}
+        onMode={onMode}
+        onTextSize={onTextSize}
         onClose={() => setSettingsOpen(false)}
         onClips={() => {
           setSettingsOpen(false);

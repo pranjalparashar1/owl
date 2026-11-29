@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { ReaderTheme } from '../types';
-import type { Settings } from '../lib/settings';
+import { TEXT_SIZES, DEFAULT_TEXT_SIZE, type ReadingMode, type Settings } from '../lib/settings';
 import { ChevronRight, MinusIcon, PlusIcon, ScissorsIcon } from './icons';
 
 const THEMES: Array<{ id: ReaderTheme; label: string; swatch: string; ink: string }> = [
@@ -23,6 +23,10 @@ interface Props {
   pendingTheme?: ReaderTheme | null;
   /** 1 = in, -1 = out, 0 = back to the default zoom */
   onZoom?: (dir: 1 | -1 | 0) => void;
+  /** 2.1: Classic or Spread. */
+  onMode?: (mode: ReadingMode) => void;
+  /** Spread's text size: 1 = bigger, -1 = smaller, 0 = the default. Shown in Spread instead of Zoom. */
+  onTextSize?: (dir: 1 | -1 | 0) => void;
   onClose: () => void;
   /** Open this book's saved clips. */
   onClips?: () => void;
@@ -35,7 +39,9 @@ interface Props {
 
 /** Settings popover: clips, theme and zoom in the reader; theme only in the library. */
 export default function SettingsPanel(props: Props) {
-  const { open, settings, zoom, onTheme, pendingTheme, onZoom, onClose, onClips } = props;
+  const { open, settings, zoom, onTheme, pendingTheme, onZoom, onClose, onClips, onMode, onTextSize } = props;
+  const spread = settings.readingMode === 'spread';
+  const sizePct = Math.round((TEXT_SIZES[settings.textSize] / TEXT_SIZES[DEFAULT_TEXT_SIZE]) * 100);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -77,6 +83,27 @@ export default function SettingsPanel(props: Props) {
           </button>
         )}
 
+        {onMode && (
+          <>
+            <Label>Reading</Label>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Reading mode">
+              {(['classic', 'spread'] as const).map((m) => (
+                <button
+                  key={m}
+                  role="radio"
+                  aria-checked={settings.readingMode === m}
+                  onClick={() => onMode(m)}
+                  className={`seg-press h-9 rounded-lg text-[14px] font-medium ${
+                    settings.readingMode === m ? 'bg-surface text-fg shadow-[0_1px_3px_rgb(0_0_0/0.18)]' : 'text-muted'
+                  }`}
+                >
+                  {m === 'classic' ? 'Classic' : 'Spread'}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
         <Label>Theme</Label>
         <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Theme">
           {THEMES.map((t) => (
@@ -96,7 +123,24 @@ export default function SettingsPanel(props: Props) {
           ))}
         </div>
 
-        {onZoom && zoom !== undefined && (
+        {spread && onTextSize && (
+          <>
+            <Label>Text size</Label>
+            <Stepper
+              value={`${sizePct}%`}
+              onValue={() => onTextSize(0)}
+              valueLabel={`Text size ${sizePct}%. Default size`}
+              onMinus={() => onTextSize(-1)}
+              minusDisabled={settings.textSize <= 0}
+              onPlus={() => onTextSize(1)}
+              plusDisabled={settings.textSize >= TEXT_SIZES.length - 1}
+              minusLabel="Smaller text"
+              plusLabel="Larger text"
+            />
+          </>
+        )}
+
+        {!spread && onZoom && zoom !== undefined && (
           <>
             <Label>Zoom</Label>
             <Stepper
@@ -127,6 +171,7 @@ function Stepper(props: {
   onMinus: () => void;
   minusDisabled?: boolean;
   onPlus: () => void;
+  plusDisabled?: boolean;
   minusLabel: string;
   plusLabel: string;
 }) {
@@ -148,7 +193,12 @@ function Stepper(props: {
       ) : (
         <div className="text-center text-[14px] font-medium tabular-nums">{props.value}</div>
       )}
-      <button className={btn} onClick={props.onPlus} aria-label={props.plusLabel}>
+      <button
+        className={`${btn} disabled:opacity-30`}
+        onClick={props.onPlus}
+        disabled={props.plusDisabled}
+        aria-label={props.plusLabel}
+      >
         <PlusIcon size={18} />
       </button>
     </div>

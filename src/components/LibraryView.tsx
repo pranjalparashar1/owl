@@ -287,6 +287,7 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
         open={settingsOpen}
         settings={settings}
         onTheme={onTheme}
+        onMode={(readingMode) => onSettings({ readingMode })}
         onClose={() => setSettingsOpen(false)}
         label="Settings"
         top={panelAt?.top}

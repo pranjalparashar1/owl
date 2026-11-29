@@ -20,7 +20,7 @@ export default function UpdateToast() {
           applyUpdate();
         }}
         disabled={updating}
-        className="rounded-full bg-accent px-3.5 py-1.5 text-[14px] font-semibold text-white disabled:opacity-70"
+        className="rounded-full bg-accent px-3.5 py-1.5 text-[14px] font-semibold text-accent-fg disabled:opacity-70"
       >
         {updating ? 'Updating…' : 'Update'}
       </button>

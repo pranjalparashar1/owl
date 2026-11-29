@@ -227,3 +227,22 @@ export async function goToPage(page: Page, n: number) {
   await expect.poll(() => currentPage(page)).toBe(n);
   await expect(page.locator(`.pdf-page[data-page="${n}"] .textLayer span`).first()).toBeAttached();
 }
+
+/** 2.0.3: the top bar's Clip button clips what's selected (the Clip pill is gone). */
+export async function clipSelected(page: Page) {
+  if (!(await page.locator('footer[aria-hidden="false"]').count())) {
+    // a tap over a selection only dismisses it, so bring the bars up with the selection set aside
+    await page.evaluate(() => {
+      const w = window as unknown as { __kept?: Range };
+      w.__kept = getSelection()!.getRangeAt(0);
+      getSelection()!.removeAllRanges();
+    });
+    await page.waitForTimeout(550); // taps within 500 ms of a selection only dismiss it
+    await showChrome(page);
+    await page.evaluate(() => {
+      getSelection()!.addRange((window as unknown as { __kept: Range }).__kept);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+  }
+  await page.getByRole('button', { name: 'Clip passage' }).click();
+}

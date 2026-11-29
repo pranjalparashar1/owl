@@ -9,10 +9,11 @@ import { useOrientation } from '../hooks/useOrientation';
 import { clearPageSelect, usePageSelect } from '../hooks/usePageSelect';
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
 import type { Settings } from '../lib/settings';
-import SelectionActions, { ClipPill, LookupPill } from './SelectionActions';
+import SelectionActions, { LookupPill } from './SelectionActions';
 import LookupDrawer, { type LookupRequest } from './LookupDrawer';
 import ReaderSettings from './ReaderSettings';
 import ChapterMenu from './ChapterMenu';
+import { chapterLabel } from '../lib/chapters';
 import { ErrorScreen } from './ErrorBoundary';
 import type { OutlineItem, ReaderHandle } from './readerTypes';
 import { BackIcon, ChevronDown, GearIcon, ScissorsIcon } from './icons';
@@ -177,6 +178,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     };
   }, [docReady]);
 
+  const chapter = chapterLabel(outline, location?.page ?? 1);
+
   const clipOpen = useRef(false);
   clipOpen.current = !!clip;
   const blockRef = useRef(false);
@@ -309,11 +312,11 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               onClick={() => setChaptersOpen((o) => !o)}
               aria-haspopup="menu"
               aria-expanded={chaptersOpen}
-              aria-label={`${book.title}. Chapters`}
+              aria-label={`${chapter ? `${book.title}, ${chapter}` : book.title}. Chapters`}
               className="absolute left-1/2 flex min-w-0 -translate-x-1/2 items-center gap-1 rounded-full px-2 py-1.5 active:opacity-50"
               style={{ maxWidth: TITLE_MAX }}
             >
-              <span className="min-w-0 truncate font-chrome text-[16px] font-semibold">{book.title}</span>
+              <span className="min-w-0 truncate font-chrome text-[16px] font-semibold">{chapter ?? book.title}</span>
               <ChevronDown
                 size={13}
                 className="shrink-0 text-muted"
@@ -329,8 +332,14 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             </div>
           )}
           <div className="-mr-2 flex items-center">
+            {/* 2.0.3: the one way in to Clip. With words selected (or a page highlighted) it clips
+                those; otherwise it opens Clip Mode. Pressing it mustn't collapse the selection. */}
             <button
-              onClick={() => enterClip(null)}
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() =>
+                pageSelect.block || document.getSelection()?.isCollapsed === false ? void clipSelection() : enterClip(null)
+              }
               disabled={!location}
               aria-label="Clip passage"
               title="Clip"
@@ -403,10 +412,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         </div>
       </footer>
 
-      {(selection.any || pageSelect.block) && !lookupReq && !clip && !exportRange && (
+      {selection.text && !lookupReq && !clip && !exportRange && (
         <SelectionActions orientation={orientation} lift={chrome ? 76 : 0}>
-          {selection.text && <LookupPill text={selection.text} onLookup={openLookup} />}
-          <ClipPill onClip={clipSelection} />
+          <LookupPill text={selection.text} onLookup={openLookup} />
         </SelectionActions>
       )}
       <ReaderSettings

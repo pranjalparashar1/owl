@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { closeSettings, importChronicle, openChronicle, openSettings, selectWord, showChrome } from './helpers';
+import { closeSettings, importChronicle, openChronicle, openSettings, selectWord, showChrome, clipSelected } from './helpers';
 
 const FIGURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'figures.pdf');
 
@@ -135,13 +135,72 @@ test('Black: the bar icons are white and the scrubber knob stands out, not amber
   await setTheme(page, 'Black');
   await showChrome(page);
   const back = page.getByRole('button', { name: 'Back to Library' });
-  expect(await back.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(245, 245, 247)');
+  await expect(back).toHaveCSS('color', 'rgb(243, 237, 227)');
   const scrub = await page.locator('input.scrubber').evaluate((el) => {
     const s = getComputedStyle(el);
     return [s.getPropertyValue('--scrub-thumb'), s.getPropertyValue('--scrub-fill')].map((v) => v.trim());
   });
-  expect(scrub[0]).toMatch(/^#f{3}(f{3})?$/); // white (the build may shorten it)
-  expect(scrub[1]).toBe('#f5f5f7');
+  expect(scrub[0]).toBe('#fbf7f0');
+  expect(scrub[1]).toBe('#f3ede3');
+});
+
+for (const theme of ['Light', 'Sepia', 'Dark', 'Black']) {
+  test(`${theme}: the Look up pill's icon and words stand out from the pill (2.0.3)`, async ({ page }) => {
+    await importChronicle(page);
+    await openChronicle(page);
+    await setTheme(page, theme);
+    await selectWord(page, 'founded', 1);
+    const pill = page.getByRole('button', { name: /^Look up/ });
+    await expect(pill).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Clip from selection' })).toHaveCount(0); // pill removed
+    const [bg, icon, text] = await pill.evaluate((el) =>
+      [el, el.querySelector('svg')!, el.querySelector('span')!].map((n, i) =>
+        (i ? getComputedStyle(n).color : getComputedStyle(n).backgroundColor).match(/\d+/g)!.slice(0, 3).map(Number),
+      ),
+    );
+    const lum = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    expect(Math.abs(lum(icon) - lum(bg))).toBeGreaterThan(120);
+    expect(Math.abs(lum(text) - lum(bg))).toBeGreaterThan(120);
+  });
+}
+
+test('Black: page ink and chrome are warm white, menus are slate above the black (2.0.3)', async ({ page }) => {
+  await openFigures(page);
+  await setTheme(page, 'Black');
+  await showChrome(page);
+  const back = page.getByRole('button', { name: 'Back to Library' });
+  const [r, , b] = (await back.evaluate((el) => getComputedStyle(el).color)).match(/\d+/g)!.map(Number);
+  expect(r).toBeGreaterThan(b + 10); // warm: more red than blue
+  // the title line "Figures" on page 1 is ink; its brightest pixel is warm too. Wait for the
+  // Black canvas first: right after the switch page 1 may still be the white Light render.
+  await expect.poll(async () => (await pixels(page, 1, [PAGE]))?.[0][0]).toBe(0);
+  // mean colour of the bright pixels of the bold "Figures" heading (x 40–120, y 36–54 of 420×595 pt)
+  const ink = await page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>('.pdf-page[data-page="1"] .pdf-canvas')!;
+    const k = document.createElement('canvas');
+    k.width = c.width;
+    k.height = c.height;
+    const x = k.getContext('2d', { willReadFrequently: true })!;
+    x.drawImage(c, 0, 0);
+    const [x0, y0] = [Math.floor((c.width * 40) / 420), Math.floor((c.height * 36) / 595)];
+    const d = x.getImageData(x0, y0, Math.floor((c.width * 80) / 420), Math.floor((c.height * 18) / 595)).data;
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4)
+      if (d[i] + d[i + 1] + d[i + 2] > 450) {
+        sum[0] += d[i];
+        sum[1] += d[i + 1];
+        sum[2] += d[i + 2];
+        n++;
+      }
+    return n ? sum.map((v) => v / n) : [0, 0, 0];
+  });
+  expect(ink[0]).toBeGreaterThan(150); // found the heading
+  expect(ink[0]).toBeGreaterThan(ink[2] + 12);
+  const panel = await openSettings(page);
+  const bg = (await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/\d+/g)!.map(Number);
+  expect(bg[2]).toBeGreaterThan(bg[0]); // slate: a touch of blue
+  expect(bg[0]).toBeGreaterThan(15); // and a layer above the black page
 });
 
 test('Dark: a full-page scan inverts like text instead of staying white', async ({ page }) => {
@@ -167,7 +226,7 @@ test('Clip export offers a Black image theme with a pure black background', asyn
   await importChronicle(page);
   await openChronicle(page);
   await selectWord(page, 'founded', 1);
-  await page.getByRole('button', { name: 'Clip from selection' }).dispatchEvent('pointerdown');
+  await clipSelected(page);
   const sheet = page.getByRole('dialog', { name: /^Export / });
   await sheet.getByRole('radiogroup', { name: 'Image theme' }).getByRole('radio', { name: 'Black' }).click();
   const img = sheet.getByRole('img', { name: 'Clip preview' });

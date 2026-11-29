@@ -19,8 +19,18 @@ const rgb = (c: string) =>
     .slice(0, 3)
     .map(Number);
 
+/** 2.0.3.6: ink pills on the light pages (as before 2.0.3.5), magenta orchid on the dark ones. */
+const PILL: Record<string, string> = {
+  Light: 'rgb(28, 25, 23)',
+  Sepia: 'rgb(59, 45, 28)',
+  Dark: 'rgb(192, 69, 155)',
+  Black: 'rgb(192, 69, 155)',
+};
+
 for (const theme of ['Light', 'Sepia', 'Dark', 'Black']) {
-  test(`${theme}: the Look up pill is Owl's violet, stands out from the page, with a soft shadow (2.0.3.5)`, async ({ page }) => {
+  test(`${theme}: the Look up pill stands out from the page and fits the theme, with a soft shadow (2.0.3.6)`, async ({
+    page,
+  }) => {
     await importChronicle(page);
     await openChronicle(page);
     const panel = await openSettings(page);
@@ -38,8 +48,7 @@ for (const theme of ['Light', 'Sepia', 'Dark', 'Black']) {
       const cs = getComputedStyle(el);
       return { bg: cs.backgroundColor, fg: getComputedStyle(el.querySelector('span')!).color, shadow: cs.boxShadow, pageBg };
     });
-    // the same pill in every theme
-    expect(s.bg).toBe('rgb(128, 81, 242)');
+    expect(s.bg).toBe(PILL[theme]);
     // the words read on it (AA), and the pill reads against the page (AA for controls, 3:1)
     expect(contrast(rgb(s.fg), rgb(s.bg))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(rgb(s.bg), rgb(s.pageBg))).toBeGreaterThanOrEqual(3.5);

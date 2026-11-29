@@ -678,11 +678,12 @@ const PdfReader = memo(
       extent.style.height = `${el.scrollHeight}px`;
       track.style.transformOrigin = `${el.scrollLeft + ox}px ${el.scrollTop + oy}px`;
     }, []);
-    /** Sets the preview's scale (animated on the compositor when `ms`). One style write. */
-    const setPreview = useCallback((scale: number, ms = 0) => {
+    /** Sets the preview's scale (animated on the compositor when `ms`; `linear` for a pinch's
+     * frame-to-frame steps). One style write. */
+    const setPreview = useCallback((scale: number, ms = 0, linear = false) => {
       const track = trackRef.current;
       if (!track) return;
-      track.style.transition = ms ? `transform ${ms}ms var(--ease-ios)` : 'none';
+      track.style.transition = ms ? `transform ${ms}ms ${linear ? 'linear' : 'var(--ease-ios)'}` : 'none';
       track.style.transform = `scale(${scale})`;
     }, []);
     const endPreview = useCallback(() => {
@@ -1503,6 +1504,7 @@ const PdfReader = memo(
       let pinch: { dist: number; mx: number; my: number } | null = null;
       let scale = 1;
       let frame = 0;
+      let painted = 0;
       const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
       const bounds = () => {
         const z = zoomRef.current;
@@ -1516,13 +1518,22 @@ const PdfReader = memo(
         const rect = el.getBoundingClientRect();
         pinch = { dist: dist(e.touches) || 1, mx, my };
         scale = 1;
+        painted = 0;
         scheduler.held = true;
         beginPreview(mx - rect.left, my - rect.top);
         setPreview(1);
       };
-      const paint = () => {
+      // 2.0.3.6: iOS Safari runs page JavaScript and touch events at 60 Hz even on a 120 Hz
+      // screen, so a scale written once a frame only moves 60 times a second. Each step is
+      // instead a linear transition over the time since the last one: the compositor draws the
+      // in-between frames at the display's rate and the zoom glides from step to step. A new
+      // step starts from wherever the last one had got to, so nothing jumps.
+      const paint = (t: number) => {
         frame = 0;
-        if (pinch) setPreview(scale);
+        if (!pinch) return;
+        const dt = painted ? Math.min(34, Math.max(8, t - painted)) : 0;
+        painted = t;
+        setPreview(scale, dt, true);
       };
       const onMove = (e: TouchEvent) => {
         // No preventDefault: `touch-action: pan-x pan-y` already stops Safari's page zoom, and a

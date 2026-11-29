@@ -43,7 +43,7 @@ at the end).
 | Chapter menu    | The list of chapters under the title                                                | `ChapterMenu`, `.chapter-menu`                                                |
 | Clip button     | ✂ in the top bar                                                                    | "Clip passage" button in `ReaderShell`                                        |
 | Settings button | ⚙ in the top bar                                                                    | "Reading settings" button in `ReaderShell`                                    |
-| Bottom bar      | The scrubber and the page label                                                     | `<footer>` in `ReaderShell`                                                   |
+| Bottom bar      | The scrubber and the page label; its colour runs on under the home indicator        | `<footer>`, `.bottom-bar` (skirt: `--bar-skirt`) in `ReaderShell`             |
 | Scrubber        | The slider for jumping through the book                                             | `.scrubber`                                                                   |
 | Scrub card      | The floating card with a page picture and "Page n of N" while you drag the scrubber | `.scrub-card`, `.scrub-card-page`, `--scrub-knob`, `SCRUB_CARD_W`             |
 | Page label      | "Page 12 of 300" under the scrubber                                                 | `scrubLabel` in `ReaderShell`                                                 |

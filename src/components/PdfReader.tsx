@@ -124,9 +124,9 @@ async function readOutline(doc: PDFDocumentProxy): Promise<OutlineItem[]> {
 /** Part of a page: `x`, `y` in page CSS px, `w`, `h` in canvas pixels. */
 type Crop = { x: number; y: number; w: number; h: number };
 
-/** Theme a page thumb is stored under. Dark and Black thumbs from before 2.0.3.1 may show photos
- * as negatives (Learnings R12, R13) or 2.0.3's warm ink, so they're stored under a new name and the old ones go unread. */
-const storedTheme = (t: ReaderTheme) => (isInverted(t) ? `${t}|photos5` : t);
+/** Theme a page thumb is stored under. Dark and Black thumbs from before 2.0.3.2 may show photos
+ * as negatives (Learnings R12, R13) or older, dimmer ink, so they're stored under a new name and the old ones go unread. */
+const storedTheme = (t: ReaderTheme) => (isInverted(t) ? `${t}|photos6` : t);
 
 /** Renders one page (or the `crop` of it) into a fresh canvas with the theme baked in (see tint.ts). */
 async function drawPage(

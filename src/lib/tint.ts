@@ -14,6 +14,9 @@ export const PAGE_BG: Record<ReaderTheme, string> = {
   black: '#000000',
 };
 
+/** How far Black lifts anti-aliased glyph edges toward white (0 = plain inversion). */
+const BLACK_EDGE_LIFT = 0.6;
+
 /** A page bitmap: a canvas on the main thread, an OffscreenCanvas in a render worker (2.0). */
 export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -72,9 +75,14 @@ export function tintCanvas<C extends AnyCanvas>(canvas: C, theme: ReaderTheme, i
     ctx.fillStyle = '#808080';
     ctx.fillRect(0, 0, w, h); // white→#1f1f1f, black→#e0e0e0 (the 0.88 in invert(0.88))
   } else {
-    ctx.globalAlpha = 0.12;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, w, h); // white→#000000, black→#e0e0e0: true black for OLED, softer ink
+    // 2.0.3.2: pure white ink, and anti-aliased edges lifted (screen the page over itself, 60%:
+    // x → x + 0.6·x·(1 − x)), so glyphs read as full-weight white on black, like ReadEra. 2.0.2
+    // capped ink at #e0e0e0, and light-on-black edges blended in sRGB look thinner than the same
+    // glyph dark-on-white, so text looked grey and spindly. Black stays #000; photos are redrawn
+    // from the original below.
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = BLACK_EDGE_LIFT;
+    ctx.drawImage(out, 0, 0);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'hue';

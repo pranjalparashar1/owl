@@ -199,6 +199,7 @@ test('Black: chrome is warm white but page ink stays neutral white; menus are sl
   });
   expect(ink[0]).toBeGreaterThan(150); // found the heading
   expect(Math.abs(ink[0] - ink[2])).toBeLessThan(6);
+  expect(ink[0]).toBeGreaterThan(238); // full white like ReadEra, not 2.0.2's dim #e0e0e0 (2.0.3.2)
   const panel = await openSettings(page);
   const bg = (await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/\d+/g)!.map(Number);
   expect(bg[2]).toBeGreaterThan(bg[0]); // slate: a touch of blue

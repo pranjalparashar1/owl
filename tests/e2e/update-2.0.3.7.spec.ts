@@ -15,7 +15,7 @@ const offerUpdate = (page: Page) => page.evaluate(() => window.dispatchEvent(new
 test('the update toast is a compact pill, not the width of the screen', async ({ page }) => {
   await page.goto('/');
   await offerUpdate(page);
-  const toast = page.locator('.update-toast');
+  const toast = page.locator('.update-pill');
   await expect(toast).toBeVisible();
   const { w, vw, mid } = await toast.evaluate((el) => {
     const r = el.getBoundingClientRect();

@@ -33,7 +33,7 @@ export interface ReaderProps {
   /** Single funnel for position updates (saved to IndexedDB by the shell). */
   onProgressChange: (p: ReadingProgress) => void;
   onLocation: (loc: ReaderLocation) => void;
-  /** A tap on the page that isn't ending a selection: toggles the chrome. */
+  /** A tap on the page that isn't ending a selection: toggles the reader bars. */
   onTap: () => void;
   onPageTurn: () => void;
   onError: (message: string) => void;

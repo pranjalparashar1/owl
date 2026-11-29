@@ -105,8 +105,8 @@ for (const theme of THEMES) {
       },
       { top: TOP, bottom: BOTTOM },
     );
-    expect(probe.statusBar).toEqual([`status-shield ${probe.readerBg}`]);
-    expect(probe.belowClock).toEqual([`status-shield ${probe.readerBg}`]);
+    expect(probe.statusBar).toEqual([`clock-band ${probe.readerBg}`]);
+    expect(probe.belowClock).toEqual([`clock-band ${probe.readerBg}`]);
     expect(probe.belowBand).toEqual([]);
     expect(probe.homeIndicator).toEqual([]);
     expect(probe.body).toBe(probe.readerBg);

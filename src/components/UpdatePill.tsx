@@ -17,7 +17,7 @@ const ARRIVAL = takeUpdateArrival();
 const screenNow = (): UpdateScreen => (/^#\/book\//.test(location.hash) ? 'reader' : 'library');
 
 /** "New version · Update", a compact pill below the top bar, clear of the scrubber and the Look up pill. */
-export default function UpdateToast() {
+export default function UpdatePill() {
   const available = useUpdateAvailable();
   const [phase, setPhase] = useState<'ask' | 'done' | 'curtain'>('ask');
   const [screen, setScreen] = useState<UpdateScreen>('library');
@@ -34,7 +34,7 @@ export default function UpdateToast() {
       {available && phase !== 'curtain' && (
         <div
           role="status"
-          className="update-toast animate-pill-in fixed left-1/2 z-[70] flex w-max -translate-x-1/2 items-center gap-1 rounded-full bg-surface py-1.5 pr-1.5 pl-4 text-[14px] text-fg ring-1 ring-line"
+          className="update-pill animate-pill-in fixed left-1/2 z-[70] flex w-max -translate-x-1/2 items-center gap-1 rounded-full bg-surface py-1.5 pr-1.5 pl-4 text-[14px] text-fg ring-1 ring-line"
           style={{ top: 'calc(env(safe-area-inset-top) * 1.25 + 60px)' }}
         >
           <span className="mr-2">New version</span>
@@ -88,7 +88,7 @@ function UpdateCurtain({ screen, onShown }: { screen: UpdateScreen; onShown: () 
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
   }, []);
-  return <Skeleton screen={screen} className="update-curtain-in" />;
+  return <ScreenSkeleton screen={screen} className="update-curtain-in" />;
 }
 
 /** After the reload: the same screen, painted first, pulses for a moment, then fades away. */
@@ -104,11 +104,11 @@ function ArrivalCurtain() {
     return () => window.clearTimeout(t);
   }, [state]);
   if (state === 'gone' || !ARRIVAL) return null;
-  return <Skeleton screen={ARRIVAL} className={state === 'out' ? 'update-curtain-out' : undefined} />;
+  return <ScreenSkeleton screen={ARRIVAL} className={state === 'out' ? 'update-curtain-out' : undefined} />;
 }
 
 /** A pulsing outline of the screen being loaded: the library's shelf, or a page of the book. */
-function Skeleton({ screen, className }: { screen: UpdateScreen; className?: string }) {
+function ScreenSkeleton({ screen, className }: { screen: UpdateScreen; className?: string }) {
   return (
     <div
       role="status"

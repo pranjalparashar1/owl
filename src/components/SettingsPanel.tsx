@@ -28,7 +28,7 @@ interface Props {
 }
 
 /** Reading settings popover: clips, theme and zoom. */
-export default function ReaderSettings({ open, settings, zoom, onTheme, pendingTheme, onZoom, onClose, onClips }: Props) {
+export default function SettingsPanel({ open, settings, zoom, onTheme, pendingTheme, onZoom, onClose, onClips }: Props) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

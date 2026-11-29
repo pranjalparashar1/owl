@@ -25,10 +25,12 @@ Other static hosts (Vercel, Netlify) serve from `/`, so a plain `npm run build` 
 
 ## How it fits together
 
+Every part's name (plain and in code) is in [docs/Glossary.md](docs/Glossary.md).
+
 | Area                                                                                                                 | Where                                                                 |
 | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Library (import, covers, progress, delete via ⋯ or long-press)                                                       | `src/components/LibraryView.tsx`, `src/services/importBook.ts`        |
-| Reader chrome (scrubber, centre-tap toggle) and the settings menu (theme, zoom %, Clips)                             | `src/components/ReaderShell.tsx`, `ReaderSettings.tsx`                |
+| Reader chrome (scrubber, centre-tap toggle) and the settings menu (theme, zoom %, Clips)                             | `src/components/ReaderShell.tsx`, `SettingsPanel.tsx`                 |
 | Crash screen (Reload / Back to Library)                                                                              | `src/components/ErrorBoundary.tsx`                                    |
 | PDF engine (one vertical scroll, virtualized pages, pinch/button zoom, scanned-page banner)                          | `src/components/PdfReader.tsx`                                        |
 | Live scrubber preview (the page previews, rendered on demand for pages not yet cached)                               | `ReaderShell.tsx`, `PdfReader.tsx` (`previewUrl`)                     |
@@ -37,7 +39,7 @@ Other static hosts (Vercel, Netlify) serve from `/`, so a plain `npm run build` 
 | Lookup pill and drawer (side-sheet in landscape, bottom-sheet in portrait)                                           | `src/components/LookupPill.tsx`, `LookupDrawer.tsx`, `LookupCard.tsx` |
 | Wikipedia pipeline (normalize → cache → summary → search fallback; 8 s timeout, 429/5xx shown as Retry)              | `src/services/wikipedia.ts`                                           |
 | Lookup context (context chips, section snippets, Google escape hatch)                                                | `src/lib/terms.ts`, `LookupDrawer.tsx`, `LookupCard.tsx`              |
-| Clip & Export (Clip Mode handles, stitched image, cropped PDF, Markdown, Clips vault); loaded on first use           | `src/features/excerpt/`                                               |
+| Clip & Export (Clip Mode handles, stitched image, cropped PDF, Markdown, Clips vault); loaded on first use           | `src/features/clip/`                                                  |
 | IndexedDB (`books`, `files`, `lookupCache`, `clips`)                                                                 | `src/db/libraryDb.ts`                                                 |
 
 Notes:

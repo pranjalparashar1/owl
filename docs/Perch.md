@@ -193,7 +193,7 @@ Files removed in 1.8.4, all recoverable with `git show 23927ca:<path>`:
 - `src/workers/xrayWorker.ts` (extraction)
 - `tests/e2e/xray.spec.ts` (its lookup tests now live in `tests/e2e/lookup-search.spec.ts`)
 - The X-Ray parts of `ReaderShell.tsx`, `LookupDrawer.tsx` (`XrayList`, `InThisBook`),
-  `ReaderSettings.tsx`, `icons.tsx` (`XrayIcon`, `ReturnIcon`), `types/index.ts` (`EntityKind`,
+  `SettingsPanel.tsx`, `icons.tsx` (`XrayIcon`, `ReturnIcon`), `types/index.ts` (`EntityKind`,
   `PageEntity`, `BookEntity`, `BookIndexRecord`, `xrayWholeBook`), `libraryDb.ts` (`getBookIndex`,
   `putBookIndex`, `deleteBookIndex`), `settings.ts` (`xray`), `terms.ts` (`sentences`), the `idle` option
   of `getPageText`, and the `compromise` dependency.

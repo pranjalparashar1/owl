@@ -355,7 +355,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
         </div>
 
         <div ref={scrollRef} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${landscape ? '' : 'pb-safe'}`}>
-          {current?.status === 'loading' && <Skeleton compact={!landscape} />}
+          {current?.status === 'loading' && <LookupSkeleton compact={!landscape} />}
           {current?.status === 'error' && (
             <div className="px-5 py-8 text-center">
               <p className="text-[15px] font-medium">{current.message}</p>
@@ -387,7 +387,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
   );
 }
 
-function Skeleton({ compact }: { compact: boolean }) {
+function LookupSkeleton({ compact }: { compact: boolean }) {
   return (
     <div aria-busy="true" aria-label="Loading">
       <div className={`skeleton rounded-none ${compact ? 'h-[150px]' : 'h-[200px]'}`} />

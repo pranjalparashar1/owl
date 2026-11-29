@@ -14,7 +14,7 @@ test('the version under the library shows the update pill, and its Update plays 
   const version = page.getByRole('button', { name: /^Owl \d+\.\d+\.\d+\.\d+$/ });
   await expect(version).toHaveText(OWL_VERSION);
   await version.click();
-  await expect(page.locator('.update-toast')).toBeVisible();
+  await expect(page.locator('.update-pill')).toBeVisible();
   const nav = page.waitForEvent('framenavigated');
   await page.getByRole('button', { name: 'Update', exact: true }).click();
   await expect(page.locator('.update-tick')).toBeVisible();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ClipRange } from '../types';
-import { comparePoints, pointAt } from '../features/excerpt/points';
+import { comparePoints, pointAt } from '../features/clip/points';
 
 const HOLD_MS = 350; // a press at least this long, without moving, is a long-press
 const MOVE_PX = 10;
@@ -20,7 +20,7 @@ const MIN_PAGE_CHARS = 120;
  *
  * Returns whether the highlight is showing and a ref holding its range, for Clip.
  */
-export function usePageSelect() {
+export function usePageHighlight() {
   const range = useRef<ClipRange | null>(null);
   const block = useSyncExternalStore(
     subscribe,
@@ -83,7 +83,7 @@ export function usePageSelect() {
   useEffect(() => {
     if (block) return;
     range.current = null;
-    for (const el of document.querySelectorAll('.page-select')) el.remove();
+    for (const el of document.querySelectorAll('.page-highlight')) el.remove();
   }, [block]);
 
   return { block, range };
@@ -102,13 +102,13 @@ function subscribe(cb: () => void) {
 }
 
 /** Puts the page highlight away (a tap on the page, Clip, or leaving the book). */
-export function clearPageSelect() {
+export function clearPageHighlight() {
   setBlocked(false);
 }
 
 /** One rounded bar per line, in % of the page so a zoom or rotation keeps it in place. */
 function paint(rects: DOMRect[]) {
-  for (const el of document.querySelectorAll('.page-select')) el.remove();
+  for (const el of document.querySelectorAll('.page-highlight')) el.remove();
   const pages = [...document.querySelectorAll<HTMLElement>('.pdf-page[data-page]')].map((el) => ({
     el,
     r: el.getBoundingClientRect(),
@@ -133,7 +133,7 @@ function paint(rects: DOMRect[]) {
   for (const { el, r, lines } of pages) {
     if (!lines.length) continue;
     const host = document.createElement('div');
-    host.className = 'page-select';
+    host.className = 'page-highlight';
     host.setAttribute('aria-hidden', 'true');
     for (const l of lines) {
       const bar = document.createElement('div');

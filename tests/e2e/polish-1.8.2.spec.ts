@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { closeSettings, currentPage, importChronicle, openChronicle, openSettings, showChrome } from './helpers';
 
 /**
- * 1.8.2: fit-text zoom, theme switch in one frame, chapters menu, page-select highlight, and
+ * 1.8.2: fit-text zoom, theme switch in one frame, chapters menu, page-highlight highlight, and
  * the stripped-down settings. Chromium emulation: the View Transition crossfade, iOS's own
  * selection bar and its blue wash only exist on a real iPhone.
  */
@@ -106,10 +106,10 @@ test("a long-press that grabs the whole page becomes Owl's highlight, which the 
     await new Promise((res) => setTimeout(res, 420));
     touch('touchend');
   });
-  await expect(page.locator('.pdf-page[data-page="1"] .page-select > div').first()).toBeAttached();
+  await expect(page.locator('.pdf-page[data-page="1"] .page-highlight > div').first()).toBeAttached();
   expect(await page.evaluate(() => getSelection()!.isCollapsed)).toBe(true);
   await expect(page.getByRole('button', { name: /^Look up/ })).toHaveCount(0); // no pills (2.0.3)
   await page.getByRole('button', { name: 'Clip passage' }).click();
   await expect(page.getByRole('dialog', { name: /^Export / })).toBeVisible();
-  await expect(page.locator('.page-select')).toHaveCount(0);
+  await expect(page.locator('.page-highlight')).toHaveCount(0);
 });

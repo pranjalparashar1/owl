@@ -364,7 +364,7 @@ class RenderScheduler {
  * Zoom is a multiplier of fit-to-width, so rotating keeps the same page and relative zoom. Every
  * book opens at the default zoom (fit text, inside the safe area), and that's also the furthest out.
  */
-// memo: the shell re-renders on every chrome toggle and selection change; the reader needn't.
+// memo: the shell re-renders on every reader-bars toggle and selection change; the reader needn't.
 const PdfReader = memo(
   forwardRef<ReaderHandle, ReaderProps>(function PdfReader(props, ref) {
     const { book, data, theme } = props;
@@ -374,7 +374,7 @@ const PdfReader = memo(
     const scrollerRef = useRef<HTMLDivElement>(null);
     const pageRefs = useRef<Array<HTMLDivElement | null>>([]);
     const trackRef = useRef<HTMLDivElement>(null);
-    /** Holds the scroll range while a zoom preview shrinks the track (see beginPreview). */
+    /** Holds the scroll range while a live zoom shrinks the track (see beginLiveZoom). */
     const extentRef = useRef<HTMLDivElement>(null);
     const scheduler = useMemo(() => new RenderScheduler(), []);
     const pageRef = useRef(0);
@@ -667,12 +667,12 @@ const PdfReader = memo(
     // the pages render only once the fit zoom is known, so a book never opens at the wrong zoom
     const ready = !!doc && numPages > 0 && viewport.w > 0 && textBox !== undefined;
 
-    /** A zoom preview scales the track, the column of pages *inside* the scroll box, around a
+    /** A live zoom scales the track, the column of pages *inside* the scroll box, around a
      * point fixed in the content. The scroll box keeps its full-screen clip, so pinching out
      * shows the pages around the old screen. (1.8.4–1.8.5 scaled the scroll box itself: its clip
      * shrank with it, so zooming out showed the old screen in a small box with nothing around it.)
      * `ox`, `oy`: the focal point relative to the scroll box. */
-    const beginPreview = useCallback((ox: number, oy: number) => {
+    const beginLiveZoom = useCallback((ox: number, oy: number) => {
       const el = scrollerRef.current;
       const track = trackRef.current;
       const extent = extentRef.current;
@@ -688,13 +688,13 @@ const PdfReader = memo(
     /** Sets the preview's scale (animated on the compositor when `ms`; `linear` for a pinch's
      * frame-to-frame steps), plus a shift on screen (`dx`, `dy`: where the layout will put it).
      * One style write. */
-    const setPreview = useCallback((scale: number, ms = 0, linear = false, dx = 0, dy = 0) => {
+    const setLiveZoom = useCallback((scale: number, ms = 0, linear = false, dx = 0, dy = 0) => {
       const track = trackRef.current;
       if (!track) return;
       track.style.transition = ms ? `transform ${ms}ms ${linear ? 'linear' : 'var(--ease-ios)'}` : 'none';
       track.style.transform = dx || dy ? `translate(${dx}px, ${dy}px) scale(${scale})` : `scale(${scale})`;
     }, []);
-    const endPreview = useCallback(() => {
+    const endLiveZoom = useCallback(() => {
       const track = trackRef.current;
       const extent = extentRef.current;
       if (track && track.style.transform) {
@@ -714,8 +714,8 @@ const PdfReader = memo(
       if (!el || !ready) return; // keep needsRestore until there are pages to scroll to
       const focal = zoomFocal.current;
       zoomFocal.current = null;
-      // clear the zoom preview in the same frame the real sizes land
-      endPreview();
+      // clear the live zoom in the same frame the real sizes land
+      endLiveZoom();
 
       if (focal) {
         const pageEl = pageRefs.current[focal.page - 1];
@@ -737,7 +737,7 @@ const PdfReader = memo(
       flingDisarm.current();
       el.scrollTop = padTop() + tops[p - 1] + frac * heights[p - 1];
       locate();
-    }, [viewport, zoom, sizes, ready, locate, endPreview]);
+    }, [viewport, zoom, sizes, ready, locate, endLiveZoom]);
 
     // ---- scroll handling. While the finger or momentum is moving we do *nothing* but note
     // that we're scrolling: no React state, no DOM changes, no pdf.js work. iOS scrolls on its
@@ -926,7 +926,7 @@ const PdfReader = memo(
       });
       propsRef.current.onProgressChange({ pdfPage: page, percentage: Math.round((page / numPages) * 1000) / 10 });
     }, [page, zoom, fitZoom, numPages]);
-    // a page turn hides the chrome (not the first report, and not a zoom)
+    // a page turn hides the reader bars (not the first report, and not a zoom)
     const reportedPage = useRef(0);
     useEffect(() => {
       if (!numPages) return;
@@ -1002,11 +1002,11 @@ const PdfReader = memo(
 
     const zoomAnim = useRef<{ timer: number; done: () => void } | null>(null);
     /** Animates the preview to `scale` on the compositor, then calls `done` (once). */
-    const animatePreview = useCallback(
+    const animateLiveZoom = useCallback(
       (scale: number, done: () => void, dx = 0, dy = 0) => {
         zoomAnim.current?.done();
         if (prefersReducedMotion()) return done();
-        setPreview(scale, ZOOM_ANIM_MS, false, dx, dy);
+        setLiveZoom(scale, ZOOM_ANIM_MS, false, dx, dy);
         let fired = false;
         const finish = () => {
           if (fired) return;
@@ -1017,7 +1017,7 @@ const PdfReader = memo(
         };
         zoomAnim.current = { timer: window.setTimeout(finish, ZOOM_ANIM_MS + 40), done: finish };
       },
-      [setPreview],
+      [setLiveZoom],
     );
     /** Zoom buttons: scale the screen to the new zoom around its centre, then lay it out for real.
      * A tap during the animation retargets it, so quick taps add up in one smooth motion. */
@@ -1039,15 +1039,15 @@ const PdfReader = memo(
         stepTarget.current = t;
         const rect = el.getBoundingClientRect();
         scheduler.held = true;
-        if (!zoomAnim.current) beginPreview(rect.width / 2, rect.height / 2);
-        animatePreview(t / zoom, () => {
+        if (!zoomAnim.current) beginLiveZoom(rect.width / 2, rect.height / 2);
+        animateLiveZoom(t / zoom, () => {
           stepTarget.current = null;
           scheduler.held = false;
-          if (Math.abs(t - zoom) < 1e-3) return endPreview(); // nothing to re-lay out
+          if (Math.abs(t - zoom) < 1e-3) return endLiveZoom(); // nothing to re-lay out
           zoomAt(t, rect.left + rect.width / 2, rect.top + rect.height / 2);
         });
       },
-      [zoom, fitZoom, maxZoom, zoomAt, animatePreview, beginPreview, endPreview, scheduler],
+      [zoom, fitZoom, maxZoom, zoomAt, animateLiveZoom, beginLiveZoom, endLiveZoom, scheduler],
     );
 
     // ---- page previews (see lib/previews.ts). Every first-pass render leaves one behind for
@@ -1580,7 +1580,7 @@ const PdfReader = memo(
     };
 
     // ---- pinch to zoom. While the fingers move, the only work per touch event is one transform on
-    // the track (a compositor-only change, see beginPreview; the render queue is held so pdf.js
+    // the track (a compositor-only change, see beginLiveZoom; the render queue is held so pdf.js
     // never draws mid-gesture). Past the limits it rubber-bands; on release it springs back on the
     // compositor, then the page is laid out once at the new zoom and re-rendered sharp.
     useEffect(() => {
@@ -1607,8 +1607,8 @@ const PdfReader = memo(
         shown = 1;
         painted = 0;
         scheduler.held = true;
-        beginPreview(mx - rect.left, my - rect.top);
-        setPreview(1);
+        beginLiveZoom(mx - rect.left, my - rect.top);
+        setLiveZoom(1);
       };
       // 2.0.3.6: iOS Safari runs page JavaScript and touch events at 60 Hz even on a 120 Hz
       // screen, so a scale written once a frame only moves 60 times a second. Each step is
@@ -1622,7 +1622,7 @@ const PdfReader = memo(
         painted = t;
         stepEnd = performance.now() + dt;
         shown = scale;
-        setPreview(scale, dt, true);
+        setLiveZoom(scale, dt, true);
       };
       const onMove = (e: TouchEvent) => {
         // No preventDefault: `touch-action: pan-x pan-y` already stops Safari's page zoom, and a
@@ -1644,8 +1644,8 @@ const PdfReader = memo(
         const release = () => (scheduler.held = false);
         if (Math.abs(end - 1) < 0.03) {
           // nothing to change (or pinched out at the default): spring back to where it was
-          animatePreview(1, () => {
-            endPreview();
+          animateLiveZoom(1, () => {
+            endLiveZoom();
             release();
           });
           return;
@@ -1655,11 +1655,11 @@ const PdfReader = memo(
           zoomAt(zoomRef.current * end, mx, my); // the transform is cleared in the layout effect
         };
         const { dx, dy } = landing.current(end);
-        if (Math.abs(end - scale) > 1e-3 || dx || dy) return animatePreview(end, commit, dx, dy);
+        if (Math.abs(end - scale) > 1e-3 || dx || dy) return animateLiveZoom(end, commit, dx, dy);
         if (Math.abs(end - shown) > 1e-4) {
           // the last move hadn't been painted yet: one more short step, not a snap at the layout
           stepEnd = performance.now() + 16;
-          setPreview(end, 16, true);
+          setLiveZoom(end, 16, true);
         }
         // let the last step's glide finish first (it starts a frame after it's written), or the
         // layout snaps over what's left of it
@@ -1692,9 +1692,9 @@ const PdfReader = memo(
         el.removeEventListener('touchcancel', onEnd);
         el.removeEventListener('gesturestart', stopGesture);
       };
-    }, [zoomAt, scheduler, beginPreview, setPreview, endPreview, animatePreview]);
+    }, [zoomAt, scheduler, beginLiveZoom, setLiveZoom, endLiveZoom, animateLiveZoom]);
 
-    // ---- taps: the shell toggles the chrome
+    // ---- taps: the shell toggles the reader bars
     const lastSelectionAt = useRef(0);
     useEffect(() => {
       const onSel = () => {
@@ -1917,7 +1917,7 @@ const PdfPage = memo(function PdfPage({
   const place = (box: HTMLDivElement, canvas: HTMLCanvasElement, key: string) => {
     // The box is floored to whole px; the page (and its detail tile, and the text layer) is not.
     // Stretching the bitmap to the box shrank it by up to a pixel, so text jumped as a tile landed
-    // on top (1.8.9). Sized in % of the box, it still stretches with a zoom preview.
+    // on top (1.8.9). Sized in % of the box, it still stretches with a live zoom.
     const f = fit.current;
     canvas.style.width = `${f.w * 100}%`;
     canvas.style.height = `${f.h * 100}%`;

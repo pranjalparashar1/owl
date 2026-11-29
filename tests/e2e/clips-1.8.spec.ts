@@ -92,7 +92,7 @@ test('a long selection offers Clip, straight to Export, and Save', async ({ page
   await clipSelected(page);
   const sheet = page.getByRole('dialog', { name: 'Export p. 5' });
   await expect(sheet).toBeVisible();
-  await expect(page.getByRole('toolbar', { name: 'Clip passage' })).toHaveCount(0); // no handles step
+  await expect(page.getByRole('toolbar', { name: 'Clip toolbar' })).toHaveCount(0); // no handles step
   await sheet.getByRole('radio', { name: 'Markdown' }).click();
   const md = sheet.getByTestId('markdown-preview');
   await expect(md).toContainText('CUDA was launched in 2006');
@@ -113,7 +113,7 @@ test('tap-to-snap: tapping a heading then a list item clips exactly those paragr
   await goToPage(page, 5);
   await showChrome(page);
   await page.getByRole('button', { name: 'Clip passage' }).click();
-  const bar = page.getByRole('toolbar', { name: 'Clip passage' });
+  const bar = page.getByRole('toolbar', { name: 'Clip toolbar' });
   await tapText(page, 5, 'Chapter Three');
   await tapText(page, 5, 'Launch thousands');
   await expect(bar.getByTestId('clip-span')).toHaveText('p. 5');
@@ -220,7 +220,7 @@ test('4:5 and 9:16 split a long clip into a carousel at paragraph breaks', async
   await goToPage(page, 3);
   await showChrome(page);
   await page.getByRole('button', { name: 'Clip passage' }).click();
-  const bar = page.getByRole('toolbar', { name: 'Clip passage' });
+  const bar = page.getByRole('toolbar', { name: 'Clip toolbar' });
   await tapText(page, 3, 'Chapter Two');
   await tapText(page, 7, 'Nvidia opened new offices'); // the curtain stretches across pages 3–7
   await expect(bar.getByTestId('clip-span')).toHaveText('pp. 3–7');

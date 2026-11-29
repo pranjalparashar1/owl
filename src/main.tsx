@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
-import UpdateToast from './components/UpdateToast';
+import UpdatePill from './components/UpdatePill';
 import { initPwaUpdates } from './lib/pwaUpdate';
 import './index.css';
 
@@ -17,6 +17,6 @@ createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
-    <UpdateToast />
+    <UpdatePill />
   </StrictMode>,
 );

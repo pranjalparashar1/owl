@@ -55,8 +55,8 @@ renders on the main thread, 120 Hz target, design rule "delete everything unnece
 | 2   | Paint pages legibly                               | Page painter          | `PdfReader.tsx` (`drawPage`, `PdfPage`, fit zoom, pinch), `lib/tint.ts`, `lib/pageImages.ts`                                        | ~1,100 |
 | 3   | Move through the book smoothly and keep the place | Scroll geometry       | `PdfReader.tsx` (size table, `RenderScheduler`, mount window, restore), `lib/previews.ts`, scrubber + chapters in `ReaderShell.tsx` | ~900   |
 | 4   | Explain a selected term                           | Lookup pipeline       | `hooks/useTextSelection.ts`, `LookupPill.tsx`, `LookupDrawer.tsx`, `LookupCard.tsx`, `services/wikipedia.ts`, `lib/terms.ts`        | 1,470  |
-| 5   | Share a passage                                   | Excerpt module (lazy) | `features/excerpt/*`, `hooks/usePageSelect.ts`, clips store                                                                         | 2,580  |
-| 6   | Work offline and stay current                     | Service worker        | `vite.config.ts` (Workbox), `lib/pwaUpdate.ts`, `UpdateToast.tsx`                                                                   | 90     |
+| 5   | Share a passage                                   | Excerpt module (lazy) | `features/clip/*`, `hooks/usePageHighlight.ts`, clips store                                                                         | 2,580  |
+| 6   | Work offline and stay current                     | Service worker        | `vite.config.ts` (Workbox), `lib/pwaUpdate.ts`, `UpdatePill.tsx`                                                                    | 90     |
 | 7   | Contain failures                                  | Error boundary        | `ErrorBoundary.tsx`, error screens                                                                                                  | 60     |
 
 ### Level 2 (where the couplings are)
@@ -87,7 +87,7 @@ renders on the main thread, 120 Hz target, design rule "delete everything unnece
 | 4.4 | Pick the right sense                | `nearbyTerms` + `rankCandidates` + context chips + book `contextTag` chip                                                                  |
 | 4.5 | Show the answer                     | Drawer with detents, card, map, Google link                                                                                                |
 | 4.6 | Choose who answers (Owl, iOS, both) | `lookupMode` setting + selection save/restore                                                                                              |
-| 5.1 | Mark a passage                      | Clip Mode (handles, tap-to-snap, forces Scroll layout), Clip pill, long-press page select (`usePageSelect`)                                |
+| 5.1 | Mark a passage                      | Clip Mode (handles, tap-to-snap, forces Scroll layout), Clip pill, long-press page select (`usePageHighlight`)                             |
 | 5.2 | Make the export                     | `compose.ts`, `image.ts`, `pdf.ts`, `text.ts`: 3 formats × 2 styles × 4 themes × 3 ratios × footer × 2 highlight colours, plus 2 PDF types |
 | 5.3 | Hand it off                         | `share.ts` (Share sheet / Download)                                                                                                        |
 | 5.4 | Keep clips                          | `clips` store, Clips sheet, Mini-PDF dossier                                                                                               |
@@ -159,12 +159,12 @@ Couplings found (each one has already caused a shipped bug, see [Learnings.md](L
 | 5.3 Hand off     |           |          |          |           |          |            |          | X          | **X**        |          |
 | 5.4 Keep         |           |          |          |           |          |            | X        | X          |              | **X**    |
 
-| #      | Coupling                                      | Evidence                                                                                                                                                               |
-| ------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **C5** | Selection store ↔ page select (FR4.1 ↔ FR5.1) | `usePageSelect` calls `setBlockSelection()` on the lookup's store and removes the native selection; `readSelection` then ignores real selections while `block` is set  |
-| **C6** | Lookup mode ↔ selection (FR4.1 ↔ FR4.6)       | `both` mode saves the selection range, clears it, and restores it when the drawer closes; `native` still shows the Clip pill, so "Owl stays out of the way" isn't true |
-| **C7** | Lookup pill ↔ Clip (FR4.2 ↔ FR5.1)            | One component renders both pills; `text=''` means "Clip only"                                                                                                          |
-| **C8** | Clip ↔ layout (FR5.1 ↔ FR3.6, from level 1)   | `flow={clip ? 'scrolled' : settings.flow}` in `ReaderShell.tsx`; `ClipOverlay` waits two frames for the switch, then follows page boxes in a per-frame loop            |
+| #      | Coupling                                      | Evidence                                                                                                                                                                 |
+| ------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **C5** | Selection store ↔ page select (FR4.1 ↔ FR5.1) | `usePageHighlight` calls `setBlockSelection()` on the lookup's store and removes the native selection; `readSelection` then ignores real selections while `block` is set |
+| **C6** | Lookup mode ↔ selection (FR4.1 ↔ FR4.6)       | `both` mode saves the selection range, clears it, and restores it when the drawer closes; `native` still shows the Clip pill, so "Owl stays out of the way" isn't true   |
+| **C7** | Lookup pill ↔ Clip (FR4.2 ↔ FR5.1)            | One component renders both pills; `text=''` means "Clip only"                                                                                                            |
+| **C8** | Clip ↔ layout (FR5.1 ↔ FR3.6, from level 1)   | `flow={clip ? 'scrolled' : settings.flow}` in `ReaderShell.tsx`; `ClipMode` waits two frames for the switch, then follows page boxes in a per-frame loop                 |
 
 The lookup chain itself (4.3 → 4.4 → 4.5) and the export chain (5.1 → 5.2 → 5.3, 5.4) are already
 lower triangular. They are the healthiest parts of the code.
@@ -231,9 +231,9 @@ Either deletes about 200 lines of `PdfReader.tsx` and ~50 lines of CSS, removes 
 layout tests. It removes a mode you asked for in 1.1, so it needs your decision. **Recommendation: b**, if
 you mostly read in Scroll; otherwise keep both and do M1–M3 first.
 
-### M5. Selection store without page-select writes (fixes C5)
+### M5. Selection store without page-highlight writes (fixes C5)
 
-`usePageSelect` keeps its own tiny `pageBlock` store; `useTextSelection` reports only the real selection.
+`usePageHighlight` keeps its own tiny `pageBlock` store; `useTextSelection` reports only the real selection.
 The shell shows the Clip pill when either is set, and the lookup pill only for a real selection.
 
 Size: ~25 lines changed. Risk: low. **Recommended for 1.8.5** (or delete page select: see D6).
@@ -266,7 +266,7 @@ Size: ~0 net. Risk: none. **Recommended**, together with M5.
 | D3  | **Clean-text PDF**                                                                                                                                                     | part of FR5.2           | The cropped PDF is already vector and searchable; Editorial covers "re-set the text". Removes `exportCleanPdf`, the PDF-type picker                                                                              | ~−60              | Low                                                         |
 | D4  | **Export micro-options**: footer toggle (always on), white highlight (amber only)                                                                                      | part of FR5.2           | Two controls that change a few pixels                                                                                                                                                                            | ~−30              | Low                                                         |
 | D5  | **Book context tag** (`contextTag`, `seedContextTag`, `withContext`, the `+ context` chip, the context in the Google link)                                             | part of FR4.4           | The book title in searches caused the Epping bug; since 1.8.2 it can't be edited; the names near the selection do the ranking                                                                                    | ~−50              | Low                                                         |
-| D6  | **Long-press page select** (`usePageSelect.ts`, `.page-select`, `block`)                                                                                               | part of FR5.1           | It exists only to hide iOS's blue wash and menu on a whole-page long-press. The Clip pill and tap-to-snap already mark a page in two taps. Alternative to M5                                                     | ~−140             | Medium: brings back the iOS menu on a whole-page long-press |
+| D6  | **Long-press page select** (`usePageHighlight.ts`, `.page-highlight`, `block`)                                                                                         | part of FR5.1           | It exists only to hide iOS's blue wash and menu on a whole-page long-press. The Clip pill and tap-to-snap already mark a page in two taps. Alternative to M5                                                     | ~−140             | Medium: brings back the iOS menu on a whole-page long-press |
 | D7  | **Legacy migrations**: EPUB "Unsupported · tap to delete" (`isSupportedBook`), the 1.4 `wiki-images` cache delete at startup, the pre-1.1.1 list filter in `fromCache` | —                       | They cleaned up data from 1.0–1.4 on one device; they have run                                                                                                                                                   | ~−35 incl. a test | Low once your library shows no "Unsupported" row            |
 | D8  | **Arrow-key paging** in `PdfReader`                                                                                                                                    | —                       | No keyboard on the iPhone                                                                                                                                                                                        | −8                | None                                                        |
 | D9  | Duplicate helpers: `LIST` and `ENDS_SENTENCE` regexes (3 copies), `findTextBox` vs. the export's text column in `layout.ts`                                            | —                       | One copy each                                                                                                                                                                                                    | ~−30              | None                                                        |
@@ -327,7 +327,7 @@ Done: **M1, M2, M3, M4a, M5, M6** and **D1, D2, D3, D4, D5, D7, D9**. Skipped on
 - **M4b** (`scroll-snap-type: y`): pure scroll instead, so a pinch or a pan near a page edge is never
   pulled back to a snap point.
 - **D6**: long-press page select stays, decoupled by M5 (its own `pageBlock` store in
-  `usePageSelect.ts`), so iOS's full-page blue wash stays suppressed.
+  `usePageHighlight.ts`), so iOS's full-page blue wash stays suppressed.
 - **D8**: arrow-key paging stays for desktop testing and iPad keyboards.
 - **D9, second half**: `findTextBox` stays separate from `layout.ts`. Sharing it would pull the export's
   layout code into the reader's first load and change how the default zoom is measured.
@@ -340,7 +340,7 @@ What each one became:
 | M2   | `Size.real`: a page becomes active (canvas + text) only once its real size is known; a size probe for the visible range runs first in the queue (`BIAS_SIZE`).                                                                                                     |
 | M3   | Previews paint at the guessed size straight away and never write the size table; the scrubber reuses them (`previewUrl`), so the second thumbnail cache is gone.                                                                                                   |
 | M4a  | One vertical scroller. Pages mode, the `flow` setting and the Layout row are deleted. Edge taps, arrow keys and the page buttons scroll one page (85% of a screen when zoomed past the default). Clip Mode no longer switches layouts. `pointAt` is vertical only. |
-| M5   | `usePageSelect()` owns the page block in a module store; `useTextSelection` only reports the selection.                                                                                                                                                            |
+| M5   | `usePageHighlight()` owns the page block in a module store; `useTextSelection` only reports the selection.                                                                                                                                                         |
 | M6   | `SelectionActions.tsx`: one bar holding `LookupPill` and `ClipPill`.                                                                                                                                                                                               |
 | D1   | Lookup modes deleted: the pill is always offered and the selection is cleared when the drawer opens.                                                                                                                                                               |
 | D2   | Storage sheet, its button and icon, `storageCounts` and `clearLookupCache` deleted.                                                                                                                                                                                |

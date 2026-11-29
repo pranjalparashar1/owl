@@ -202,7 +202,7 @@ export async function dragScrubber(page: Page, target: number, steps = 30) {
   for (let i = 1; i <= steps; i++) {
     await page.mouse.move(x(from + ((target - from) * i) / steps), y);
     await page.waitForTimeout(20);
-    const p = await page.locator('.scrub-thumb').getAttribute('data-page');
+    const p = await page.locator('.scrub-card-page').getAttribute('data-page');
     if (p) previewed.add(p);
   }
   return {

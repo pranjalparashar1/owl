@@ -6,7 +6,7 @@ import { goToPage, importChronicle, openChronicle, openSettings, selectWord, sho
 const loaded = (page: Page, re: RegExp) =>
   page.evaluate((src) => performance.getEntriesByType('resource').some((e) => new RegExp(src).test(e.name)), re.source);
 const PDF_LIB = /\/pdf-[\w-]+\.js$/; // pdf-lib's chunk (pdf.js is "pdfjs-…")
-const EXCERPT = /\/(ClipOverlay|ExportSheet|ClipsSheet|layout|image|compose)-[\w-]+\.js$/;
+const EXCERPT = /\/(ClipMode|ExportSheet|ClipsSheet|layout|image|compose)-[\w-]+\.js$/;
 
 async function bytes(d: Download) {
   return readFile((await d.path())!);
@@ -32,7 +32,7 @@ async function clipAcrossPages(page: Page) {
   const sheet = page.getByRole('dialog', { name: 'Export p. 5' });
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'Adjust' }).click();
-  const bar = page.getByRole('toolbar', { name: 'Clip passage' });
+  const bar = page.getByRole('toolbar', { name: 'Clip toolbar' });
   await expect(bar.getByTestId('clip-span')).toHaveText('p. 5');
   // Clip Mode always clips in the vertical layout, so p. 6 is right below p. 5
   await page.evaluate(() => {
@@ -140,7 +140,7 @@ test('Markdown keeps headings and numbered lists', async ({ page }) => {
   await goToPage(page, 5);
   await showChrome(page);
   await page.getByRole('button', { name: 'Clip passage' }).click();
-  const bar = page.getByRole('toolbar', { name: 'Clip passage' });
+  const bar = page.getByRole('toolbar', { name: 'Clip toolbar' });
   await expect(bar.getByTestId('clip-span')).toHaveText(/p\. 5/);
   // pull the start handle up to the top of page 5
   await page.evaluate(() => {

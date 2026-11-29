@@ -7,11 +7,11 @@ test('dragging the scrubber shows live previews and lands on the previewed page'
   await showChrome(page);
 
   const drag = await dragScrubber(page, 200);
-  const card = page.locator('.scrub-preview');
+  const card = page.locator('.scrub-card');
   await expect(card).toBeVisible();
   await expect(card).toContainText('Page 200 of 300');
-  await expect(page.locator('.scrub-thumb img')).toBeAttached();
-  await expect(page.locator('.scrub-thumb')).toHaveAttribute('data-page', '200');
+  await expect(page.locator('.scrub-card-page img')).toBeAttached();
+  await expect(page.locator('.scrub-card-page')).toHaveAttribute('data-page', '200');
   expect(drag.previewed.size).toBeGreaterThanOrEqual(6);
   // the book stays put while dragging: page 1 is still rendered, page 200 isn't yet
   await expect(page.locator('.pdf-page[data-page="1"] .pdf-canvas')).toBeAttached();

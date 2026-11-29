@@ -3,15 +3,15 @@ import { flushSync } from 'react-dom';
 import type { BookRecord, ClipRange, ClipRecord, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
 import { getBookFile, touchBook, updateProgress } from '../db/libraryDb';
 import { nearbyTerms } from '../lib/terms';
-import { comparePoints, pointAt } from '../features/excerpt/points';
+import { comparePoints, pointAt } from '../features/clip/points';
 import { clearTextSelection, useTextSelection } from '../hooks/useTextSelection';
 import { useOrientation } from '../hooks/useOrientation';
-import { clearPageSelect, usePageSelect } from '../hooks/usePageSelect';
+import { clearPageHighlight, usePageHighlight } from '../hooks/usePageHighlight';
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
 import type { Settings } from '../lib/settings';
 import SelectionActions, { LookupPill } from './SelectionActions';
 import LookupDrawer, { type LookupRequest } from './LookupDrawer';
-import ReaderSettings from './ReaderSettings';
+import SettingsPanel from './SettingsPanel';
 import ChapterMenu from './ChapterMenu';
 import { chapterLabel } from '../lib/chapters';
 import { ErrorScreen } from './ErrorBoundary';
@@ -26,19 +26,19 @@ interface Props {
 }
 const SAVE_DEBOUNCE_MS = 600;
 const THUMB_THROTTLE_MS = 70;
-const CARD_W = 132; // preview card width in CSS px
+const SCRUB_CARD_W = 132; // preview card width in CSS px
 
 // PDF.js is ~450 kB: keep it out of the library screen's first load.
 const PdfReader = lazy(() => import('./PdfReader'));
 // Clip & Export (1.7) loads only when used: none of it is parsed during normal reading.
-const ClipOverlay = lazy(() => import('../features/excerpt/ClipOverlay'));
-const ExportSheet = lazy(() => import('../features/excerpt/ExportSheet'));
-const ClipsSheet = lazy(() => import('../features/excerpt/ClipsSheet'));
+const ClipMode = lazy(() => import('../features/clip/ClipMode'));
+const ExportSheet = lazy(() => import('../features/clip/ExportSheet'));
+const ClipsSheet = lazy(() => import('../features/clip/ClipsSheet'));
 
 export default function ReaderShell({ book, settings, onSettings, onBack }: Props) {
   const [file, setFile] = useState<{ data: ArrayBuffer; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [chrome, setChrome] = useState(true);
+  const [barsOpen, setBarsOpen] = useState(true);
   const [location, setLocation] = useState<ReaderLocation | null>(null);
   const [scrub, setScrub] = useState<number | null>(null);
   const [lookupReq, setLookupReq] = useState<LookupRequest | null>(null);
@@ -46,7 +46,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const readerRef = useRef<ReaderHandle>(null);
   const orientation = useOrientation();
   const selection = useTextSelection();
-  const pageSelect = usePageSelect();
+  const pageHighlight = usePageHighlight();
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const [chaptersOpen, setChaptersOpen] = useState(false);
   /** The theme being drawn ahead of a switch: the swatch moves at once, the screen when ready. */
@@ -56,7 +56,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const [clip, setClip] = useState<{ initial: ClipRange | null } | null>(null);
   const [exportRange, setExportRange] = useState<ClipRange | null>(null);
   /** Where the Export sheet was opened from: its Adjust button goes back to (or into) Clip Mode. */
-  const [exportFrom, setExportFrom] = useState<'clip' | 'selection' | 'vault'>('clip');
+  const [exportFrom, setExportFrom] = useState<'clip' | 'selection' | 'clips'>('clip');
   const [clipsOpen, setClipsOpen] = useState(false);
 
   useEffect(() => {
@@ -118,25 +118,25 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
   const enterClip = (initial: ClipRange | null) => {
     setSettingsOpen(false);
-    setChrome(false);
+    setBarsOpen(false);
     setExportRange(null);
     setClip({ initial });
   };
   /** One tap from a text selection: the Export sheet, with the selected lines already clipped. */
   const clipSelection = async () => {
-    const raw = pageSelect.block ? pageSelect.range.current : selectionRange();
+    const raw = pageHighlight.block ? pageHighlight.range.current : selectionRange();
     clearTextSelection();
-    clearPageSelect();
+    clearPageHighlight();
     const doc = readerRef.current?.getDocument();
     if (!raw || !doc) return enterClip(raw);
-    const { lineBounds } = await import('../features/excerpt/layout');
+    const { lineBounds } = await import('../features/clip/layout');
     setExportFrom('selection');
     setExportRange(await lineBounds(doc, raw).catch(() => raw));
   };
   const saveClipRange = async (range: ClipRange) => {
     const doc = readerRef.current?.getDocument();
     if (!doc) return;
-    const { saveClip } = await import('../features/excerpt/save');
+    const { saveClip } = await import('../features/clip/save');
     await saveClip(doc, book.id, range);
   };
   const goToClip = (c: ClipRecord) => {
@@ -183,15 +183,15 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const clipOpen = useRef(false);
   clipOpen.current = !!clip;
   const blockRef = useRef(false);
-  blockRef.current = pageSelect.block;
+  blockRef.current = pageHighlight.block;
   const onTap = useCallback(() => {
     if (clipOpen.current) return; // in Clip Mode a tap picks a paragraph
-    if (blockRef.current) return clearPageSelect(); // a tap puts the page highlight away
-    setChrome((c) => !c);
+    if (blockRef.current) return clearPageHighlight(); // a tap puts the page highlight away
+    setBarsOpen((c) => !c);
     setSettingsOpen(false);
     setChaptersOpen(false);
   }, []);
-  const onPageTurn = useCallback(() => setChrome(false), []);
+  const onPageTurn = useCallback(() => setBarsOpen(false), []);
 
   // the pill clears the selection (the drawer covers the words; iOS's bar would float over it)
   const openLookup = (text: string) => {
@@ -271,7 +271,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
   useEffect(() => () => window.clearTimeout(thumbTimer.current), []);
 
-  const chromeShown = chrome && !clip; // Clip Mode has its own toolbar
+  const barsShown = barsOpen && !clip; // Clip Mode has its own toolbar
   const barBase = 'fixed inset-x-0 z-30 border-line bg-chrome will-change-transform';
 
   return (
@@ -287,17 +287,17 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       )}
 
       {/* page-colour band behind the clock, so iOS's edge blur has nothing to smear (2.0.3.5) */}
-      <div className="status-shield" aria-hidden />
+      <div className="clock-band" aria-hidden />
 
       {/* top bar */}
       <header
         className={`${barBase} pt-safe-bar top-0 border-b`}
         style={{
-          transform: chromeShown ? 'none' : 'translateY(-110%)',
-          visibility: chromeShown ? 'visible' : 'hidden',
-          transition: barTransition(chromeShown),
+          transform: barsShown ? 'none' : 'translateY(-110%)',
+          visibility: barsShown ? 'visible' : 'hidden',
+          transition: barTransition(barsShown),
         }}
-        aria-hidden={!chromeShown}
+        aria-hidden={!barsShown}
       >
         <div className="px-safe relative flex h-12 items-center justify-between">
           <button
@@ -338,7 +338,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               onPointerDown={(e) => e.preventDefault()}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() =>
-                pageSelect.block || document.getSelection()?.isCollapsed === false ? void clipSelection() : enterClip(null)
+                pageHighlight.block || document.getSelection()?.isCollapsed === false ? void clipSelection() : enterClip(null)
               }
               disabled={!location}
               aria-label="Clip passage"
@@ -366,25 +366,25 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       <footer
         className={`${barBase} pb-safe bottom-0 border-t`}
         style={{
-          transform: chromeShown ? 'none' : 'translateY(110%)',
-          visibility: chromeShown ? 'visible' : 'hidden',
-          transition: barTransition(chromeShown),
+          transform: barsShown ? 'none' : 'translateY(110%)',
+          visibility: barsShown ? 'visible' : 'hidden',
+          transition: barTransition(barsShown),
         }}
-        aria-hidden={!chromeShown}
+        aria-hidden={!barsShown}
       >
         <div className="px-safe pt-2 pb-2">
           <div className="relative flex items-center gap-3">
             {/* stays mounted so the canvas host keeps its node; hidden when not scrubbing */}
             <div
-              className="scrub-preview"
+              className="scrub-card"
               aria-hidden
               style={{
                 display: scrub === null ? 'none' : undefined,
-                width: CARD_W,
-                left: `clamp(0px, calc(12px + (100% - 24px) * ${fill / 100} - ${CARD_W / 2}px), calc(100% - ${CARD_W}px))`,
+                width: SCRUB_CARD_W,
+                left: `clamp(0px, calc(12px + (100% - 24px) * ${fill / 100} - ${SCRUB_CARD_W / 2}px), calc(100% - ${SCRUB_CARD_W}px))`,
               }}
             >
-              <div ref={thumbHost} className="scrub-thumb" />
+              <div ref={thumbHost} className="scrub-card-page" />
               <div className="mt-1.5 text-center text-[12px] leading-tight font-semibold tabular-nums">
                 Page {scrubValue} of {pageCount}
               </div>
@@ -413,11 +413,11 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       </footer>
 
       {selection.text && !lookupReq && !clip && !exportRange && (
-        <SelectionActions orientation={orientation} lift={chrome ? 76 : 0}>
+        <SelectionActions orientation={orientation} lift={barsOpen ? 76 : 0}>
           <LookupPill text={selection.text} onLookup={openLookup} />
         </SelectionActions>
       )}
-      <ReaderSettings
+      <SettingsPanel
         open={settingsOpen}
         settings={settings}
         zoom={location?.zoom ?? 1}
@@ -443,7 +443,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       )}
       <Suspense fallback={null}>
         {clip && (
-          <ClipOverlay
+          <ClipMode
             reader={readerRef}
             initial={clip.initial}
             onCancel={() => setClip(null)}
@@ -462,7 +462,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             onGo={goToClip}
             onExport={(r) => {
               setClipsOpen(false);
-              setExportFrom('vault');
+              setExportFrom('clips');
               setExportRange(r);
             }}
           />
@@ -475,7 +475,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             theme={settings.theme}
             onClose={() => setExportRange(null)}
             onAdjust={() => (clip && exportFrom === 'clip' ? setExportRange(null) : enterClip(exportRange))}
-            onSave={exportFrom === 'clip' || exportFrom === 'vault' ? undefined : saveClipRange}
+            onSave={exportFrom === 'clip' || exportFrom === 'clips' ? undefined : saveClipRange}
           />
         )}
       </Suspense>
@@ -489,5 +489,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 /** Centred on the screen like an iOS navigation title, clear of the buttons on either side. */
 const TITLE_MAX = 'calc(100vw - 2 * (max(16px, env(safe-area-inset-right)) + 104px))';
 
+// 2.0.4: the hide is the show played backwards (same 380 ms, mirrored curve), so both look alike.
 const barTransition = (shown: boolean) =>
-  shown ? 'transform 380ms var(--ease-ios), visibility 0s' : 'transform 260ms var(--ease-ios), visibility 0s linear 260ms';
+  shown ? 'transform 380ms var(--ease-ios), visibility 0s' : 'transform 380ms var(--ease-ios-exit), visibility 0s linear 380ms';

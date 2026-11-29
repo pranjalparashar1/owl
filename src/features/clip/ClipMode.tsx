@@ -22,7 +22,7 @@ interface Props {
 
 const EDGE = 64; // px from the scroller's edge where a dragged handle starts auto-scrolling
 
-export default function ClipOverlay({ reader, initial, onCancel, onExport, onSave }: Props) {
+export default function ClipMode({ reader, initial, onCancel, onExport, onSave }: Props) {
   const [range, setRange] = useState<ClipRange | null>(initial);
   const rangeRef = useRef(range);
   rangeRef.current = range;
@@ -253,7 +253,7 @@ export default function ClipOverlay({ reader, initial, onCancel, onExport, onSav
       </div>
       <div
         role="toolbar"
-        aria-label="Clip passage"
+        aria-label="Clip toolbar"
         className="pb-safe fixed inset-x-0 bottom-0 z-[38] border-t border-line bg-chrome"
       >
         <div className="px-safe flex items-center gap-2 py-2.5">

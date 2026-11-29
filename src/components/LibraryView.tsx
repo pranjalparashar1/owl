@@ -203,11 +203,8 @@ export default function LibraryView({ onOpen }: Props) {
       </header>
 
       <main
-        className="px-safe mx-auto max-w-5xl"
-        style={{
-          paddingTop: 'calc(56px + 20px + env(safe-area-inset-top) * 1.25)',
-          paddingBottom: 'calc(40px + 30px + env(safe-area-inset-bottom))',
-        }}
+        className="px-safe pb-safe mx-auto max-w-5xl pb-10"
+        style={{ paddingTop: 'calc(56px + 20px + env(safe-area-inset-top) * 1.25)' }}
       >
         {busy && (
           <div role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-surface-2 px-4 py-3 text-[14px]">
@@ -241,15 +238,11 @@ export default function LibraryView({ onOpen }: Props) {
             </div>
           </>
         )}
-      </main>
-
-      {/* 2.0.3.9: the running version, always on screen at the bottom (it used to sit after the last
-          book, out of sight on a full shelf). A tap shows the update pill, to try the animation. */}
-      <footer className="pb-safe fixed inset-x-0 bottom-0 z-10 flex justify-center bg-bg">
-        <button onClick={previewUpdate} className="px-3 py-1.5 text-[12px] text-muted tabular-nums">
+        {/* 2.0.3.8: which version is running; a tap shows the update pill, to try the animation */}
+        <button onClick={previewUpdate} className="mx-auto mt-12 block px-3 py-2 text-[12px] text-muted tabular-nums">
           Owl {VERSION}
         </button>
-      </footer>
+      </main>
 
       {pendingDelete && <ConfirmDelete book={pendingDelete} onCancel={() => setPendingDelete(null)} onConfirm={confirmDelete} />}
     </div>

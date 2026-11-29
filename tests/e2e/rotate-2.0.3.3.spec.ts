@@ -15,14 +15,30 @@ async function tap(page: Page) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-const scrollTop = (page: Page) => page.evaluate(() => document.querySelector('.pdf-scroller')!.scrollTop);
+/**
+ * Where the reader's spot is on screen: the page under the middle of the screen and how far its
+ * top is from the top of the screen. A late restore (real page sizes landing a beat after a
+ * rotation, when the machine is busy) moves scrollTop by the same amount the column above grew, so
+ * the text stays put; scrollTop alone can't tell that from drift (2.0.3.6: flaky under load).
+ */
+const spot = (page: Page) =>
+  page.evaluate(() => {
+    const y = innerHeight / 2;
+    const p = [...document.querySelectorAll<HTMLElement>('.pdf-page')].find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top <= y && r.bottom > y;
+    });
+    return p ? { page: p.dataset.page, top: p.getBoundingClientRect().top } : null;
+  });
 
-/** scrollTop stays put for `ms` (no glide, no drift). */
+/** What's on screen stays put for `ms` (no glide, no drift). */
 async function expectStill(page: Page, ms = 1200) {
   await page.waitForTimeout(300);
-  const a = await scrollTop(page);
+  const a = await spot(page);
   await page.waitForTimeout(ms);
-  expect(Math.abs((await scrollTop(page)) - a)).toBeLessThan(2);
+  const b = await spot(page);
+  expect(b?.page).toBe(a?.page);
+  expect(Math.abs((b?.top ?? 0) - (a?.top ?? 1e9))).toBeLessThan(2);
 }
 
 test('rotating to landscape and back keeps the page and does not scroll on its own', async ({ page }) => {

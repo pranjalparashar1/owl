@@ -31,10 +31,8 @@
   --chrome: #faf7f2;
   --reader-bg: #ffffff;
   --tint: var(--accent);
-  /* 2.0.3.5: the Look up pill is Owl's violet in every theme: white words 4.8:1 on it, and the pill
-     at least 3.9:1 against every page colour (#fff, #f4ecd8, #121212, #000) */
-  --pill: #8051f2;
-  --pill-fg: #ffffff;
+  --pill: #1c1917;
+  --pill-fg: #faf7f2;
   --scrub-fill: var(--accent);
   --scrub-rest: rgb(28 25 23 / 0.14);
   --scrub-thumb: #ffffff;
@@ -52,6 +50,8 @@
   --chrome: #efe5cf;
   --reader-bg: #f4ecd8;
   --tint: var(--accent);
+  --pill: #3b2d1c;
+  --pill-fg: #fff8ec;
   --scrub-fill: var(--accent);
   --scrub-rest: rgb(59 45 28 / 0.16);
   --scrub-thumb: #fffaf0;
@@ -61,7 +61,7 @@
    chrome is white-on-black like the system apps, and the one colour left is iOS's dark-mode blue,
    for what's selected or active (blue never gets lost to red-green colour blindness).
    2.0.3: the white is warm (paper under a reading lamp, not a screen), and everything that floats
-   above the page (menus, panels; pills until 2.0.3.5) is dark slate, one layer up per step: page #000, menu
+   above the page (menus, panels) is dark slate, one layer up per step: page #000, menu
    #1b1e24, control inside it #272b33. Every colour comes from these tokens; nothing in the
    components may assume the theme is light or dark (2.0.2's white pill icons on a white pill). */
 :root[data-theme='dark'],
@@ -74,6 +74,11 @@
   --accent: #0a84ff;
   --accent-fg: #ffffff;
   --tint: #f3ede3;
+  /* 2.0.3.6: the Look up pill is magenta orchid in the dark themes (Owl's pink-to-purple range,
+     not read as blue): white words 4.6:1 on it, the pill 4.6:1 on Black and 4.1:1 on Dark. Light
+     and Sepia keep their ink pill. */
+  --pill: #c0459b;
+  --pill-fg: #ffffff;
   --scrub-fill: #f3ede3;
   --scrub-rest: rgb(243 237 227 / 0.2);
   --scrub-thumb: #fbf7f0;
@@ -320,9 +325,8 @@ button {
   flex: none;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
   contain: layout paint;
-  /* Mounted pages off screen skip paint (their box size is set inline). Cuts the compositor work
-     of a pinch, which scales the whole column, by about a third (bench at 4x throttle). */
-  content-visibility: auto;
+  /* No content-visibility (2.0.3.6): with `auto` the browser re-checked every page's visibility
+     and re-laid out and repainted the column on each frame of a pinch (see Learnings S15). */
 }
 .pdf-scrolled .pdf-page {
   margin-bottom: 10px; /* GAP in PdfReader.tsx: spacer heights assume it */
@@ -349,7 +353,6 @@ button {
   margin-bottom: 10px; /* GAP, as .pdf-scrolled .pdf-page */
   background-size: 100% 100%;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
-  content-visibility: auto;
 }
 /* Read by PdfReader to keep the text column inside the safe area. */
 .safe-probe {

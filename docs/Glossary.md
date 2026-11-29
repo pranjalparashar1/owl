@@ -36,6 +36,7 @@ at the end).
 | Page            | One PDF page: its picture, sharp tiles and invisible text                           | `PdfPage`, `.pdf-page`, `.pdf-canvas`, `.pdf-detail`, `.textLayer`            |
 | Table           | The background the pages lie on. Zoomed in, it shows only as the gaps between pages | `--reader-bg` behind `.pdf-scroller`; `.pdf-zoomed`, `.pdf-wide` (2.0.6)      |
 | Page preview    | The low-res picture a page shows until its sharp version is drawn                   | `lib/previews.ts`, the page box's background                                  |
+| Glide           | Owl's own momentum after a flick (2.0.6.2); a touch stops it where it is            | `startGlide`, `land`, `gliding` in `PdfReader`                                |
 | Ghost pages     | Stand-in pages drawn during a very fast fling                                       | `GhostColumn`, `.pdf-ghosts`, `.pdf-ghost`                                    |
 | Clock band      | The page-coloured strip behind the iPhone clock                                     | `.clock-band`                                                                 |
 | **Reader bars** | The top bar and bottom bar together. A tap on the page shows or hides them          | `barsOpen` state, `barTransition` in `ReaderShell`                            |

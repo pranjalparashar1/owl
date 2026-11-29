@@ -202,3 +202,51 @@ test('a pinch right after a pinch takes over while the first one lands', async (
   expect(after?.page).toBe(before?.page);
   expect(Math.abs((after?.fy ?? 0) - (before?.fy ?? 0))).toBeLessThan(0.05);
 });
+
+test('a pinch on a gliding page takes over where the page is', async ({ page }) => {
+  await importAtlas(page);
+  await openAtlas(page);
+  await page.evaluate(() => (document.querySelector('.pdf-scroller')!.scrollTop = 3000));
+  await page.waitForTimeout(1500);
+  const cdp = await page.context().newCDPSession(page);
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  const width = () => page.evaluate(() => document.querySelector<HTMLElement>('.pdf-page')!.offsetWidth);
+  const fit = await width();
+  // a flick: the finger lifts, then the "momentum" (Chromium has none; this one, like iOS's,
+  // stops when overflow goes hidden) is taken over by Owl's glide
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 400 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.evaluate(() => {
+    const sc = document.querySelector<HTMLElement>('.pdf-scroller')!;
+    let v = 3000;
+    let last = performance.now();
+    const step = (t: number) => {
+      if (sc.style.overflow === 'hidden' || document.querySelector<HTMLElement>('.pdf-track')!.style.transform) return;
+      sc.scrollTop += (v * (t - last)) / 1000;
+      v *= 0.97;
+      last = t;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  await page.waitForTimeout(400); // mid-glide
+  const moving = await page.locator('.pdf-track').evaluate((el) => getComputedStyle(el).transform);
+  expect(moving).not.toBe('none');
+  // the fingers land: the glide stops right there
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(w / 2, h / 2, 60) });
+  const before = await under(page, w / 2, h / 2);
+  for (let i = 1; i <= 20; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(w / 2, h / 2, 60 + i * 9) });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(1200);
+  const after = await under(page, w / 2, h / 2);
+  expect(await width()).toBeGreaterThan(fit * 1.5);
+  expect(after?.page).toBe(before?.page);
+  expect(Math.abs((after?.fy ?? 0) - (before?.fy ?? 0))).toBeLessThan(0.03);
+  // and the glide stopped where the touch caught it
+  const t0 = await page.evaluate(() => document.querySelector('.pdf-scroller')!.scrollTop);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => document.querySelector('.pdf-scroller')!.scrollTop)).toBe(t0);
+});

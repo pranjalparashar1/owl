@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { VERSION, previewUpdate } from '../lib/pwaUpdate';
+import { VERSION } from '../lib/pwaUpdate';
 import type { BookRecord } from '../types';
 import { deleteBook, listBooks } from '../db/libraryDb';
 import { importBook } from '../services/importBook';
@@ -238,10 +238,8 @@ export default function LibraryView({ onOpen }: Props) {
             </div>
           </>
         )}
-        {/* 2.0.3.8: which version is running; a tap shows the update pill, to try the animation */}
-        <button onClick={previewUpdate} className="mx-auto mt-12 block px-3 py-2 text-[12px] text-muted tabular-nums">
-          Owl {VERSION}
-        </button>
+        {/* which version is running; plain text since 2.0.4.13 */}
+        <p className="mx-auto mt-12 px-3 py-2 text-center text-[12px] text-muted tabular-nums">Owl {VERSION}</p>
       </main>
 
       {pendingDelete && <ConfirmDelete book={pendingDelete} onCancel={() => setPendingDelete(null)} onConfirm={confirmDelete} />}

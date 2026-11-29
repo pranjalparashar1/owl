@@ -280,11 +280,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const barBase = 'fixed inset-x-0 z-30 border-line bg-chrome will-change-transform';
 
   return (
-    <div
-      className="reader-shell fixed inset-0 overflow-hidden"
-      style={{ background: 'var(--reader-bg)' }}
-      data-bars={barsShown || !barsParked ? 'out' : 'parked'}
-    >
+    <div className="reader-shell fixed inset-0 overflow-hidden" style={{ background: 'var(--reader-bg)' }}>
       <div className="absolute inset-0">
         <Suspense fallback={null}>{readerProps && <PdfReader ref={readerRef} {...readerProps} />}</Suspense>
       </div>
@@ -302,9 +298,10 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       <header
         className={`${barBase} pt-safe-bar top-0 border-b`}
         style={{
-          transform: barsShown ? 'none' : 'var(--top-bar-tucked)',
+          transform: barsShown ? 'none' : 'translateY(-100%)',
+          opacity: barsShown ? 1 : 0,
           visibility: barsShown || !barsParked ? 'visible' : 'hidden',
-          transition: BAR_TRANSITION,
+          transition: barsShown ? BAR_TRANSITION : TOP_BAR_EXIT,
         }}
         onTransitionEnd={onBarSlid}
         aria-hidden={!barsShown}
@@ -507,3 +504,11 @@ const TITLE_MAX = 'calc(100vw - 2 * (max(16px, env(safe-area-inset-right)) + 104
 // each frame and slid apart from its background. Visibility now flips on transitionend instead,
 // so a parked bar still isn't composited while the book scrolls underneath.
 const BAR_TRANSITION = 'transform 380ms var(--ease-ios)';
+/** 2.0.4.13, from the iPhone recording: only the top bar's lowest ~30% of travel is ever clear on
+ * screen; above that, under the clock, iOS blurs it. The show (above) spends its slow, settling end
+ * there, ~13 frames. A hide on the same curve spent its fast start there (1–2 frames), and a
+ * time-reversed one (2.0.4) sat still at first. So the hide moves at the speed the show arrives
+ * with, from the first frame, through that clear 30% (70% of its time, ~13 frames), then leaves
+ * quickly, fading as it enters the blur so iOS has nothing to smear. Text and background are one
+ * layer, so they fade together. */
+const TOP_BAR_EXIT = 'transform 300ms var(--bar-exit), opacity 300ms var(--bar-exit-fade)';

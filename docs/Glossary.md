@@ -6,16 +6,16 @@ at the end).
 
 ## Library (the first screen)
 
-| Plain name        | What it is                                                                      | In code                                                                              |
-| ----------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Library           | The screen listing your books                                                   | `LibraryView` (`src/components/LibraryView.tsx`)                                     |
-| Library header    | The bar at the top with the owl, "Owl" and Import PDF                           | `<header>` in `LibraryView`                                                          |
-| Owl mark          | The owl logo                                                                    | `OwlMark` (`icons.tsx`)                                                              |
-| Import PDF button | Adds a PDF to the shelf                                                         | `importButton` in `LibraryView`                                                      |
-| Book card         | One book: cover, title, progress, ⋯ button                                      | `BookCard`, `Cover` in `LibraryView`                                                 |
-| Delete dialog     | "Delete this book?" after ⋯ or a long press                                     | `ConfirmDelete` in `LibraryView`                                                     |
-| Empty shelf       | "Your shelf is empty" when there are no books                                   | in `LibraryView`                                                                     |
-| Version label     | "Owl 2.0.4" at the end of the library (scroll down). Tap it for the update pill | `<button onClick={previewUpdate}>` in `LibraryView`, `VERSION` in `lib/pwaUpdate.ts` |
+| Plain name        | What it is                                                     | In code                                                 |
+| ----------------- | -------------------------------------------------------------- | ------------------------------------------------------- |
+| Library           | The screen listing your books                                  | `LibraryView` (`src/components/LibraryView.tsx`)        |
+| Library header    | The bar at the top with the owl, "Owl" and Import PDF          | `<header>` in `LibraryView`                             |
+| Owl mark          | The owl logo                                                   | `OwlMark` (`icons.tsx`)                                 |
+| Import PDF button | Adds a PDF to the shelf                                        | `importButton` in `LibraryView`                         |
+| Book card         | One book: cover, title, progress, ⋯ button                     | `BookCard`, `Cover` in `LibraryView`                    |
+| Delete dialog     | "Delete this book?" after ⋯ or a long press                    | `ConfirmDelete` in `LibraryView`                        |
+| Empty shelf       | "Your shelf is empty" when there are no books                  | in `LibraryView`                                        |
+| Version label     | "Owl 2.0.4" at the end of the library (scroll down); text only | `<p>` in `LibraryView`, `VERSION` in `lib/pwaUpdate.ts` |
 
 ## Updating
 

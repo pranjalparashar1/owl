@@ -9,22 +9,10 @@ import { OWL_VERSION, importAtlas } from './helpers';
  * Screen app. Service workers are blocked in tests.
  */
 
-test('the version under the library shows the update pill, and its Update plays the whole flow', async ({ page }) => {
+test('the version under the library is plain text (2.0.4.13)', async ({ page }) => {
   await importAtlas(page);
-  const version = page.getByRole('button', { name: /^Owl \d+\.\d+\.\d+\.\d+$/ });
-  await expect(version).toHaveText(OWL_VERSION);
-  await version.click();
-  await expect(page.locator('.update-pill')).toBeVisible();
-  const nav = page.waitForEvent('framenavigated');
-  await page.getByRole('button', { name: 'Update', exact: true }).click();
-  await expect(page.locator('.update-tick')).toBeVisible();
-  await expect(page.locator('.update-curtain .skeleton').first()).toBeVisible();
-  await nav;
-  await expect(page.locator('.update-curtain .skeleton').first()).toBeAttached({ timeout: 2000 });
-  await expect(page.locator('.update-curtain')).toHaveCount(0, { timeout: 4000 });
-  await expect(page.getByRole('button', { name: /Open / })).toBeVisible();
-  // the flag was read once and cleared
-  expect(await page.evaluate(() => localStorage.getItem('owl.updating'))).toBeNull();
+  await expect(page.getByText(OWL_VERSION, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: OWL_VERSION })).toHaveCount(0);
 });
 
 test('an update started by 2.0.3.7 (its flag in sessionStorage) still lands on the skeleton', async ({ page }) => {

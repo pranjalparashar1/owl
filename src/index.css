@@ -404,29 +404,14 @@ body:has(.reader-shell) {
 /* iOS 26 draws a progressive blur over whatever sits under the status bar (and a little below it).
    2.0.3.4 let the book run under it; on the phone the blurred text read as a smear (2.0.3.5), so a
    band of page colour sits behind the clock again. It reaches 1.45 × the inset because the blur
-   runs past 1.25 × (2.0.3.2).
-   2.0.4.12: the band sits above the reader bars, in the bar colour while they're out. The top bar
-   slides up only the part of it below the band and tucks under it, like a native navigation bar
-   under the status bar. Before, it slid its whole height: past the band's edge iOS blurred it, so
-   only ~37 px of a 122 px slide showed, and the hide (which spends its fast start there) lasted
-   1–2 frames on the phone while the show (its slow end there) lasted ~13. */
+   runs past 1.25 × (2.0.3.2). */
 .clock-band {
   position: fixed;
   inset: 0 0 auto 0;
   height: calc(env(safe-area-inset-top) * 1.45);
-  z-index: 31;
+  z-index: 25;
   pointer-events: none;
   background: var(--reader-bg);
-  transition: background-color 200ms var(--ease-ios);
-}
-.reader-shell {
-  /* the top bar's hidden spot: it rises by its height (1.25 × inset padding + 48 px row + 1 px
-     border) less the band (1.45 × inset), so all of its travel is on screen */
-  --top-bar-tucked: translateY(calc(env(safe-area-inset-top) * 0.2 - 49px));
-}
-.reader-shell[data-bars='out'] .clock-band {
-  background: var(--chrome);
-  transition: none;
 }
 .pt-safe-bar {
   padding-top: calc(env(safe-area-inset-top) * 1.25);
@@ -663,6 +648,10 @@ body:has(.reader-shell) {
   --spring-ms: 500ms;
   /* UIKit's sheet / navigation curve */
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  /* the top bar's hide (2.0.4.13, see TOP_BAR_EXIT): steady through the clear 30% of its travel,
+     then out quickly; its fade starts as it reaches the blur under the clock */
+  --bar-exit: linear(0, 0.3 70%, 1);
+  --bar-exit-fade: linear(0, 0 62%, 1 92%, 1);
 }
 
 .settings-panel {

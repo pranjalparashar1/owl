@@ -60,5 +60,5 @@ export default function App() {
     );
   }
   if (bookId) return <div className="h-dvh-safe bg-bg" />;
-  return <LibraryView onOpen={open} />;
+  return <LibraryView onOpen={open} settings={settings} onSettings={updateSettings} />;
 }

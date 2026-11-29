@@ -14,21 +14,28 @@ const THEMES: Array<{ id: ReaderTheme; label: string; swatch: string; ink: strin
 interface Props {
   open: boolean;
   settings: Settings;
-  /** Current PDF zoom relative to the default (1 = default, which is also the furthest out). */
-  zoom: number;
+  /** Current PDF zoom relative to the default (1 = default, which is also the furthest out).
+   *  Left out in the library, which shows the theme swatches only (2.0.5). */
+  zoom?: number;
   /** Theme changes go through the shell, which crossfades them. */
   onTheme: (theme: ReaderTheme) => void;
   /** A theme being switched to: its swatch shows as selected right away. */
   pendingTheme?: ReaderTheme | null;
   /** 1 = in, -1 = out, 0 = back to the default zoom */
-  onZoom: (dir: 1 | -1 | 0) => void;
+  onZoom?: (dir: 1 | -1 | 0) => void;
   onClose: () => void;
   /** Open this book's saved clips. */
-  onClips: () => void;
+  onClips?: () => void;
+  label?: string;
+  /** Where the panel's top edge sits; the reader's by default. */
+  top?: string;
+  /** The ⚙ button's centre, from the panel's right edge, so the panel grows from it. */
+  originRight?: number;
 }
 
-/** Reading settings popover: clips, theme and zoom. */
-export default function SettingsPanel({ open, settings, zoom, onTheme, pendingTheme, onZoom, onClose, onClips }: Props) {
+/** Settings popover: clips, theme and zoom in the reader; theme only in the library. */
+export default function SettingsPanel(props: Props) {
+  const { open, settings, zoom, onTheme, pendingTheme, onZoom, onClose, onClips } = props;
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -46,11 +53,12 @@ export default function SettingsPanel({ open, settings, zoom, onTheme, pendingTh
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Reading settings"
+        aria-label={props.label ?? 'Reading settings'}
         className="settings-panel no-scrollbar absolute rounded-[22px] bg-surface p-4 text-fg shadow-[0_12px_40px_-8px_rgb(0_0_0/0.45)] ring-1 ring-line"
         data-open={open}
         style={{
-          top: 'calc(56px + env(safe-area-inset-top))',
+          top: props.top ?? 'calc(56px + env(safe-area-inset-top))',
+          transformOrigin: props.originRight ? `calc(100% - ${props.originRight}px) 0` : undefined,
           right: 'max(12px, env(safe-area-inset-right))',
           width: 'min(340px, calc(100vw - 24px))',
           maxHeight: 'calc(100dvh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
@@ -58,14 +66,16 @@ export default function SettingsPanel({ open, settings, zoom, onTheme, pendingTh
           overscrollBehavior: 'contain',
         }}
       >
-        <button
-          onClick={onClips}
-          className="mb-1 flex w-full items-center gap-2.5 rounded-xl bg-surface-2 px-3.5 py-2.5 text-left text-[15px] font-medium active:bg-line"
-        >
-          <ScissorsIcon size={18} className="text-tint" />
-          <span className="flex-1">Clips</span>
-          <ChevronRight size={16} className="text-muted" />
-        </button>
+        {onClips && (
+          <button
+            onClick={onClips}
+            className="mb-1 flex w-full items-center gap-2.5 rounded-xl bg-surface-2 px-3.5 py-2.5 text-left text-[15px] font-medium active:bg-line"
+          >
+            <ScissorsIcon size={18} className="text-tint" />
+            <span className="flex-1">Clips</span>
+            <ChevronRight size={16} className="text-muted" />
+          </button>
+        )}
 
         <Label>Theme</Label>
         <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Theme">
@@ -86,17 +96,21 @@ export default function SettingsPanel({ open, settings, zoom, onTheme, pendingTh
           ))}
         </div>
 
-        <Label>Zoom</Label>
-        <Stepper
-          value={`${Math.round(zoom * 100)}%`}
-          onValue={() => onZoom(0)}
-          valueLabel={`Zoom ${Math.round(zoom * 100)}%. Default zoom`}
-          onMinus={() => onZoom(-1)}
-          minusDisabled={zoom <= 1.001}
-          onPlus={() => onZoom(1)}
-          minusLabel="Zoom out"
-          plusLabel="Zoom in"
-        />
+        {onZoom && zoom !== undefined && (
+          <>
+            <Label>Zoom</Label>
+            <Stepper
+              value={`${Math.round(zoom * 100)}%`}
+              onValue={() => onZoom(0)}
+              valueLabel={`Zoom ${Math.round(zoom * 100)}%. Default zoom`}
+              onMinus={() => onZoom(-1)}
+              minusDisabled={zoom <= 1.001}
+              onPlus={() => onZoom(1)}
+              minusLabel="Zoom out"
+              plusLabel="Zoom in"
+            />
+          </>
+        )}
       </section>
     </div>
   );

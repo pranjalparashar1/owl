@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { VERSION } from '../lib/pwaUpdate';
-import type { BookRecord } from '../types';
+import type { BookRecord, ReaderTheme } from '../types';
+import type { Settings } from '../lib/settings';
 import { deleteBook, listBooks } from '../db/libraryDb';
 import { importBook } from '../services/importBook';
-import { useFocusTrap } from '../hooks/useFocusTrap';
-import { MoreIcon, OwlMark, PlusIcon, TrashIcon } from './icons';
+import { prefersReducedMotion, useFocusTrap } from '../hooks/useFocusTrap';
+import SettingsPanel from './SettingsPanel';
+import { GearIcon, MoreIcon, OwlMark, PlusIcon, TrashIcon } from './icons';
 
 interface Props {
   onOpen: (book: BookRecord) => void;
+  settings: Settings;
+  onSettings: (patch: Partial<Settings>) => void;
 }
 
 const ACCEPT = '.pdf,application/pdf';
@@ -141,7 +146,30 @@ function ConfirmDelete({ book, onCancel, onConfirm }: { book: BookRecord; onCanc
   );
 }
 
-export default function LibraryView({ onOpen }: Props) {
+export default function LibraryView({ onOpen, settings, onSettings }: Props) {
+  // Library settings (2.0.5): the reader's settings panel with only the theme swatches
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [panelAt, setPanelAt] = useState<{ top: string; originRight: number }>();
+  const headerRef = useRef<HTMLElement>(null);
+  const toggleSettings = (gear: HTMLElement) => {
+    if (!settingsOpen) {
+      // measured on the tap, so the panel hangs off this header and grows from the ⚙
+      const g = gear.getBoundingClientRect();
+      const p = document.querySelector<HTMLElement>('.settings-panel');
+      const right = p ? p.offsetLeft + p.offsetWidth : window.innerWidth - 12;
+      setPanelAt({
+        top: `${headerRef.current!.getBoundingClientRect().bottom + 4}px`,
+        originRight: right - (g.left + g.right) / 2,
+      });
+    }
+    setSettingsOpen((o) => !o);
+  };
+  const onTheme = (theme: ReaderTheme) => {
+    if (theme === settings.theme) return;
+    const apply = () => flushSync(() => onSettings({ theme }));
+    if (document.startViewTransition && !prefersReducedMotion()) document.startViewTransition(apply);
+    else apply();
+  };
   const [books, setBooks] = useState<BookRecord[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -182,23 +210,36 @@ export default function LibraryView({ onOpen }: Props) {
   }
 
   const importButton = (
-    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-fg px-4 py-2 text-[14px] font-semibold text-bg active:opacity-80">
+    <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-fg px-4 text-[14px] leading-none font-semibold text-bg active:opacity-80">
       <PlusIcon size={16} strokeWidth={2.7} /> Import PDF
       <input ref={inputRef} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} />
     </label>
   );
 
   return (
-    <div className="h-dvh-safe overflow-y-auto bg-bg">
+    <div className="h-dvh-safe no-scrollbar overflow-y-auto bg-bg">
       {/* Fixed, opaque, no backdrop-filter, and its buttons sit below the band iOS 26 blurs
-          under the status bar (see .pt-safe-bar). */}
-      <header className="pt-safe-bar fixed inset-x-0 top-0 z-20 border-b border-line bg-chrome">
-        <div className="px-safe mx-auto flex h-14 max-w-5xl items-center justify-between">
+          under the status bar (see .library-header). */}
+      <header ref={headerRef} className="library-header fixed inset-x-0 top-0 z-20 border-b border-line bg-chrome">
+        <div className="library-header-row px-safe mx-auto flex max-w-5xl items-center justify-between">
           <div className="flex items-center gap-2.5">
             <OwlMark size={28} />
             <h1 className="font-serif text-[21px] font-semibold tracking-tight">Owl</h1>
           </div>
-          {importButton}
+          <div className="flex items-center gap-1">
+            <button
+              onClick={(e) => toggleSettings(e.currentTarget)}
+              aria-label="Settings"
+              aria-expanded={settingsOpen}
+              className="flex h-11 w-9 items-center justify-center rounded-full text-tint active:opacity-50"
+            >
+              <GearIcon
+                size={22}
+                style={{ transform: settingsOpen ? 'rotate(60deg)' : 'none', transition: 'transform 500ms var(--spring)' }}
+              />
+            </button>
+            {importButton}
+          </div>
         </div>
       </header>
 
@@ -242,6 +283,15 @@ export default function LibraryView({ onOpen }: Props) {
         <p className="mx-auto mt-12 px-3 py-2 text-center text-[12px] text-muted tabular-nums">Owl {VERSION}</p>
       </main>
 
+      <SettingsPanel
+        open={settingsOpen}
+        settings={settings}
+        onTheme={onTheme}
+        onClose={() => setSettingsOpen(false)}
+        label="Settings"
+        top={panelAt?.top}
+        originRight={panelAt?.originRight}
+      />
       {pendingDelete && <ConfirmDelete book={pendingDelete} onCancel={() => setPendingDelete(null)} onConfirm={confirmDelete} />}
     </div>
   );

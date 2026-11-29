@@ -90,6 +90,12 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     so bars, clock band, the strip and the page are one colour in every theme (sampled in a
     simulation with 59/34 px insets before pushing). Only the hairline marks the bar's edge.
     Show and hide are both `--ease-ios` 380 ms (2.0.4.11).
+28. **Nothing sharp starts inside 1.45 × the top inset** (2.0.5). iOS 26's edge blur reaches about
+    1.45 × the inset (the clock band's height), not 1.25 ×: the Import PDF button's top sat at
+    1.41 × (83.25 px of a 59 px inset) and its top edge went soft. Its 37 px height (unset line height)
+    also centred it on a quarter pixel. 2.0.5: the library header row starts at
+    `round(up, 1.45 × inset, 1px)` and is shorter by the same amount (header height unchanged), the
+    button is a fixed 36 px, so it spans 90–126 px. Check in the 59/34 simulation at 3×.
 
 ## 1. Scrolling, paging and zoom stutters
 

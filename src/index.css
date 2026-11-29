@@ -420,6 +420,18 @@ body:has(.reader-shell) {
 .pt-safe-bar {
   padding-top: calc(env(safe-area-inset-top) * 1.25);
 }
+/* 2.0.5: the library header's row starts below the whole iOS edge blur (1.45 × the inset, like the
+   clock band), not at 1.25 ×, where the blur softened the Import PDF button's top edge. The row is
+   shorter by the same amount, so the header keeps its height, and both lengths are whole pixels
+   (even for the row), so the 36 px button's edges land on device pixels at 3×. */
+.library-header {
+  padding-top: calc(env(safe-area-inset-top) * 1.45);
+  padding-top: round(up, calc(env(safe-area-inset-top) * 1.45), 1px);
+}
+.library-header-row {
+  height: 56px;
+  height: max(44px, round(calc(56px - env(safe-area-inset-top) * 0.2), 2px));
+}
 
 @keyframes pill-in {
   from {

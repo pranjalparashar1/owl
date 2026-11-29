@@ -9,7 +9,8 @@ at the end).
 | Plain name        | What it is                                                     | In code                                                 |
 | ----------------- | -------------------------------------------------------------- | ------------------------------------------------------- |
 | Library           | The screen listing your books                                  | `LibraryView` (`src/components/LibraryView.tsx`)        |
-| Library header    | The bar at the top with the owl, "Owl" and Import PDF          | `<header>` in `LibraryView`                             |
+| Library header    | The bar at the top with the owl, "Owl", ⚙ and Import PDF       | `<header>`, `.library-header` in `LibraryView`          |
+| Library settings  | ⚙ in the library header; opens the settings panel, theme only  | "Settings" button, `settingsOpen` in `LibraryView`      |
 | Owl mark          | The owl logo                                                   | `OwlMark` (`icons.tsx`)                                 |
 | Import PDF button | Adds a PDF to the shelf                                        | `importButton` in `LibraryView`                         |
 | Book card         | One book: cover, title, progress, ⋯ button                     | `BookCard`, `Cover` in `LibraryView`                    |
@@ -52,12 +53,12 @@ at the end).
 
 ## Settings panel
 
-| Plain name     | What it is                   | In code                                                                         |
-| -------------- | ---------------------------- | ------------------------------------------------------------------------------- |
-| Settings panel | The panel the ⚙ button opens | `SettingsPanel`, `.settings-panel` (`src/components/SettingsPanel.tsx`)         |
-| Clips row      | Opens the Clips sheet        | `onClips` in `SettingsPanel`                                                    |
-| Theme swatches | Light, Sepia, Dark, Black    | `THEMES` in `SettingsPanel`; colours in `index.css`, page tint in `lib/tint.ts` |
-| Zoom stepper   | − / percentage / +           | `Stepper` in `SettingsPanel`                                                    |
+| Plain name     | What it is                                                         | In code                                                                         |
+| -------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Settings panel | The panel the ⚙ button opens (in the library: theme swatches only) | `SettingsPanel`, `.settings-panel` (`src/components/SettingsPanel.tsx`)         |
+| Clips row      | Opens the Clips sheet                                              | `onClips` in `SettingsPanel`                                                    |
+| Theme swatches | Light, Sepia, Dark, Black                                          | `THEMES` in `SettingsPanel`; colours in `index.css`, page tint in `lib/tint.ts` |
+| Zoom stepper   | − / percentage / +                                                 | `Stepper` in `SettingsPanel`                                                    |
 
 ## Look up
 

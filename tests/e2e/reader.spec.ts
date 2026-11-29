@@ -72,7 +72,7 @@ test('taps never move the page; arrow keys move one page, zoomed in most of a sc
   await expect.poll(async () => Math.round((await top()) - before)).toBe(Math.round(h * 0.85));
 });
 
-test('the reader keeps a constant number of page boxes', async ({ page }) => {
+test('the reader keeps a constant number of page boxes', { tag: '@smoke' }, async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
   await goTo(page, 250);

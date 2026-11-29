@@ -1,9 +1,14 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ATLAS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'atlas.pdf');
 export const ATLAS_PAGES = 300;
+
+/** "Owl 2.0.3.9" from package.json's "2.0.3-9", so a version bump needs no test edits. */
+const PKG = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
+export const OWL_VERSION = `Owl ${PKG.version.replace('-', '.')}`;
 /** 12 pages of prose with names, coined terms, running headers and a paragraph across pages 5→6. */
 export const CHRONICLE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'chronicle.pdf');
 

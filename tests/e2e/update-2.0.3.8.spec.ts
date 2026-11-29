@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { importAtlas } from './helpers';
+import { OWL_VERSION, importAtlas } from './helpers';
 
 /**
  * 2.0.3.8: on the iPhone, installing 2.0.3.7 showed no tick and no updating screen. That update
@@ -12,7 +12,7 @@ import { importAtlas } from './helpers';
 test('the version under the library shows the update pill, and its Update plays the whole flow', async ({ page }) => {
   await importAtlas(page);
   const version = page.getByRole('button', { name: /^Owl \d+\.\d+\.\d+\.\d+$/ });
-  await expect(version).toHaveText('Owl 2.0.3.8');
+  await expect(version).toHaveText(OWL_VERSION);
   await version.click();
   await expect(page.locator('.update-toast')).toBeVisible();
   const nav = page.waitForEvent('framenavigated');

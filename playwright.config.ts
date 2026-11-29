@@ -23,7 +23,8 @@ export default defineConfig({
   },
   projects: [{ name: 'iphone-14', use: { ...devices['iPhone 14'], browserName: 'chromium' } }],
   webServer: {
-    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+    // CI builds once in its own step (OWL_PREBUILT); locally the suite builds what it serves.
+    command: `${process.env.OWL_PREBUILT ? '' : 'npm run build && '}npx vite preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

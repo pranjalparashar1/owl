@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ATLAS_PAGES, currentPage, importAtlas, openAtlas, showChrome } from './helpers';
 
-test('imports a PDF, reopens it and remembers the page', async ({ page }) => {
+test('imports a PDF, reopens it and remembers the page', { tag: '@smoke' }, async ({ page }) => {
   await importAtlas(page);
   await expect(page.getByText('Not started')).toBeVisible();
   await openAtlas(page);

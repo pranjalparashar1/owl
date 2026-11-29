@@ -174,6 +174,7 @@ test('Black: page ink and chrome are warm white, menus are slate above the black
   // the title line "Figures" on page 1 is ink; its brightest pixel is warm too. Wait for the
   // Black canvas first: right after the switch page 1 may still be the white Light render.
   await expect.poll(async () => (await pixels(page, 1, [PAGE]))?.[0][0]).toBe(0);
+  // mean colour of the bright pixels of the bold "Figures" heading (x 40–120, y 36–54 of 420×595 pt)
   const ink = await page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('.pdf-page[data-page="1"] .pdf-canvas')!;
     const k = document.createElement('canvas');
@@ -181,12 +182,20 @@ test('Black: page ink and chrome are warm white, menus are slate above the black
     k.height = c.height;
     const x = k.getContext('2d', { willReadFrequently: true })!;
     x.drawImage(c, 0, 0);
-    const d = x.getImageData(0, 0, c.width, Math.floor(c.height * 0.12)).data;
-    let best = [0, 0, 0];
+    const [x0, y0] = [Math.floor((c.width * 40) / 420), Math.floor((c.height * 36) / 595)];
+    const d = x.getImageData(x0, y0, Math.floor((c.width * 80) / 420), Math.floor((c.height * 18) / 595)).data;
+    const sum = [0, 0, 0];
+    let n = 0;
     for (let i = 0; i < d.length; i += 4)
-      if (d[i] + d[i + 1] + d[i + 2] > best[0] + best[1] + best[2]) best = [d[i], d[i + 1], d[i + 2]];
-    return best;
+      if (d[i] + d[i + 1] + d[i + 2] > 450) {
+        sum[0] += d[i];
+        sum[1] += d[i + 1];
+        sum[2] += d[i + 2];
+        n++;
+      }
+    return n ? sum.map((v) => v / n) : [0, 0, 0];
   });
+  expect(ink[0]).toBeGreaterThan(150); // found the heading
   expect(ink[0]).toBeGreaterThan(ink[2] + 12);
   const panel = await openSettings(page);
   const bg = (await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/\d+/g)!.map(Number);

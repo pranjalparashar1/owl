@@ -53,7 +53,9 @@ test('bar title and settings controls are sans-serif in every theme', async ({ p
 });
 
 for (const theme of THEMES) {
-  test(`${theme}, portrait: pages run under the status bar and home indicator, no bands`, async ({ page }) => {
+  test(`${theme}, portrait: pages run under the home indicator; a page-colour band sits only behind the clock (2.0.3.5)`, async ({
+    page,
+  }) => {
     await withPortraitInsets(page);
     await importChronicle(page);
     await openChronicle(page);
@@ -67,8 +69,8 @@ for (const theme of THEMES) {
       ({ top, bottom }) => {
         const x = innerWidth / 2;
         const scroller = document.querySelector('.pdf-scroller')!;
-        // nothing opaque may sit over the book at (x, y): the band 2.0.3.3 kept under the clock
-        // was pointer-events: none, so hit-testing alone wouldn't see it
+        // what's opaque over the book at (x, y), with its colour. The band behind the clock is
+        // pointer-events: none, so hit-testing alone wouldn't see it
         const covered = (y: number) =>
           [...document.querySelectorAll<HTMLElement>('body *')]
             .filter((el) => !el.contains(scroller) && !scroller.contains(el))
@@ -79,7 +81,7 @@ for (const theme of THEMES) {
               const r = el.getBoundingClientRect();
               return r.left <= x && r.right >= x && r.top <= y && r.bottom > y;
             })
-            .map((el) => el.className || el.tagName);
+            .map((el) => `${el.className || el.tagName} ${getComputedStyle(el).backgroundColor}`);
         const shell = document.querySelector('.reader-shell')?.getBoundingClientRect();
         const swatch = document.createElement('div');
         swatch.style.background = 'var(--reader-bg)';
@@ -87,9 +89,11 @@ for (const theme of THEMES) {
         const readerBg = getComputedStyle(swatch).backgroundColor;
         swatch.remove();
         return {
-          // under the clock, just below it, and under the home indicator: the book, not a band
+          // under the clock and just below it (where iOS 26 blurs): the band; below that and under
+          // the home indicator: the book
           statusBar: covered(top / 2),
           belowClock: covered(top * 1.3),
+          belowBand: covered(top * 1.5),
           homeIndicator: covered(innerHeight - bottom / 2),
           // the screen behind the reader (what iOS shows where its viewport falls short) is page colour
           body: getComputedStyle(document.body).backgroundColor,
@@ -101,8 +105,9 @@ for (const theme of THEMES) {
       },
       { top: TOP, bottom: BOTTOM },
     );
-    expect(probe.statusBar).toEqual([]);
-    expect(probe.belowClock).toEqual([]);
+    expect(probe.statusBar).toEqual([`status-shield ${probe.readerBg}`]);
+    expect(probe.belowClock).toEqual([`status-shield ${probe.readerBg}`]);
+    expect(probe.belowBand).toEqual([]);
     expect(probe.homeIndicator).toEqual([]);
     expect(probe.body).toBe(probe.readerBg);
     expect(probe.shellTop).toBe(0);

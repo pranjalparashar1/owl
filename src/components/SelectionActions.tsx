@@ -41,7 +41,7 @@ export default function SelectionActions({
 }
 
 const PILL =
-  'no-callout animate-pill-in flex h-12 items-center rounded-full bg-pill text-[15px] font-medium text-pill-fg shadow-[0_8px_28px_-6px_rgb(0_0_0/0.45)] ring-1 ring-line';
+  'no-callout animate-pill-in flex h-12 items-center rounded-full bg-pill text-[15px] font-medium text-pill-fg shadow-[0_2px_10px_-2px_rgb(0_0_0/0.16)]';
 
 /**
  * Fires on pointerdown (and stops the default) so the tap can't first collapse the selection,

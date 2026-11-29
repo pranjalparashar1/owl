@@ -324,7 +324,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
                   className="absolute top-1/2 right-1.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted active:bg-surface-2"
                   aria-label="Clear search"
                 >
-                  <CloseIcon size={15} strokeWidth={2.2} />
+                  <CloseIcon size={15} strokeWidth={2.6} />
                 </button>
               )}
             </form>
@@ -346,7 +346,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
                   className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[13px] font-medium ring-1 ring-line active:bg-line"
                   aria-label={`Add ${c} to the search`}
                 >
-                  <PlusIcon size={13} strokeWidth={2.4} className="text-accent" />
+                  <PlusIcon size={13} strokeWidth={2.8} className="text-accent" />
                   {c}
                 </button>
               ))}

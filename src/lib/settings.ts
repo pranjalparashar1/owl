@@ -7,7 +7,7 @@ export interface Settings {
 }
 
 const KEY = 'owl.settings.v1';
-const THEME_COLOR: Record<ReaderTheme, string> = { light: '#faf7f2', sepia: '#efe5cf', dark: '#161514', black: '#000000' };
+const THEME_COLOR: Record<ReaderTheme, string> = { light: '#faf7f2', sepia: '#efe5cf', dark: '#161616', black: '#000000' };
 const DEFAULTS: Settings = { theme: 'light' };
 
 function load(): Settings {

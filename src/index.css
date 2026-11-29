@@ -648,10 +648,6 @@ body:has(.reader-shell) {
   --spring-ms: 500ms;
   /* UIKit's sheet / navigation curve */
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
-  /* the same curve played backwards, for things leaving the screen (2.0.4): with --ease-ios an
-     exit spends its fast start on screen and its slow tail off it, so the bars vanished in ~4
-     frames of big steps; mirrored, the hide shows exactly the frames the show does */
-  --ease-ios-exit: cubic-bezier(1, 0, 0.68, 0.28);
 }
 
 .settings-panel {

@@ -293,7 +293,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       <header
         className={`${barBase} pt-safe-bar top-0 border-b`}
         style={{
-          transform: barsShown ? 'none' : 'translateY(-110%)',
+          transform: barsShown ? 'none' : 'translateY(-100%)',
           visibility: barsShown ? 'visible' : 'hidden',
           transition: barTransition(barsShown),
         }}
@@ -366,7 +366,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       <footer
         className={`${barBase} pb-safe bottom-0 border-t`}
         style={{
-          transform: barsShown ? 'none' : 'translateY(110%)',
+          transform: barsShown ? 'none' : 'translateY(100%)',
           visibility: barsShown ? 'visible' : 'hidden',
           transition: barTransition(barsShown),
         }}
@@ -489,6 +489,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 /** Centred on the screen like an iOS navigation title, clear of the buttons on either side. */
 const TITLE_MAX = 'calc(100vw - 2 * (max(16px, env(safe-area-inset-right)) + 104px))';
 
-// 2.0.4: the hide is the show played backwards (same 380 ms, mirrored curve), so both look alike.
+// 2.0.4.1: the hide is the show in reverse direction with the same curve and duration, so it
+// starts moving on the tap's first frame (2.0.4's mirrored curve sat still for ~100 ms). It slides
+// exactly its own height, no further: 2.0.3's 110% at 260 ms spent the visible part in ~4 frames.
 const barTransition = (shown: boolean) =>
-  shown ? 'transform 380ms var(--ease-ios), visibility 0s' : 'transform 380ms var(--ease-ios-exit), visibility 0s linear 380ms';
+  shown ? 'transform 380ms var(--ease-ios), visibility 0s' : 'transform 380ms var(--ease-ios), visibility 0s linear 380ms';

@@ -63,9 +63,10 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     - **Always a PR with build + smoke**, whatever the digit: IndexedDB schema or upgrades (rule 11) and
       the service worker / update flow. A bad one can wipe the library or strand the Home Screen app.
     - A bad direct push is fixed forward or reverted on `main` (P12).
-23. **An exit is its entry played backwards** (2.0.4). A decelerating curve (`--ease-ios`) on an exit
-    spends its fast start on screen: the reader bars hid in ~4 frames of 10–14 px steps and read as a
-    stutter. Exits use `--ease-ios-exit` (the mirrored curve) at the entry's duration.
+23. **An exit moves like its entry, in reverse direction** (2.0.4.1). Same curve, same duration,
+    and it slides exactly its own height. A short exit with extra travel (2.0.3: 260 ms, 110%) spent
+    its visible part in ~4 big steps and stuttered; a time-reversed curve (2.0.4) sat still for
+    ~100 ms after the tap and felt laggy. Both now move on the first frame, over 21 frames.
 24. **One name per part** (2.0.4): `docs/Glossary.md` lists each part's plain name and code name.
     A new part gets a name that isn't already taken, in the glossary in the same commit.
 

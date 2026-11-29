@@ -277,7 +277,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const onBarSlid = (e: React.TransitionEvent) => {
     if (e.target === e.currentTarget && e.propertyName === 'transform') setBarsParked(!barsShown);
   };
-  const barBase = 'fixed inset-x-0 z-30 border-line bg-chrome will-change-transform';
+  const barBase = 'fixed inset-x-0 z-30 border-line bg-reader-bar will-change-transform';
 
   return (
     <div className="reader-shell fixed inset-0 overflow-hidden" style={{ background: 'var(--reader-bg)' }}>
@@ -370,9 +370,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 
       {/* bottom bar */}
       <footer
-        className={`${barBase} bottom-bar pb-safe bottom-0 border-t`}
+        className={`${barBase} pb-safe bottom-0 border-t`}
         style={{
-          transform: barsShown ? 'none' : 'translateY(calc(100% + var(--bar-skirt)))',
+          transform: barsShown ? 'none' : 'translateY(100%)',
           visibility: barsShown || !barsParked ? 'visible' : 'hidden',
           transition: BAR_TRANSITION,
         }}

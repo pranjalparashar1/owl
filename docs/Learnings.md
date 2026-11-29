@@ -85,8 +85,11 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
 27. **A bar reaches the screen edge it slides off** (2.0.4.14, pranjal's screenshot). iOS 26 Home
     Screen apps leave a strip under the home indicator that `bottom: 0` doesn't reach; the bottom
     bar's colour stopped above it (Dark: #161616 over #121212), so it slid into a different shade.
-    The bottom bar has a 96 px skirt of its own colour (`.bottom-bar::after`). 2.0.4.13's hide curve
-    and fade are gone: show and hide are both `--ease-ios` 380 ms again (2.0.4.11).
+    2.0.4.14's skirt changed nothing on the phone: content can't paint in that strip, it always shows
+    the body colour. 2.0.4.15: the reader bars are the page colour (`--reader-bar` = `--reader-bg`),
+    so bars, clock band, the strip and the page are one colour in every theme (sampled in a
+    simulation with 59/34 px insets before pushing). Only the hairline marks the bar's edge.
+    Show and hide are both `--ease-ios` 380 ms (2.0.4.11).
 
 ## 1. Scrolling, paging and zoom stutters
 

@@ -16,6 +16,7 @@
   --color-cta: var(--cta);
   --color-cta-fg: var(--cta-fg);
   --color-chrome: var(--chrome);
+  --color-reader-bar: var(--reader-bar);
   --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, Cambria, 'Times New Roman', serif;
   --font-sans: system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 }
@@ -32,6 +33,9 @@
   --accent-fg: #ffffff;
   --chrome: #faf7f2;
   --reader-bg: #ffffff;
+  /* 2.0.4.15: the reader bars are the page colour, the same as the band under the clock and the
+     strip iOS leaves under the home indicator (body), so a bar never meets another shade */
+  --reader-bar: var(--reader-bg);
   --tint: var(--accent);
   --pill: #1c1917;
   --pill-fg: #faf7f2;
@@ -412,20 +416,6 @@ body:has(.reader-shell) {
   z-index: 25;
   pointer-events: none;
   background: var(--reader-bg);
-}
-.reader-shell {
-  --bar-skirt: 96px;
-}
-/* 2.0.4.14: iOS 26 Home Screen apps leave a strip at the very bottom, under the home indicator, that a
-   fixed bottom: 0 bar doesn't reach; it showed page colour under the bar's own (in Dark, #121212
-   under #161616). The bottom bar's background runs on below it (a skirt), so bar and strip are one
-   colour, as the top bar is with the area under the clock, and it slides that much further to hide. */
-.bottom-bar::after {
-  content: '';
-  position: absolute;
-  inset: 100% 0 auto 0;
-  height: var(--bar-skirt);
-  background: inherit;
 }
 .pt-safe-bar {
   padding-top: calc(env(safe-area-inset-top) * 1.25);

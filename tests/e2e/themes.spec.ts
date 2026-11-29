@@ -171,7 +171,9 @@ test('Black: page ink and chrome are warm white, menus are slate above the black
   const back = page.getByRole('button', { name: 'Back to Library' });
   const [r, , b] = (await back.evaluate((el) => getComputedStyle(el).color)).match(/\d+/g)!.map(Number);
   expect(r).toBeGreaterThan(b + 10); // warm: more red than blue
-  // the title line "Figures" on page 1 is ink; its brightest pixel is warm too
+  // the title line "Figures" on page 1 is ink; its brightest pixel is warm too. Wait for the
+  // Black canvas first: right after the switch page 1 may still be the white Light render.
+  await expect.poll(async () => (await pixels(page, 1, [PAGE]))?.[0][0]).toBe(0);
   const ink = await page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('.pdf-page[data-page="1"] .pdf-canvas')!;
     const k = document.createElement('canvas');

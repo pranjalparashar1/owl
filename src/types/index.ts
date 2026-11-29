@@ -19,6 +19,8 @@ export interface BookRecord {
 export interface ReadingProgress {
   percentage: number; // 0..100 for library display
   pdfPage?: number; // 1-indexed current page
+  /** 2.1: how far down pdfPage the reader is (0 = top), so Classic and Spread open at the same place */
+  pdfY?: number;
 }
 
 export interface LookupCandidate {

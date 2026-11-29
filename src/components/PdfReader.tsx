@@ -10,6 +10,7 @@ import { getThumbs, putThumbs, type ThumbRecord } from '../db/libraryDb';
 import { type OutlineItem, type ReaderHandle, type ReaderProps } from './readerTypes';
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
 import { RenderPool, bitmapCanvas } from '../lib/renderPool';
+import { readOutline } from '../lib/outline';
 
 /** Zoom is a multiplier of fit-width. The default zoom (fit text) is also the furthest out. */
 const MAX_ZOOM = 4;
@@ -95,31 +96,6 @@ async function findTextBox(doc: PDFDocumentProxy, from: number): Promise<TextBox
   const x0 = Math.max(0, lefts[Math.floor(lefts.length * 0.02)]);
   const x1 = Math.min(1, rights[Math.ceil(rights.length * 0.98) - 1]);
   return x1 - x0 > 0.3 ? { x0, x1 } : null;
-}
-
-/** Flattens the PDF outline to the chapters a reader would pick from (two levels deep). */
-async function readOutline(doc: PDFDocumentProxy): Promise<OutlineItem[]> {
-  const outline = await doc.getOutline().catch(() => null);
-  if (!outline?.length) return [];
-  const out: OutlineItem[] = [];
-  const walk = async (items: typeof outline, depth: number) => {
-    for (const it of items) {
-      let page = 0;
-      try {
-        const dest = typeof it.dest === 'string' ? await doc.getDestination(it.dest) : it.dest;
-        const ref = dest?.[0];
-        if (ref && typeof ref === 'object') page = (await doc.getPageIndex(ref)) + 1;
-        else if (typeof ref === 'number') page = ref + 1;
-      } catch {
-        /* unresolvable entry */
-      }
-      const title = it.title?.trim();
-      if (page && title) out.push({ title, page, depth });
-      if (depth < 1 && it.items?.length) await walk(it.items, depth + 1);
-    }
-  };
-  await walk(outline, 0);
-  return out;
 }
 
 /** Part of a page: `x`, `y` in page CSS px, `w`, `h` in canvas pixels. */
@@ -391,7 +367,7 @@ const PdfReader = memo(
 
     const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
     const [sizes, setSizes] = useState<Size[]>([]);
-    const [page, setPage] = useState(() => Math.max(1, book.progress.pdfPage ?? 1));
+    const [page, setPage] = useState(() => Math.max(1, props.startAt?.page ?? book.progress.pdfPage ?? 1));
     const [manualZoom, setManualZoom] = useState(1);
     /** At the default zoom (fit text): zoom follows the text column, in either orientation. A
      * saved zoom is never restored: every open starts here. */
@@ -489,7 +465,10 @@ const PdfReader = memo(
           initial[start - 1] = { w: startVp.width, h: startVp.height, real: true };
           probed.current = new Set([1, start]);
           pendingSizes.current.clear();
-          anchor.current = { page: start, frac: 0 };
+          // 2.1: from Spread, the same spot on the page (and the saved spot, when it's this page)
+          const { startAt, book: bk } = propsRef.current;
+          const at = startAt ?? (bk.progress.pdfPage === start ? { y: bk.progress.pdfY ?? 0 } : null);
+          anchor.current = { page: start, frac: Math.min(0.98, Math.max(0, at?.y ?? 0)) };
           needsRestore.current = true;
           setPage(start);
           setRange([start - 1, start + 1]);
@@ -1548,8 +1527,9 @@ const PdfReader = memo(
           return o;
         },
         prepareTheme,
+        getPosition: () => (numPages ? { page: anchor.current.page, y: anchor.current.frac } : null),
       }),
-      [goToPage, previewUrl, getPageText, doc, stepZoom, outline, prepareTheme, viaGate],
+      [goToPage, previewUrl, getPageText, doc, stepZoom, outline, prepareTheme, viaGate, numPages],
     );
 
     // ---- keyboard

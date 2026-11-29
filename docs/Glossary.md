@@ -54,12 +54,29 @@ at the end).
 
 ## Settings panel
 
-| Plain name     | What it is                                                         | In code                                                                         |
-| -------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| Settings panel | The panel the ⚙ button opens (in the library: theme swatches only) | `SettingsPanel`, `.settings-panel` (`src/components/SettingsPanel.tsx`)         |
-| Clips row      | Opens the Clips sheet                                              | `onClips` in `SettingsPanel`                                                    |
-| Theme swatches | Light, Sepia, Dark, Black                                          | `THEMES` in `SettingsPanel`; colours in `index.css`, page tint in `lib/tint.ts` |
-| Zoom stepper   | − / percentage / +                                                 | `Stepper` in `SettingsPanel`                                                    |
+| Plain name        | What it is                                                         | In code                                                                         |
+| ----------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Settings panel    | The panel the ⚙ button opens (in the library: theme swatches only) | `SettingsPanel`, `.settings-panel` (`src/components/SettingsPanel.tsx`)         |
+| Clips row         | Opens the Clips sheet                                              | `onClips` in `SettingsPanel`                                                    |
+| Theme swatches    | Light, Sepia, Dark, Black                                          | `THEMES` in `SettingsPanel`; colours in `index.css`, page tint in `lib/tint.ts` |
+| Zoom stepper      | − / percentage / +                                                 | `Stepper` in `SettingsPanel`                                                    |
+| Reading switch    | Classic / Spread, the reading mode (2.1); also in Library settings | `onMode` in `SettingsPanel`; `readingMode` in `lib/settings.ts`                 |
+| Text size stepper | − / percentage / +, Spread only, in place of the Zoom stepper      | `onTextSize`, `TEXT_SIZES` in `lib/settings.ts`                                 |
+
+## Spread mode (2.1)
+
+| Plain name  | What it is                                                                                         | In code                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Classic     | The PDF as it is, scrolled (the reader before 2.1)                                                 | `PdfReader`, `readingMode: 'classic'`                                           |
+| Spread      | The book's text set as pages you turn sideways, one page per screen, portrait only                 | `SpreadReader` (`src/features/spread/SpreadReader.tsx`), `.sp-view`             |
+| Reflow      | Rebuilding a PDF page's text as paragraphs, headings, notes and figures                            | `analyse`, `readPage` (`features/spread/extract.ts`), run in the render workers |
+| Book page   | One page of Spread (a CSS column)                                                                  | `.sp-flow` columns, `Geometry` in `features/spread/book.ts`                     |
+| Section     | A run of up to 6 PDF pages typeset together; it ends on a full book page                           | `Sec`, `.sp-sec` › `.sp-flow`; `typeset` in `book.ts`                           |
+| Page strip  | Track of sections that slides one book page per turn                                               | `.sp-track`                                                                     |
+| Turn zones  | Outer 30% of the screen on each side: tap to turn back / forward. The middle shows the reader bars | `up` handler in `SpreadReader`                                                  |
+| Figure crop | A figure, table or drawn equation, shown as a picture of that part of the PDF page                 | `figure.sp-fig`, `fig` blocks in `extract.ts`                                   |
+| Scan strip  | A slice of a page with no text layer, margins and running heads trimmed                            | `figure.sp-scan`; `scanInfo`, `stripsOf` (`features/spread/scan.ts`)            |
+| Spot        | A place in the book (page, block, character), the same in both modes                               | `Pos` in `book.ts`; saved as `pdfPage` + `pdfY`                                 |
 
 ## Look up
 
@@ -93,7 +110,7 @@ at the end).
 ## Colour roles
 
 Colours are named for what they're used for, and each theme sets its own value (`src/index.css`):
-`--reader-bg` (page), `--reader-bar` (reader bars; the page colour), `--chrome` (library and Clip Mode bars), `--line` (hairlines), `--tint` (bar icons),
+`--reader-bg` (page), `--reader-ink` (Spread's text), `--reader-bar` (reader bars; the page colour), `--chrome` (library and Clip Mode bars), `--line` (hairlines), `--tint` (bar icons),
 `--accent` (what's selected), `--pill` / `--pill-fg` (Look up pill), `--cta` (Update button),
 `--surface` (menus and sheets), `--muted` (secondary text), `--scrub-knob` (the scrubber's knob).
 

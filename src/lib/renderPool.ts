@@ -7,11 +7,14 @@
  */
 import type { ReaderTheme } from '../types';
 import type { RenderRequest, WorkerIn, WorkerOut } from '../workers/pageRenderer.worker';
+import type { PageFlow } from '../features/spread/extract';
 
 export type PoolJob = Omit<RenderRequest, 'type' | 'id'> & { bias: number };
 export type PoolHandle = { promise: Promise<ImageBitmap | null>; cancel(): void };
 
-type Queued = { id: number; job: PoolJob; resolve: (b: ImageBitmap | null) => void };
+type Queued =
+  | { id: number; job: PoolJob; resolve: (b: ImageBitmap | null) => void; flow?: undefined }
+  | { id: number; job: { page: number; bias: number }; resolve: (f: PageFlow | null) => void; flow: true };
 type Slot = { worker: Worker; busy: Queued | null };
 
 const OPEN_TIMEOUT_MS = 10_000;
@@ -115,6 +118,15 @@ export class RenderPool {
     };
   }
 
+  /** 2.1: a page's text as book blocks for Spread mode (queued with the draws, nearest first). */
+  flow(page: number, bias: number): Promise<PageFlow | null> {
+    return new Promise<PageFlow | null>((resolve) => {
+      if (this.dead) return resolve(null);
+      this.queue.push({ id: ++this.seq, job: { page, bias }, resolve, flow: true });
+      this.pump();
+    });
+  }
+
   destroy() {
     this.dead = true;
     for (const s of this.slots) {
@@ -139,6 +151,10 @@ export class RenderPool {
       }
       const q = this.queue.splice(best, 1)[0];
       s.busy = q;
+      if (q.flow) {
+        s.worker.postMessage({ type: 'flow', id: q.id, page: q.job.page } satisfies WorkerIn);
+        continue;
+      }
       const { bias: _bias, ...rest } = q.job;
       void _bias;
       s.worker.postMessage({ type: 'render', id: q.id, ...rest } satisfies WorkerIn);
@@ -154,7 +170,8 @@ export class RenderPool {
       return;
     }
     s.busy = null;
-    q.resolve(m.type === 'rendered' ? m.bitmap : null);
+    if (q.flow) q.resolve(m.type === 'flowed' ? m.flow : null);
+    else q.resolve(m.type === 'rendered' ? m.bitmap : null);
     this.pump();
   }
 

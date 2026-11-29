@@ -11,6 +11,8 @@ import * as pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { isInverted, tintCanvas } from '../lib/tint';
 import { pageImageMatrices, toCanvasSpace } from '../lib/pageImages';
 import type { PDFPageProxy } from '../lib/pdfjs';
+import { flowOf } from '../features/spread/flowPage';
+import type { PageFlow } from '../features/spread/extract';
 import type { ReaderTheme } from '../types';
 
 (globalThis as unknown as { pdfjsWorker: unknown }).pdfjsWorker = pdfWorker;
@@ -65,12 +67,16 @@ export type RenderRequest = {
   /** Draw the page this many px wide instead (previews, thumbs); `scale`/`ratio` are ignored. */
   width?: number;
 };
-export type WorkerIn = { type: 'open'; data: ArrayBuffer; sizesFrom?: number } | RenderRequest | { type: 'cancel'; id: number };
+/** 2.1: a page's text rebuilt as book blocks for Spread mode (see features/spread). */
+export type FlowRequest = { type: 'flow'; id: number; page: number };
+export type WorkerIn =
+  { type: 'open'; data: ArrayBuffer; sizesFrom?: number } | RenderRequest | FlowRequest | { type: 'cancel'; id: number };
 export type WorkerOut =
   | { type: 'opened'; pages: number }
   /** Page sizes at scale 1, nearest `sizesFrom` first, in batches: [page, w, h, page, w, h…]. */
   | { type: 'sizes'; list: number[] }
   | { type: 'rendered'; id: number; bitmap: ImageBitmap; ms: number }
+  | { type: 'flowed'; id: number; flow: PageFlow }
   | { type: 'failed'; id: number; error: string };
 
 let doc: pdfjs.PDFDocumentProxy | null = null;
@@ -143,6 +149,16 @@ self.onmessage = async (e: MessageEvent<WorkerIn>) => {
   if (m.type === 'cancel') {
     cancelled.add(m.id);
     tasks.get(m.id)?.cancel();
+    return;
+  }
+  if (m.type === 'flow') {
+    try {
+      if (!doc) throw new Error('no document');
+      const flow = await flowOf(await doc.getPage(m.page));
+      post({ type: 'flowed', id: m.id, flow });
+    } catch (err) {
+      post({ type: 'failed', id: m.id, error: String(err) });
+    }
     return;
   }
   if (m.type === 'render') {

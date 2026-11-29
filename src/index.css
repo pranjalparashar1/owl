@@ -33,6 +33,7 @@
   --accent-fg: #ffffff;
   --chrome: #faf7f2;
   --reader-bg: #ffffff;
+  --reader-ink: #1c1917; /* 2.1: Spread mode's text, the Light swatch's ink */
   /* 2.0.4.15: the reader bars are the page colour, the same as the band under the clock and the
      strip iOS leaves under the home indicator (body), so a bar never meets another shade */
   --reader-bar: var(--reader-bg);
@@ -57,6 +58,7 @@
   --accent-fg: #fff8ec;
   --chrome: #efe5cf;
   --reader-bg: #f4ecd8;
+  --reader-ink: #433422;
   --tint: var(--accent);
   --pill: #3b2d1c;
   --pill-fg: #fff8ec;
@@ -100,12 +102,14 @@
   --bg: #121212;
   --chrome: #161616;
   --reader-bg: #121212;
+  --reader-ink: #e9e3d9;
 }
 /* AMOLED: true black wherever there's no content, so OLED pixels switch off. */
 :root[data-theme='black'] {
   --bg: #000000;
   --chrome: #000000;
   --reader-bg: #000000;
+  --reader-ink: #e6dccd; /* the Black swatch's ink: warm, a step down from white, for long reading */
 }
 
 html,
@@ -783,4 +787,130 @@ body:has(.reader-shell) {
   overflow-x: hidden;
   overscroll-behavior-x: none;
   touch-action: pan-y; /* vertical only; pinch still reaches our handler as touch events */
+}
+
+/* ---- 2.1 Spread mode: the text set as book pages, turned sideways (features/spread). Each
+   section is CSS columns, one column per page; the track slides a screen per turn. Only the
+   track's transform moves (rule 4). */
+.sp-view {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: var(--reader-bg);
+  touch-action: none; /* swipes and pinches are Owl's; long-press still selects text */
+}
+.sp-track {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.sp-sec {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  overflow: clip; /* a section shows only the pages it keeps; the next section starts there */
+}
+.sp-flow {
+  position: absolute;
+  column-fill: auto;
+  font-family: var(--font-serif);
+  color: var(--reader-ink);
+  text-align: justify;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 7 3 3;
+  text-wrap: pretty;
+  orphans: 2;
+  widows: 2;
+  font-kerning: normal;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  font-feature-settings: 'liga', 'kern';
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  overflow-wrap: break-word;
+}
+.sp-flow p {
+  margin: 0;
+  text-indent: 1.4em;
+}
+.sp-flow p.ni,
+.sp-flow .sp-center {
+  text-indent: 0;
+}
+.sp-flow .sp-center {
+  text-align: center;
+  margin: 0.75em 0;
+  -webkit-hyphens: manual;
+  hyphens: manual;
+}
+.sp-flow .sp-h {
+  margin: 1.5em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  text-indent: 0;
+  -webkit-hyphens: manual;
+  hyphens: manual;
+  text-wrap: balance;
+  break-after: avoid;
+  break-inside: avoid;
+}
+.sp-flow h2.sp-h {
+  font-size: 1.4em;
+  text-align: center;
+  margin: 2.2em 0 1.6em;
+  letter-spacing: -0.01em;
+}
+.sp-flow h2.sp-break {
+  break-before: column; /* a chapter starts on a new page */
+}
+.sp-flow h3.sp-h {
+  font-size: 1.15em;
+}
+.sp-flow h4.sp-h {
+  font-size: 1em;
+}
+.sp-flow > :first-child {
+  margin-top: 0;
+}
+.sp-flow .sp-cap,
+.sp-flow .sp-note {
+  font-size: 0.8em;
+  line-height: 1.4;
+  text-indent: 0;
+  text-align: left;
+  color: var(--muted);
+  margin: 0.4em 0 0.9em;
+}
+.sp-flow .sp-note {
+  margin-top: 0.8em;
+}
+.sp-flow sup {
+  font-size: 0.65em;
+  line-height: 0;
+}
+.sp-fig {
+  display: block;
+  margin: 0.7em auto;
+  break-inside: avoid;
+  text-indent: 0;
+  background: var(--reader-bg);
+}
+.sp-fig.sp-scan {
+  margin: 0 auto;
+}
+.sp-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sp-end {
+  display: block;
+  height: 1px;
+}
+.sp-probe {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
 }

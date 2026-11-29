@@ -1,4 +1,4 @@
-import type { BookRecord, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
+import type { BookPoint, BookRecord, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
 import type { PDFDocumentProxy } from '../lib/pdfjs';
 
 export interface ReaderHandle {
@@ -15,6 +15,9 @@ export interface ReaderHandle {
   getOutline(): Promise<OutlineItem[]>;
   /** Draws the visible pages in `theme` ahead of a theme change, so it can swap in at once. */
   prepareTheme(theme: ReaderTheme): Promise<void>;
+  /** 2.1: where the reader is (the page at the top of the screen and how far down it), so a
+   * switch between Classic and Spread lands on the same spot. */
+  getPosition(): BookPoint | null;
 }
 
 export interface OutlineItem {
@@ -37,4 +40,10 @@ export interface ReaderProps {
   onTap: () => void;
   onPageTurn: () => void;
   onError: (message: string) => void;
+  /** 2.1: open here instead of at the saved page (a switch between reading modes). */
+  startAt?: BookPoint | null;
+  /** Spread mode's text size, CSS px. */
+  textSize?: number;
+  /** Spread mode: a pinch asks for the next text size up (1) or down (-1). */
+  onTextSize?: (step: 1 | -1) => void;
 }

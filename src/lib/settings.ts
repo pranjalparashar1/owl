@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReaderTheme } from '../types';
 
-/** The only setting left (1.8.5 removed the Pages/Scroll layout and the lookup modes). */
+/** 2.1: Classic is the PDF as it is, scrolled; Spread is the text set as a book, page by page. */
+export type ReadingMode = 'classic' | 'spread';
+
+/** Spread mode's text sizes, CSS px (iOS Books' steps, roughly); `textSize` indexes them. */
+export const TEXT_SIZES = [15, 17, 19, 21, 23, 26, 29];
+export const DEFAULT_TEXT_SIZE = 2;
+
 export interface Settings {
   theme: ReaderTheme;
+  readingMode: ReadingMode;
+  textSize: number;
 }
 
 const KEY = 'owl.settings.v1';
 const THEME_COLOR: Record<ReaderTheme, string> = { light: '#faf7f2', sepia: '#efe5cf', dark: '#161616', black: '#000000' };
-const DEFAULTS: Settings = { theme: 'light' };
+const DEFAULTS: Settings = { theme: 'light', readingMode: 'classic', textSize: DEFAULT_TEXT_SIZE };
 
 function load(): Settings {
   try {
@@ -18,6 +26,9 @@ function load(): Settings {
       // keep only keys this version knows
       const out = { ...DEFAULTS };
       if (['light', 'sepia', 'dark', 'black'].includes(saved.theme)) out.theme = saved.theme;
+      if (saved.readingMode === 'spread') out.readingMode = 'spread';
+      if (Number.isInteger(saved.textSize) && saved.textSize >= 0 && saved.textSize < TEXT_SIZES.length)
+        out.textSize = saved.textSize;
       return out;
     }
   } catch {

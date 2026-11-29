@@ -261,19 +261,29 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     if (wait <= 0) fireThumb();
     else thumbTimer.current ??= window.setTimeout(fireThumb, wait);
   };
-  const commitScrub = () => {
+  /** Closes the scrub card and returns the page it was showing (null when it was closed). */
+  const closeScrub = () => {
     const target = scrubRef.current;
-    if (target === null) return;
+    if (target === null) return null;
     window.clearTimeout(thumbTimer.current);
     thumbTimer.current = undefined;
     thumbSeq.current++; // late thumbnails must not repaint the closed card
     scrubRef.current = null;
     setScrub(null);
-    readerRef.current?.goToPage(target);
+    return target;
+  };
+  const commitScrub = () => {
+    const target = closeScrub();
+    if (target !== null) readerRef.current?.goToPage(target);
   };
   useEffect(() => () => window.clearTimeout(thumbTimer.current), []);
 
   const barsShown = barsOpen && !clip; // Clip Mode has its own toolbar
+  // 2.0.7: on iOS a tap on the scrubber's track moves it after touchend, so the scrub card opens
+  // with no release left to close it. Hiding the reader bars drops it without turning the page.
+  useEffect(() => {
+    if (!barsShown) closeScrub();
+  }, [barsShown]);
   const onBarSlid = (e: React.TransitionEvent) => {
     if (e.target === e.currentTarget && e.propertyName === 'transform') setBarsParked(!barsShown);
   };

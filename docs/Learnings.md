@@ -249,6 +249,8 @@ callout flashes first, `navigator.share` with several files, real Wikipedia resp
 `Api-User-Agent` CORS preflight), the Dynamic Island in both landscape directions, VoiceOver, iOS
 storage numbers, and memory on long clips and long sessions.
 
+- **iOS range inputs move on a track tap after `touchend`** (2.0.7). A tap fires `input` with no release after it, so anything opened on input and closed on release (the scrub card) stays open. Close it on another signal too: the reader bars hiding.
+
 ## 8. Debugging checklist
 
 1. Stutter? Record a performance trace with 4× CPU throttle. Look for pdf.js tasks during the gesture

@@ -339,6 +339,19 @@ button {
 .pdf-scrolled .pdf-page {
   margin-bottom: 10px; /* GAP in PdfReader.tsx: spacer heights assume it */
 }
+/* 2.0.3.8: while a pinch or zoom preview scales the column, only bitmaps show: the page canvases
+   and their sharp tiles, which the GPU just resamples. WebKit re-paints a scaled layer's own
+   content at every new scale, and every pinch step is a new scale, so the previews and shadows
+   behind the canvases, the ghost column's thumbs and the text layers were re-drawn ~60 times a
+   second (Chromium: 184 raster jobs, 70 ms, in a 60-step pinch; now ~40 flat fills, 4 ms). They come back with the new layout. */
+.pdf-pinching .pdf-ghosts,
+.pdf-pinching .textLayer {
+  visibility: hidden;
+}
+.pdf-pinching .pdf-page {
+  background-image: none !important; /* the page colour stays: a flat fill is cheap */
+  box-shadow: none;
+}
 /* Scroll length of the unmounted pages (the ghost column draws them). */
 .pdf-spacer {
   flex: none;

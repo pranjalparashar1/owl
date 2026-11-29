@@ -682,6 +682,8 @@ const PdfReader = memo(
       extent.style.width = `${el.scrollWidth}px`;
       extent.style.height = `${el.scrollHeight}px`;
       track.style.transformOrigin = `${el.scrollLeft + ox}px ${el.scrollTop + oy}px`;
+      // 2.0.3.8: only the bitmaps show while it scales, so no step re-paints the column (see CSS)
+      el.classList.add('pdf-pinching');
     }, []);
     /** Sets the preview's scale (animated on the compositor when `ms`; `linear` for a pinch's
      * frame-to-frame steps), plus a shift on screen (`dx`, `dy`: where the layout will put it).
@@ -703,6 +705,7 @@ const PdfReader = memo(
         extent.style.width = '';
         extent.style.height = '';
       }
+      scrollerRef.current?.classList.remove('pdf-pinching');
     }, []);
 
     // ---- restore position after anything that changes layout (open, rotate, zoom)

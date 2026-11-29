@@ -82,6 +82,11 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     and gives the hide its own curve (`--bar-exit`): from the first frame at the show's arrival
     speed through the clear part (70% of 300 ms), then out fast, fading (`--bar-exit-fade`) as it
     enters the blur. Extract with `ffmpeg -vsync 0`, track an edge per frame.
+27. **A bar reaches the screen edge it slides off** (2.0.4.14, pranjal's screenshot). iOS 26 Home
+    Screen apps leave a strip under the home indicator that `bottom: 0` doesn't reach; the bottom
+    bar's colour stopped above it (Dark: #161616 over #121212), so it slid into a different shade.
+    The bottom bar has a 96 px skirt of its own colour (`.bottom-bar::after`). 2.0.4.13's hide curve
+    and fade are gone: show and hide are both `--ease-ios` 380 ms again (2.0.4.11).
 
 ## 1. Scrolling, paging and zoom stutters
 

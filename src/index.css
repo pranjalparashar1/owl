@@ -413,6 +413,20 @@ body:has(.reader-shell) {
   pointer-events: none;
   background: var(--reader-bg);
 }
+.reader-shell {
+  --bar-skirt: 96px;
+}
+/* 2.0.4.14: iOS 26 Home Screen apps leave a strip at the very bottom, under the home indicator, that a
+   fixed bottom: 0 bar doesn't reach; it showed page colour under the bar's own (in Dark, #121212
+   under #161616). The bottom bar's background runs on below it (a skirt), so bar and strip are one
+   colour, as the top bar is with the area under the clock, and it slides that much further to hide. */
+.bottom-bar::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto 0;
+  height: var(--bar-skirt);
+  background: inherit;
+}
 .pt-safe-bar {
   padding-top: calc(env(safe-area-inset-top) * 1.25);
 }
@@ -648,10 +662,6 @@ body:has(.reader-shell) {
   --spring-ms: 500ms;
   /* UIKit's sheet / navigation curve */
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
-  /* the top bar's hide (2.0.4.13, see TOP_BAR_EXIT): steady through the clear 30% of its travel,
-     then out quickly; its fade starts as it reaches the blur under the clock */
-  --bar-exit: linear(0, 0.3 70%, 1);
-  --bar-exit-fade: linear(0, 0 62%, 1 92%, 1);
 }
 
 .settings-panel {

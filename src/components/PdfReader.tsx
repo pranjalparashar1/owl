@@ -397,6 +397,7 @@ const PdfReader = memo(
     const [textBox, setTextBox] = useState<TextBox | null | undefined>(undefined);
     const [outline, setOutline] = useState<OutlineItem[] | null>(null);
     const [viewport, setViewport] = useState<Size>({ w: 0, h: 0 });
+    const viewportRef = useRef<Size>({ w: 0, h: 0 });
     /** Safe-area insets left and right (the Dynamic Island side in landscape), from CSS env(). */
     const [insets, setInsets] = useState({ l: 0, r: 0 });
     const insetProbe = useRef<HTMLDivElement>(null);
@@ -537,11 +538,14 @@ const PdfReader = memo(
         const r = cs ? parseFloat(cs.paddingRight) || 0 : 0;
         setInsets((v) => (v.l === l && v.r === r ? v : { l, r }));
         const next = { w: el.clientWidth, h: el.clientHeight };
-        setViewport((v) => {
-          if (v.w === next.w && v.h === next.h) return v;
-          needsRestore.current = true;
-          return next;
-        });
+        const v = viewportRef.current;
+        if (v.w === next.w && v.h === next.h) return;
+        // set now, not in the state updater (which runs later, in render): any scroll the browser
+        // fires before the restore must not move the anchor
+        needsRestore.current = true;
+        flingDisarm.current();
+        viewportRef.current = next;
+        setViewport(next);
       };
       const ro = new ResizeObserver(measure);
       ro.observe(el);
@@ -639,7 +643,9 @@ const PdfReader = memo(
         while (last < numPages - 1 && tops[last + 1] < top + el.clientHeight * below) last++;
         const lo = first + 1;
         const hi = last + 1;
-        anchor.current = { page: current, frac };
+        // while a rotation or zoom waits for its restore, scroll positions belong to the old layout
+        // (or a clamp mid-rotation): keep the reading spot from before it (2.0.3.3)
+        if (!needsRestore.current) anchor.current = { page: current, frac };
         // the scheduler must rank by the new page now: settle pumps before React re-renders
         scheduler.current = current;
         scheduler.dir = dirRef.current;
@@ -704,6 +710,7 @@ const PdfReader = memo(
       if (focal) {
         const pageEl = pageRefs.current[focal.page - 1];
         if (pageEl) {
+          flingDisarm.current();
           el.scrollLeft = pageEl.offsetLeft + focal.fx * pageEl.offsetWidth - focal.mx;
           el.scrollTop = pageEl.offsetTop + focal.fy * pageEl.offsetHeight - focal.my;
           needsRestore.current = false;
@@ -715,6 +722,8 @@ const PdfReader = memo(
       needsRestore.current = false;
       const { page: p, frac } = anchor.current;
       const { tops, heights } = geoRef.current;
+      // Owl's own jump, not a fling: the fling cap must not glide on from it (2.0.3.3)
+      flingDisarm.current();
       el.scrollTop = padTop() + tops[p - 1] + frac * heights[p - 1];
       locate();
     }, [viewport, zoom, sizes, ready, locate, endPreview]);

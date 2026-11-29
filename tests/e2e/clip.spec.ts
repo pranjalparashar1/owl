@@ -1,7 +1,7 @@
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
-import { goToPage, importChronicle, openChronicle, openSettings, selectWord, showChrome } from './helpers';
+import { goToPage, importChronicle, openChronicle, openSettings, selectWord, showChrome, clipSelected } from './helpers';
 
 const loaded = (page: Page, re: RegExp) =>
   page.evaluate((src) => performance.getEntriesByType('resource').some((e) => new RegExp(src).test(e.name)), re.source);
@@ -27,9 +27,7 @@ async function pdfText(data: Buffer) {
 async function clipAcrossPages(page: Page) {
   await goToPage(page, 5);
   await selectWord(page, 'breakthrough', 5);
-  const clipBtn = page.getByRole('button', { name: 'Clip from selection' });
-  await expect(clipBtn).toBeVisible();
-  await clipBtn.dispatchEvent('pointerdown');
+  await clipSelected(page);
   // one tap from a selection goes straight to Export; Adjust opens the handles on the same range
   const sheet = page.getByRole('dialog', { name: 'Export p. 5' });
   await expect(sheet).toBeVisible();

@@ -11,6 +11,8 @@
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
   --color-tint: var(--tint);
+  --color-pill: var(--pill);
+  --color-pill-fg: var(--pill-fg);
   --font-chrome: var(--chrome-font);
   --color-chrome: var(--chrome);
   --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, Cambria, 'Times New Roman', serif;
@@ -30,6 +32,8 @@
   --chrome: #faf7f2;
   --reader-bg: #ffffff;
   --tint: var(--accent);
+  --pill: #1c1917;
+  --pill-fg: #faf7f2;
   --scrub-fill: var(--accent);
   --scrub-rest: rgb(28 25 23 / 0.14);
   --scrub-thumb: #ffffff;
@@ -48,6 +52,8 @@
   --chrome: #efe5cf;
   --reader-bg: #f4ecd8;
   --tint: var(--accent);
+  --pill: #3b2d1c;
+  --pill-fg: #fff8ec;
   --scrub-fill: var(--accent);
   --scrub-rest: rgb(59 45 28 / 0.16);
   --scrub-thumb: #fffaf0;
@@ -56,21 +62,27 @@
 }
 /* 2.0.2: Dark and Black are iOS's own dark palette. Amber on black read like a terminal, so the
    chrome is white-on-black like the system apps, and the one colour left is iOS's dark-mode blue,
-   for what's selected or active (blue never gets lost to red-green colour blindness). Sheets and
-   panels are iOS's elevated greys so they lift off the page, and the bar titles are SF Pro. */
+   for what's selected or active (blue never gets lost to red-green colour blindness). Bar titles
+   are SF Pro.
+   2.0.3: the white is warm (paper under a reading lamp, not a screen), and everything that floats
+   above the page (menus, panels, pills) is dark slate, one layer up per step: page #000, menu
+   #1b1e24, control inside it #272b33. Every colour comes from these tokens; nothing in the
+   components may assume the theme is light or dark (2.0.2's white pill icons on a white pill). */
 :root[data-theme='dark'],
 :root[data-theme='black'] {
-  --surface: #1c1c1e;
-  --surface-2: #2c2c2e;
-  --fg: #f5f5f7;
-  --muted: #98989f;
-  --line: rgb(84 84 88 / 0.6);
+  --surface: #1b1e24;
+  --surface-2: #272b33;
+  --fg: #f3ede3;
+  --muted: #a39d93;
+  --line: rgb(150 160 178 / 0.2);
   --accent: #0a84ff;
   --accent-fg: #ffffff;
-  --tint: #f5f5f7;
-  --scrub-fill: #f5f5f7;
-  --scrub-rest: rgb(235 235 245 / 0.22);
-  --scrub-thumb: #ffffff;
+  --tint: #f3ede3;
+  --pill: #272b33;
+  --pill-fg: #f3ede3;
+  --scrub-fill: #f3ede3;
+  --scrub-rest: rgb(243 237 227 / 0.2);
+  --scrub-thumb: #fbf7f0;
   --chrome-font: system-ui, -apple-system, 'SF Pro Display', 'Helvetica Neue', sans-serif;
   color-scheme: dark;
 }

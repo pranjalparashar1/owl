@@ -12,11 +12,11 @@ const MIN_PAGE_CHARS = 120;
  * Long-pressing a zoomed-out page makes iOS select all of it, paint it system blue and float
  * its Copy | Look Up | Translate bar over the middle of the page, where nothing else can be
  * tapped. When that happens, the native selection is swapped for Owl's own highlight (accent
- * tint, one rounded bar per line) and the Clip pill. Normal word and passage selections are
+ * tint, one rounded bar per line), which the top bar's Clip button clips (2.0.3; the Clip pill is gone). Normal word and passage selections are
  * left to iOS. The selection is read at touchend, before iOS shows its bar.
  *
  * The highlight has its own tiny store (audit M5), separate from the text selection that drives
- * Look up: the shell offers Clip while either is set, and Look up only for a real selection.
+ * Look up: Clip takes either, Look up only a real selection.
  *
  * Returns whether the highlight is showing and a ref holding its range, for Clip.
  */

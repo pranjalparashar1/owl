@@ -70,6 +70,7 @@ test('the title is centred and opens a chapters menu', async ({ page }) => {
   await openChronicle(page);
   await showChrome(page);
   const title = page.getByRole('button', { name: /Chapters$/ });
+  await expect(title).toHaveText('Chapter One'); // the chapter you're in, not the book (2.0.3)
   const box = (await title.boundingBox())!;
   const vw = await page.evaluate(() => innerWidth);
   expect(Math.abs(box.x + box.width / 2 - vw / 2)).toBeLessThan(4);
@@ -80,11 +81,14 @@ test('the title is centred and opens a chapters menu', async ({ page }) => {
   await menu.getByRole('menuitem', { name: /Chapter Three/ }).click();
   await expect(menu).toBeHidden();
   await expect.poll(() => currentPage(page)).toBe(5);
+  await showChrome(page);
+  await expect(title).toHaveText('Chapter Three');
 });
 
-test("a long-press that grabs the whole page becomes Owl's highlight, with Clip", async ({ page }) => {
+test("a long-press that grabs the whole page becomes Owl's highlight, which the bar's Clip clips", async ({ page }) => {
   await importChronicle(page);
   await openChronicle(page);
+  await showChrome(page); // a tap would put the highlight away, so the bar comes up first
   await expect(page.locator('.pdf-page[data-page="1"] .textLayer span').first()).toBeAttached();
   // what iOS does on a long-press over a zoomed-out page: finger down, whole page selected, finger up
   await page.evaluate(async () => {
@@ -104,9 +108,8 @@ test("a long-press that grabs the whole page becomes Owl's highlight, with Clip"
   });
   await expect(page.locator('.pdf-page[data-page="1"] .page-select > div').first()).toBeAttached();
   expect(await page.evaluate(() => getSelection()!.isCollapsed)).toBe(true);
-  const clip = page.getByRole('button', { name: 'Clip from selection' });
-  await expect(clip).toBeVisible();
-  await clip.dispatchEvent('pointerdown');
+  await expect(page.getByRole('button', { name: /^Look up/ })).toHaveCount(0); // no pills (2.0.3)
+  await page.getByRole('button', { name: 'Clip passage' }).click();
   await expect(page.getByRole('dialog', { name: /^Export / })).toBeVisible();
   await expect(page.locator('.page-select')).toHaveCount(0);
 });

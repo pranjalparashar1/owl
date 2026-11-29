@@ -1,7 +1,7 @@
 import { expect, test, type Download, type Locator, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
-import { goToPage, importChronicle, openChronicle, openSettings, showChrome } from './helpers';
+import { goToPage, importChronicle, openChronicle, openSettings, showChrome, clipSelected } from './helpers';
 
 // Set DUMP=/some/dir to keep every exported image for a visual check.
 const DUMP = process.env.DUMP;
@@ -89,7 +89,7 @@ test('a long selection offers Clip, straight to Export, and Save', async ({ page
   await openChronicle(page);
   await goToPage(page, 5);
   await selectSpan(page, 5, 'CUDA was launched', 'Launch thousands');
-  await page.getByRole('button', { name: 'Clip from selection' }).dispatchEvent('pointerdown');
+  await clipSelected(page);
   const sheet = page.getByRole('dialog', { name: 'Export p. 5' });
   await expect(sheet).toBeVisible();
   await expect(page.getByRole('toolbar', { name: 'Clip passage' })).toHaveCount(0); // no handles step
@@ -140,7 +140,7 @@ test('Original export: even margins despite a gutter rule; dark reader exports t
   await openChronicle(page);
   await goToPage(page, 8);
   await selectSpan(page, 8, 'The data centre', 'by the thousand');
-  await page.getByRole('button', { name: 'Clip from selection' }).dispatchEvent('pointerdown');
+  await clipSelected(page);
   const sheet = page.getByRole('dialog', { name: 'Export p. 8' });
   await sheet.getByRole('radio', { name: 'Original' }).click();
   await sheet.getByRole('radiogroup', { name: 'Image theme' }).getByRole('radio', { name: 'Light' }).click();
@@ -160,7 +160,7 @@ test('Original export: even margins despite a gutter rule; dark reader exports t
   await panel.getByRole('radio', { name: 'Dark' }).click();
   await page.keyboard.press('Escape');
   await selectSpan(page, 8, 'The data centre', 'by the thousand');
-  await page.getByRole('button', { name: 'Clip from selection' }).dispatchEvent('pointerdown');
+  await clipSelected(page);
   await expect(sheet.getByRole('radiogroup', { name: 'Image theme' }).getByRole('radio', { name: 'Black' })).toHaveAttribute(
     'aria-checked',
     'true',
@@ -173,7 +173,7 @@ test('Editorial card: re-set serif text on paper; tap a sentence to highlight it
   await openChronicle(page);
   await goToPage(page, 3);
   await selectSpan(page, 3, 'Chapter Two', 'argued for months');
-  await page.getByRole('button', { name: 'Clip from selection' }).dispatchEvent('pointerdown');
+  await clipSelected(page);
   const sheet = page.getByRole('dialog', { name: 'Export p. 3' });
   await sheet.getByRole('radiogroup', { name: 'Image theme' }).getByRole('radio', { name: 'Light' }).click();
   await sheet.getByRole('radio', { name: 'Editorial' }).click();
@@ -265,7 +265,7 @@ test('Clips vault: combine clips from far-apart pages into one Mini-PDF', async 
   ] as const) {
     await goToPage(page, n);
     await selectSpan(page, n, a, b);
-    await page.getByRole('button', { name: 'Clip from selection' }).dispatchEvent('pointerdown');
+    await clipSelected(page);
     const sheet = page.getByRole('dialog', { name: `Export p. ${n}` });
     await sheet.getByRole('button', { name: 'Save' }).click();
     await expect(sheet.getByRole('button', { name: 'Saved' })).toBeVisible();

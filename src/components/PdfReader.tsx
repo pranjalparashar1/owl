@@ -227,6 +227,8 @@ const BIAS_LATE = 50;
  * next settle started with a tile again, so the pages ahead never got a canvas and every scroll
  * showed the low-res previews (1.9.0). */
 const BIAS_DETAIL = 2.4;
+/** 2.0.3.7: right after a zoom the screen shows the old tile stretched; its redraw goes first. */
+const BIAS_DETAIL_ZOOM = -0.25;
 
 /**
  * The one gate to pdf.js: every call the reader makes goes through here (Learnings rule 1). One
@@ -422,6 +424,9 @@ const PdfReader = memo(
     const refreshDetailRef = useRef<() => void>(() => {});
     /** Tells the fling cap that the next scroll is Owl's own (a page jump, the arrow keys). */
     const flingDisarm = useRef<() => void>(() => {});
+    /** 2.0.3.7: where a zoom's own restore put the scroll box. Its scroll event isn't the reader
+     * scrolling, so it mustn't hold the queue (and the screen's sharp redraw) for SCROLL_IDLE_MS. */
+    const ownScroll = useRef<{ l: number; t: number } | null>(null);
     const zoomFocal = useRef<{ fx: number; fy: number; mx: number; my: number; page: number } | null>(null);
 
     // ---- lazy page sizes. The size table is the only thing that knows a page's size (audit M2): real
@@ -679,12 +684,13 @@ const PdfReader = memo(
       track.style.transformOrigin = `${el.scrollLeft + ox}px ${el.scrollTop + oy}px`;
     }, []);
     /** Sets the preview's scale (animated on the compositor when `ms`; `linear` for a pinch's
-     * frame-to-frame steps). One style write. */
-    const setPreview = useCallback((scale: number, ms = 0, linear = false) => {
+     * frame-to-frame steps), plus a shift on screen (`dx`, `dy`: where the layout will put it).
+     * One style write. */
+    const setPreview = useCallback((scale: number, ms = 0, linear = false, dx = 0, dy = 0) => {
       const track = trackRef.current;
       if (!track) return;
       track.style.transition = ms ? `transform ${ms}ms ${linear ? 'linear' : 'var(--ease-ios)'}` : 'none';
-      track.style.transform = `scale(${scale})`;
+      track.style.transform = dx || dy ? `translate(${dx}px, ${dy}px) scale(${scale})` : `scale(${scale})`;
     }, []);
     const endPreview = useCallback(() => {
       const track = trackRef.current;
@@ -714,6 +720,7 @@ const PdfReader = memo(
           flingDisarm.current();
           el.scrollLeft = pageEl.offsetLeft + focal.fx * pageEl.offsetWidth - focal.mx;
           el.scrollTop = pageEl.offsetTop + focal.fy * pageEl.offsetHeight - focal.my;
+          ownScroll.current = { l: el.scrollLeft, t: el.scrollTop };
           needsRestore.current = false;
           locate();
           return;
@@ -775,6 +782,9 @@ const PdfReader = memo(
         }
       };
       const onScroll = () => {
+        const own = ownScroll.current;
+        ownScroll.current = null;
+        if (own && own.l === el.scrollLeft && own.t === el.scrollTop) return;
         scheduler.scrolling = true;
         window.clearTimeout(idle);
         idle = window.setTimeout(settle, SCROLL_IDLE_MS);
@@ -990,10 +1000,10 @@ const PdfReader = memo(
     const zoomAnim = useRef<{ timer: number; done: () => void } | null>(null);
     /** Animates the preview to `scale` on the compositor, then calls `done` (once). */
     const animatePreview = useCallback(
-      (scale: number, done: () => void) => {
+      (scale: number, done: () => void, dx = 0, dy = 0) => {
         zoomAnim.current?.done();
         if (prefersReducedMotion()) return done();
-        setPreview(scale, ZOOM_ANIM_MS);
+        setPreview(scale, ZOOM_ANIM_MS, false, dx, dy);
         let fired = false;
         const finish = () => {
           if (fired) return;
@@ -1329,9 +1339,14 @@ const PdfReader = memo(
     // over the page canvas. A tile is redrawn only when the view leaves it, and dropped on any
     // zoom or theme change (its pixels would be wrong) or when its page leaves the screen.
     const details = useRef(
-      new Map<number, { key: string; canvas: HTMLCanvasElement; x0: number; y0: number; x1: number; y1: number }>(),
+      new Map<
+        number,
+        { key: string; scale: number; canvas: HTMLCanvasElement; x0: number; y0: number; x1: number; y1: number }
+      >(),
     );
     const detailGen = useRef(0);
+    /** A zoom just landed: the redraw of the screen's tile goes ahead of the page canvases. */
+    const detailUrgent = useRef(false);
     const live = useRef({ doc, theme, scaleOf, pool });
     live.current = { doc, theme, scaleOf, pool };
     const dropDetail = useCallback((n: number) => {
@@ -1346,11 +1361,31 @@ const PdfReader = memo(
       detailGen.current++;
       for (const n of [...details.current.keys()]) dropDetail(n);
     }, [dropDetail]);
+    /** 2.0.3.7: a zoom keeps the tiles, stretched to the new size like the page canvas under them,
+     * until they're redrawn. Dropping them fell back to the page canvas (2x, 2.2 MP cap) stretched
+     * to the new zoom: the text went blurry the moment the fingers lifted. */
+    const rescaleDetails = useCallback(() => {
+      detailGen.current++; // a tile being drawn at the old zoom is stale
+      const { scaleOf: sOf } = live.current;
+      for (const [n, d] of details.current) {
+        const k = sOf(n - 1) / d.scale;
+        if (!Number.isFinite(k) || Math.abs(k - 1) < 1e-6) continue;
+        d.x0 *= k;
+        d.x1 *= k;
+        d.y0 *= k;
+        d.y1 *= k;
+        d.scale *= k;
+        d.canvas.style.left = `${d.x0}px`;
+        d.canvas.style.top = `${d.y0}px`;
+        d.canvas.style.width = `${d.x1 - d.x0}px`;
+        d.canvas.style.height = `${d.y1 - d.y0}px`;
+      }
+    }, []);
     const refreshDetail = useCallback(() => {
       scheduler.request(
         'detail',
         pageRef.current,
-        BIAS_DETAIL,
+        detailUrgent.current ? BIAS_DETAIL_ZOOM : BIAS_DETAIL,
         async () => {
           const el = scrollerRef.current;
           const { doc: d } = live.current;
@@ -1418,7 +1453,7 @@ const PdfReader = memo(
               scale,
               dpr,
               t,
-              BIAS_DETAIL,
+              detailUrgent.current ? BIAS_DETAIL_ZOOM : BIAS_DETAIL,
               (task) => (scheduler.interrupt = () => task.cancel()),
               stale,
               crop,
@@ -1436,17 +1471,27 @@ const PdfReader = memo(
             canvas.style.height = `${y1 - y0}px`;
             box.insertBefore(canvas, box.querySelector(':scope > .textLayer'));
             dropDetail(n);
-            details.current.set(n, { key, canvas, x0, y0, x1, y1 });
+            details.current.set(n, { key, scale, canvas, x0, y0, x1, y1 });
           }
+          detailUrgent.current = false;
         },
         true,
       );
     }, [scheduler, dropDetail]);
-    // a zoom, rotation or theme change makes every tile wrong: drop them before the frame paints
+    // a theme change makes every tile wrong: drop them before the frame paints
     useLayoutEffect(() => {
       clearDetails();
       if (ready) refreshDetail();
-    }, [zoom, availW, theme, ready, clearDetails, refreshDetail]);
+    }, [theme, ready, clearDetails, refreshDetail]);
+    // a zoom or rotation: stretch them until they're redrawn, and redraw the screen's first
+    const zoomSeen = useRef({ zoom, availW });
+    useLayoutEffect(() => {
+      if (zoomSeen.current.zoom === zoom && zoomSeen.current.availW === availW) return;
+      zoomSeen.current = { zoom, availW };
+      rescaleDetails();
+      detailUrgent.current = true;
+      if (ready) refreshDetail();
+    }, [zoom, availW, ready, rescaleDetails, refreshDetail]);
     useEffect(() => () => clearDetails(), [doc, clearDetails]);
     // a page that goes live after the reader stopped (a long jump waits on its real size)
     useEffect(() => {
@@ -1495,6 +1540,42 @@ const PdfReader = memo(
       return () => window.removeEventListener('keydown', onKey);
     }, [next, prev]);
 
+    /** 2.0.3.7: where the page lands once a pinch to `r` × the zoom is laid out, as a shift from
+     * where the preview has it. The preview scales around the fingers; the layout then centres the
+     * text column at the default zoom and keeps the page's edges inside the scroll range. The
+     * spring back used to stop at the fingers and the layout moved the page after it (a sideways
+     * jump of up to a dozen px as the fingers lifted); now it springs to where the page lands. */
+    const landing = useRef<(r: number) => { dx: number; dy: number }>(() => ({ dx: 0, dy: 0 }));
+    landing.current = (r: number) => {
+      const el = scrollerRef.current;
+      const track = trackRef.current;
+      const pageEl = pageRefs.current[pageRef.current - 1];
+      if (!el || !track || !pageEl || !numPages) return { dx: 0, dy: 0 };
+      const [ox, oy] = track.style.transformOrigin.split(' ').map((v) => parseFloat(v) || 0);
+      const toDefault = zoom * r <= fitZoom * 1.001;
+      const vw = el.clientWidth;
+      const vh = el.clientHeight;
+      // the page on screen in the preview
+      const pw = pageEl.offsetWidth * r;
+      const pl = ox + r * (pageEl.offsetLeft - ox) - el.scrollLeft;
+      const pt = oy + r * (pageEl.offsetTop - oy) - el.scrollTop;
+      let left: number;
+      if (toDefault && fitZoom > 1 && textBox) left = safeMid - ((textBox.x0 + textBox.x1) / 2) * pw;
+      else {
+        const tw = Math.max(vw, geo.maxW * r + PAD * 2 + sideInsets);
+        const at = PAD + insets.l + (tw - PAD * 2 - sideInsets - pw) / 2; // centred in the track
+        left = at - Math.min(Math.max(0, at - pl), Math.max(0, tw - vw));
+      }
+      const { tops } = geo;
+      const p = pageRef.current - 1;
+      const cs = getComputedStyle(track);
+      const padT = parseFloat(cs.paddingTop) || 0;
+      const at = padT + (tops[p] - p * GAP) * r + p * GAP;
+      const total = padT + (tops[numPages] - numPages * GAP) * r + numPages * GAP + (parseFloat(cs.paddingBottom) || 0);
+      const top = at - Math.min(Math.max(0, at - pt), Math.max(0, total - vh));
+      return { dx: Math.round(left - pl), dy: Math.round(top - pt) };
+    };
+
     // ---- pinch to zoom. While the fingers move, the only work per touch event is one transform on
     // the track (a compositor-only change, see beginPreview; the render queue is held so pdf.js
     // never draws mid-gesture). Past the limits it rubber-bands; on release it springs back on the
@@ -1505,6 +1586,8 @@ const PdfReader = memo(
       let scale = 1;
       let frame = 0;
       let painted = 0;
+      let stepEnd = 0; // when the last step's glide finishes
+      let shown = 1; // the scale the last step glides to
       const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
       const bounds = () => {
         const z = zoomRef.current;
@@ -1518,6 +1601,7 @@ const PdfReader = memo(
         const rect = el.getBoundingClientRect();
         pinch = { dist: dist(e.touches) || 1, mx, my };
         scale = 1;
+        shown = 1;
         painted = 0;
         scheduler.held = true;
         beginPreview(mx - rect.left, my - rect.top);
@@ -1533,6 +1617,8 @@ const PdfReader = memo(
         if (!pinch) return;
         const dt = painted ? Math.min(34, Math.max(8, t - painted)) : 0;
         painted = t;
+        stepEnd = performance.now() + dt;
+        shown = scale;
         setPreview(scale, dt, true);
       };
       const onMove = (e: TouchEvent) => {
@@ -1565,8 +1651,29 @@ const PdfReader = memo(
           release();
           zoomAt(zoomRef.current * end, mx, my); // the transform is cleared in the layout effect
         };
-        if (Math.abs(end - scale) > 1e-3) animatePreview(end, commit);
-        else commit();
+        const { dx, dy } = landing.current(end);
+        if (Math.abs(end - scale) > 1e-3 || dx || dy) return animatePreview(end, commit, dx, dy);
+        if (Math.abs(end - shown) > 1e-4) {
+          // the last move hadn't been painted yet: one more short step, not a snap at the layout
+          stepEnd = performance.now() + 16;
+          setPreview(end, 16, true);
+        }
+        // let the last step's glide finish first (it starts a frame after it's written), or the
+        // layout snaps over what's left of it
+        const track = trackRef.current;
+        if (!track || stepEnd - performance.now() < -50) return commit();
+        let fired = false;
+        const finish = () => {
+          if (fired) return;
+          fired = true;
+          track.removeEventListener('transitionend', finish);
+          window.clearTimeout(zoomAnim.current?.timer);
+          zoomAnim.current = null;
+          commit();
+        };
+        track.addEventListener('transitionend', finish);
+        const wait = Math.max(0, stepEnd - performance.now()) + 50;
+        zoomAnim.current = { timer: window.setTimeout(finish, wait), done: finish };
       };
       const stopGesture = (e: Event) => e.preventDefault();
       el.addEventListener('touchstart', onStart, { passive: true });

@@ -1,10 +1,12 @@
 name: CI
 
-# Lint, typecheck, build and the Playwright suite on every pull request (and on main).
+# How much a PR is checked follows its version bump (package.json against main):
+#   2.0.3-8 → 2.0.3-9  patch fix   build only (npm run build: tsc + vite), about 30 s
+#   2.0.3   → 2.0.4    small fix   + lint, formatting and the @smoke e2e tests, about 1 min
+#   2.0     → 2.1      feature     + the full Playwright suite
+# Main is not re-tested: a merge goes straight to deploy-pages.yml.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -15,24 +17,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  gate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      OWL_PREBUILT: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the PR's merge commit and main, to compare versions
+      - name: Pick the tier from the version bump
+        id: tier
+        run: |
+          v() { git show "$1:package.json" | node -e 'const v=JSON.parse(require("fs").readFileSync(0)).version; console.log(v.split(/[.-]/).join(" "))'; }
+          read -r a1 b1 c1 _ <<< "$(v HEAD^1 2>/dev/null || v HEAD)"
+          read -r a2 b2 c2 _ <<< "$(v HEAD)"
+          if [ "${{ github.event_name }}" != pull_request ] || [ "$a1.$b1" != "$a2.$b2" ]; then tier=full
+          elif [ "$c1" != "$c2" ]; then tier=smoke
+          else tier=build; fi
+          echo "tier=$tier" >> "$GITHUB_OUTPUT"
+          echo "### Tier: $tier ($a1.$b1.$c1 → $a2.$b2.$c2)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Lint, typecheck, formatting
-        run: npm run check
-      - name: Build
+      - name: Build (typecheck + vite)
         run: npm run build
+      - name: Lint and formatting
+        if: steps.tier.outputs.tier != 'build'
+        run: npx eslint . && npx prettier --check .
       - name: Install Chromium for Playwright
+        if: steps.tier.outputs.tier != 'build'
         run: npx playwright install --with-deps chromium
-      - name: End-to-end tests (iPhone 14 emulation)
-        run: npm run test:e2e
+      - name: Smoke tests
+        if: steps.tier.outputs.tier == 'smoke'
+        run: npx playwright test --grep @smoke
+      - name: Full end-to-end suite (iPhone 14 emulation)
+        if: steps.tier.outputs.tier == 'full'
+        run: npx playwright test
       - name: Upload test results on failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -215,7 +215,7 @@ test('Dark: a full-page scan inverts like text instead of staying white', async 
   await expect.poll(async () => (await pixels(page, 2, [[0.02, 0.02]]))?.[0][0] ?? 255).toBeLessThan(60);
 });
 
-test('Black theme makes the chrome pure black and is remembered', async ({ page }) => {
+test('Black theme makes the chrome pure black and is remembered', { tag: '@smoke' }, async ({ page }) => {
   await openFigures(page);
   await setTheme(page, 'Black');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');

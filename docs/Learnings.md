@@ -53,6 +53,11 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     lands, redraw the screen first, and spring back to where the layout will put the page, so
     nothing blurs or jumps as the fingers lift (S16).
 21. **The theme is on the page before the first paint** (inline script), never set by React (R21).
+22. **Checks scale with the version bump** (2.0.3.9, pranjal). The 4th digit (2.0.3.8 → 2.0.3.9) is a
+    small visual fix: CI only builds, the agent runs no local e2e, no bench, one before/after
+    screenshot at most, a Learnings row only for a new rule. The 3rd digit (2.0.3 → 2.0.4) adds lint
+    and the `@smoke` tests. The 2nd digit (2.0 → 2.1) runs the full suite, benches and screenshots.
+    Rendering or perf work gets its bench whatever the digit. pranjal tests on the phone (P12).
 
 ## 1. Scrolling, paging and zoom stutters
 
@@ -166,6 +171,7 @@ so every lookup test uses route mocks; real API behaviour is checked on the phon
 | P9  | Auto-merge refused                        | Disabled on the repo                                                                                     | Wait for CI, then merge via the API, and only after the user says "Merge"                          |
 | P10 | Playwright couldn't find the browser      | A newer `@playwright/test` than the preinstalled Chromium                                                | Pin `@playwright/test` 1.63.0                                                                      |
 | P11 | `tsconfig.tsbuildinfo` committed          | Build output in git                                                                                      | Ignored since 1.8.4                                                                                |
+| P12 | A patch took 15–43 min from ask to live   | Agent ritual 11–32 min (3.2 min per local e2e run), PR CI 4.5 min (90 e2e tests), then deploy ~1 min     | Tiered checks (rule 22): a 4th-digit PR's CI is the build alone; main isn't re-tested after merge  |
 
 ## 7. What only an iPhone can tell you
 

@@ -13,6 +13,8 @@
   --color-tint: var(--tint);
   --color-pill: var(--pill);
   --color-pill-fg: var(--pill-fg);
+  --color-cta: var(--cta);
+  --color-cta-fg: var(--cta-fg);
   --color-chrome: var(--chrome);
   --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, Cambria, 'Times New Roman', serif;
   --font-sans: system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
@@ -33,6 +35,8 @@
   --tint: var(--accent);
   --pill: #1c1917;
   --pill-fg: #faf7f2;
+  --cta: #a3317f; /* the one button that asks (Update) and its tick: Owl's magenta */
+  --cta-fg: #ffffff;
   --scrub-fill: var(--accent);
   --scrub-rest: rgb(28 25 23 / 0.14);
   --scrub-thumb: #ffffff;
@@ -52,6 +56,8 @@
   --tint: var(--accent);
   --pill: #3b2d1c;
   --pill-fg: #fff8ec;
+  --cta: #94306f;
+  --cta-fg: #ffffff;
   --scrub-fill: var(--accent);
   --scrub-rest: rgb(59 45 28 / 0.16);
   --scrub-thumb: #fffaf0;
@@ -79,6 +85,8 @@
      and Sepia keep their ink pill. */
   --pill: #c0459b;
   --pill-fg: #ffffff;
+  --cta: #c0459b;
+  --cta-fg: #ffffff;
   --scrub-fill: #f3ede3;
   --scrub-rest: rgb(243 237 227 / 0.2);
   --scrub-thumb: #fbf7f0;
@@ -425,12 +433,91 @@ body:has(.reader-shell) {
   animation: shimmer 1.2s ease-in-out infinite;
   border-radius: 6px;
 }
+
+/* 2.0.3.7: Update. The button folds away and a round tick grows in its place, drawn by a sliding
+   window (Kiron's reset quiz); then the updating screen fades in, the app reloads under it, and
+   the new version paints the same screen first and fades it away. Transform and opacity only. */
+.update-toast {
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.35);
+}
+.update-fold {
+  animation: update-fold 0.26s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+.update-tick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border-radius: 50%;
+  background: var(--cta);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.4);
+  animation: update-grow 0.42s cubic-bezier(0.3, 1.45, 0.5, 1) 0.14s forwards;
+}
+.update-tick-window {
+  display: block;
+  width: 18px;
+  height: 18px;
+  overflow: hidden;
+  transform: translateX(-100%);
+  animation: update-slide 0.3s cubic-bezier(0.3, 0.7, 0.4, 1) 0.3s forwards;
+}
+.update-tick svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--cta-fg);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: translateX(100%);
+  animation: update-slide 0.3s cubic-bezier(0.3, 0.7, 0.4, 1) 0.3s forwards;
+}
+.update-curtain-in {
+  animation: fade-in 0.22s var(--ease-ios) both;
+}
+.update-curtain-out {
+  animation: update-out 0.32s var(--ease-ios) forwards;
+  pointer-events: none;
+}
+@keyframes update-fold {
+  to {
+    opacity: 0;
+    transform: scale(0.16, 0.9);
+  }
+}
+@keyframes update-grow {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes update-slide {
+  to {
+    transform: none;
+  }
+}
+@keyframes update-out {
+  to {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
+  }
+  /* a 1 ms pulse on repeat would flicker: hold the skeleton still */
+  .skeleton {
+    animation: none !important;
   }
 }
 

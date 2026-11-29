@@ -12,6 +12,16 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Owl</title>
+    <script>
+      // 2.0.3.7: the theme before the first paint. React set it after, so every launch and every
+      // update's reload painted one frame without the theme's colours (a white flash in Black).
+      try {
+        var t = JSON.parse(localStorage.getItem('owl.settings.v1') || '{}').theme;
+        document.documentElement.dataset.theme = ['light', 'sepia', 'dark', 'black'].indexOf(t) < 0 ? 'light' : t;
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,32 +1,153 @@
-import { useState } from 'react';
-import { applyUpdate, dismissUpdate, useUpdateAvailable } from '../lib/pwaUpdate';
-import { CloseIcon } from './icons';
+import { useEffect, useState } from 'react';
+import { applyUpdate, dismissUpdate, takeUpdateArrival, useUpdateAvailable, type UpdateScreen } from '../lib/pwaUpdate';
+import { CloseIcon, OwlMark } from './icons';
+import { prefersReducedMotion } from '../hooks/useFocusTrap';
 
-/** "New version available — Update", below the top bar so it never covers the scrubber or the pill. */
+/** 2.0.3.7: after Update, the tick grows and draws (Kiron's reset quiz), then the screen fades to
+ * the updating screen and the app reloads under it. */
+const TICK_MS = 700;
+const CURTAIN_IN_MS = 220;
+/** After the reload, the skeleton pulses this long before the real screen shows through. */
+const ARRIVE_HOLD_MS = 800;
+const CURTAIN_OUT_MS = 320;
+
+/** Read once, as the app starts: an update just reloaded it. */
+const ARRIVAL = takeUpdateArrival();
+
+const screenNow = (): UpdateScreen => (/^#\/book\//.test(location.hash) ? 'reader' : 'library');
+
+/** "New version · Update", a compact pill below the top bar, clear of the scrubber and the Look up pill. */
 export default function UpdateToast() {
   const available = useUpdateAvailable();
-  const [updating, setUpdating] = useState(false);
-  if (!available) return null;
+  const [phase, setPhase] = useState<'ask' | 'done' | 'curtain'>('ask');
+  const [screen, setScreen] = useState<UpdateScreen>('library');
+
+  useEffect(() => {
+    if (phase === 'done') {
+      const t = window.setTimeout(() => setPhase('curtain'), prefersReducedMotion() ? 250 : TICK_MS);
+      return () => window.clearTimeout(t);
+    }
+  }, [phase]);
+
+  return (
+    <>
+      {available && phase !== 'curtain' && (
+        <div
+          role="status"
+          className="update-toast animate-pill-in fixed left-1/2 z-[70] flex w-max -translate-x-1/2 items-center gap-1 rounded-full bg-surface py-1.5 pr-1.5 pl-4 text-[14px] text-fg ring-1 ring-line"
+          style={{ top: 'calc(env(safe-area-inset-top) * 1.25 + 60px)' }}
+        >
+          <span className="mr-2">New version</span>
+          <span className="relative flex items-center">
+            <button
+              onClick={() => {
+                setScreen(screenNow());
+                setPhase('done');
+              }}
+              disabled={phase !== 'ask'}
+              className={`rounded-full bg-cta px-3.5 py-1.5 text-[14px] font-semibold text-cta-fg${phase === 'done' ? ' update-fold' : ''}`}
+            >
+              Update
+            </button>
+            {phase === 'done' && <UpdateTick />}
+          </span>
+          <button
+            onClick={dismissUpdate}
+            disabled={phase !== 'ask'}
+            className={`rounded-full p-1.5 text-muted${phase === 'done' ? ' opacity-0' : ''}`}
+            aria-label="Dismiss update"
+          >
+            <CloseIcon size={16} />
+          </button>
+        </div>
+      )}
+      {phase === 'curtain' && <UpdateCurtain screen={screen} onShown={() => applyUpdate(screen)} />}
+      <ArrivalCurtain />
+    </>
+  );
+}
+
+/** A round tick that grows where the button was; the tick is drawn by a sliding window (two
+ * opposite translates), so only transform and opacity move. */
+function UpdateTick() {
+  return (
+    <span className="update-tick" role="img" aria-label="Updating">
+      <span className="update-tick-window">
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <path d="M4.5 12.5l5 5L19.5 7" />
+        </svg>
+      </span>
+    </span>
+  );
+}
+
+/** The updating screen: fades in over the app, then the update reloads under it. */
+function UpdateCurtain({ screen, onShown }: { screen: UpdateScreen; onShown: () => void }) {
+  useEffect(() => {
+    const t = window.setTimeout(onShown, prefersReducedMotion() ? 0 : CURTAIN_IN_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, []);
+  return <Skeleton screen={screen} className="update-curtain-in" />;
+}
+
+/** After the reload: the same screen, painted first, pulses for a moment, then fades away. */
+function ArrivalCurtain() {
+  const [state, setState] = useState<'hold' | 'out' | 'gone'>(ARRIVAL ? 'hold' : 'gone');
+  useEffect(() => {
+    if (state === 'gone') return;
+    const reduce = prefersReducedMotion();
+    const t =
+      state === 'hold'
+        ? window.setTimeout(() => setState('out'), reduce ? 200 : ARRIVE_HOLD_MS)
+        : window.setTimeout(() => setState('gone'), reduce ? 0 : CURTAIN_OUT_MS);
+    return () => window.clearTimeout(t);
+  }, [state]);
+  if (state === 'gone' || !ARRIVAL) return null;
+  return <Skeleton screen={ARRIVAL} className={state === 'out' ? 'update-curtain-out' : undefined} />;
+}
+
+/** A pulsing outline of the screen being loaded: the library's shelf, or a page of the book. */
+function Skeleton({ screen, className }: { screen: UpdateScreen; className?: string }) {
   return (
     <div
       role="status"
-      className="animate-pill-in fixed inset-x-3 z-[70] mx-auto flex max-w-sm items-center gap-3 rounded-2xl bg-fg py-2 pr-2 pl-4 text-[14px] text-bg shadow-[0_10px_30px_-6px_rgb(0_0_0/0.45)]"
-      style={{ top: 'calc(env(safe-area-inset-top) * 1.25 + 60px)' }}
+      aria-label="Updating Owl"
+      className={`update-curtain fixed inset-0 z-[80] overflow-hidden ${screen === 'reader' ? 'bg-[var(--reader-bg)]' : 'bg-bg'} ${className ?? ''}`}
     >
-      <span className="flex-1">New version available</span>
-      <button
-        onClick={() => {
-          setUpdating(true);
-          applyUpdate();
-        }}
-        disabled={updating}
-        className="rounded-full bg-accent px-3.5 py-1.5 text-[14px] font-semibold text-accent-fg disabled:opacity-70"
-      >
-        {updating ? 'Updating…' : 'Update'}
-      </button>
-      <button onClick={dismissUpdate} className="rounded-full p-1.5 opacity-75 hover:opacity-100" aria-label="Dismiss update">
-        <CloseIcon size={16} />
-      </button>
+      {screen === 'library' ? (
+        <>
+          <div className="pt-safe-bar border-b border-line bg-chrome">
+            <div className="px-safe mx-auto flex h-14 max-w-5xl items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <OwlMark size={28} />
+                <span className="font-serif text-[21px] font-semibold tracking-tight">Owl</span>
+              </div>
+              <div className="skeleton h-9 w-[118px] rounded-full!" />
+            </div>
+          </div>
+          <div className="px-safe mx-auto max-w-5xl pt-5">
+            <div className="skeleton mb-3 h-3.5 w-16" />
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
+              {Array.from({ length: 6 }, (_, i) => (
+                <div key={i}>
+                  <div className="skeleton aspect-[2/3] rounded-md!" />
+                  <div className="skeleton mt-2 h-3.5 w-4/5" />
+                  <div className="skeleton mt-1.5 h-3 w-1/2" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="px-safe mx-auto max-w-xl pt-[calc(env(safe-area-inset-top)*1.25+28px)]">
+          <div className="px-6">
+            {Array.from({ length: 18 }, (_, i) => (
+              <div key={i} className="skeleton mb-3.5 h-3" style={{ width: i % 6 === 5 ? '58%' : '100%' }} />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

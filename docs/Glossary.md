@@ -34,7 +34,7 @@ at the end).
 | Reader          | The whole reading screen                                                            | `ReaderShell`, `.reader-shell` (`src/components/ReaderShell.tsx`)             |
 | Page column     | The scrolling pages                                                                 | `PdfReader` (`PdfReader.tsx`): `.pdf-scroller` › `.pdf-track` › `.pdf-page`   |
 | Page            | One PDF page: its picture, sharp tiles and invisible text                           | `PdfPage`, `.pdf-page`, `.pdf-canvas`, `.pdf-detail`, `.textLayer`            |
-| Table           | The background the pages lie on. Zoomed in, it shows only as the gaps between pages | `--reader-bg` behind `.pdf-scroller`; `.pdf-zoomed`, `.pdf-wide` (2.0.6)      |
+| Table           | The background the pages lie on. Zoomed in, it shows only as the gaps between pages | `--reader-bg` behind `.pdf-scroller`; the track's side padding                |
 | Page preview    | The low-res picture a page shows until its sharp version is drawn                   | `lib/previews.ts`, the page box's background                                  |
 | Ghost pages     | Stand-in pages drawn during a very fast fling                                       | `GhostColumn`, `.pdf-ghosts`, `.pdf-ghost`                                    |
 | Clock band      | The page-coloured strip behind the iPhone clock                                     | `.clock-band`                                                                 |

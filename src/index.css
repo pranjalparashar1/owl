@@ -306,16 +306,6 @@ button {
   overflow: auto;
   overscroll-behavior: contain;
 }
-/* 2.0.6: zoomed in, a pan stops at the page: no rubber band past the edges, and no side padding
-   once the pages are wider than the screen (PdfReader's `wide`), so the background only shows as
-   the gaps between pages. */
-.pdf-zoomed {
-  overscroll-behavior: none;
-}
-.pdf-track.pdf-wide {
-  padding-left: 0;
-  padding-right: 0;
-}
 .pdf-track {
   position: relative;
   display: flex;

@@ -164,14 +164,16 @@ for (const theme of ['Light', 'Sepia', 'Dark', 'Black']) {
   });
 }
 
-test('Black: page ink and chrome are warm white, menus are slate above the black (2.0.3)', async ({ page }) => {
+test('Black: chrome is warm white but page ink stays neutral white; menus are slate above the black (2.0.3.1)', async ({
+  page,
+}) => {
   await openFigures(page);
   await setTheme(page, 'Black');
   await showChrome(page);
   const back = page.getByRole('button', { name: 'Back to Library' });
   const [r, , b] = (await back.evaluate((el) => getComputedStyle(el).color)).match(/\d+/g)!.map(Number);
   expect(r).toBeGreaterThan(b + 10); // warm: more red than blue
-  // the title line "Figures" on page 1 is ink; its brightest pixel is warm too. Wait for the
+  // the title line "Figures" on page 1 is ink: neutral white, not warm (2.0.3.1). Wait for the
   // Black canvas first: right after the switch page 1 may still be the white Light render.
   await expect.poll(async () => (await pixels(page, 1, [PAGE]))?.[0][0]).toBe(0);
   // mean colour of the bright pixels of the bold "Figures" heading (x 40–120, y 36–54 of 420×595 pt)
@@ -196,7 +198,7 @@ test('Black: page ink and chrome are warm white, menus are slate above the black
     return n ? sum.map((v) => v / n) : [0, 0, 0];
   });
   expect(ink[0]).toBeGreaterThan(150); // found the heading
-  expect(ink[0]).toBeGreaterThan(ink[2] + 12);
+  expect(Math.abs(ink[0] - ink[2])).toBeLessThan(6);
   const panel = await openSettings(page);
   const bg = (await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/\d+/g)!.map(Number);
   expect(bg[2]).toBeGreaterThan(bg[0]); // slate: a touch of blue

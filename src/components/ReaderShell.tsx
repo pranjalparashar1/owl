@@ -286,6 +286,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         </div>
       )}
 
+      {/* page-colour band behind the clock, so iOS's edge blur has nothing to smear (2.0.3.5) */}
+      <div className="status-shield" aria-hidden />
+
       {/* top bar */}
       <header
         className={`${barBase} pt-safe-bar top-0 border-b`}

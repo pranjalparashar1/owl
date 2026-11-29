@@ -14,9 +14,6 @@ export const PAGE_BG: Record<ReaderTheme, string> = {
   black: '#000000',
 };
 
-/** Multiplied over Black pages so their white ink is warm. */
-const BLACK_INK_WARMTH = '#fff4e4';
-
 /** A page bitmap: a canvas on the main thread, an OffscreenCanvas in a render worker (2.0). */
 export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -43,8 +40,8 @@ export const isInverted = (theme: ReaderTheme) => theme === 'dark' || theme === 
  * but a photo with only its lightness flipped still reads as a negative, so `images` (where
  * the page painted raster images, in canvas pixels; see `pageImages.ts`) are copied back from
  * the untinted render, slightly dimmed, unless they look like a scan or a white-background
- * figure, which invert with the page. Black is the same with a pure #000 page for OLED and
- * warm white ink.
+ * figure, which invert with the page. Black is the same with a pure #000 page for OLED. Page
+ * ink stays neutral white: warm white is for the chrome only (2.0.3.1).
  * Sepia multiplies by the paper colour. Every step is a GPU canvas op, no `ctx.filter`. Photo or
  * figure is usually already decided from the image's own pixels (`pageImages.ts`); otherwise a
  * 32×32 sample of the render decides.
@@ -82,12 +79,6 @@ export function tintCanvas<C extends AnyCanvas>(canvas: C, theme: ReaderTheme, i
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'hue';
   ctx.drawImage(canvas, 0, 0); // original hue, inverted lightness
-  if (theme === 'black') {
-    // 2.0.3: warm white ink, like the chrome (#e0e0e0 → #e0d6c8); black stays #000 for OLED
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = BLACK_INK_WARMTH;
-    ctx.fillRect(0, 0, w, h);
-  }
   ctx.globalCompositeOperation = 'source-over';
 
   // photos: the original pixels, dimmed a little so they don't glare against the dark page

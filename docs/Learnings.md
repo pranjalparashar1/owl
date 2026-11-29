@@ -53,11 +53,16 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     lands, redraw the screen first, and spring back to where the layout will put the page, so
     nothing blurs or jumps as the fingers lift (S16).
 21. **The theme is on the page before the first paint** (inline script), never set by React (R21).
-22. **Checks scale with the version bump** (2.0.3.9, pranjal). The 4th digit (2.0.3.8 → 2.0.3.9) is a
-    small visual fix: CI only builds, the agent runs no local e2e, no bench, one before/after
-    screenshot at most, a Learnings row only for a new rule. The 3rd digit (2.0.3 → 2.0.4) adds lint
-    and the `@smoke` tests. The 2nd digit (2.0 → 2.1) runs the full suite, benches and screenshots.
-    Rendering or perf work gets its bench whatever the digit. pranjal tests on the phone (P12).
+22. **Testing and PRs scale with the version bump** (pranjal, 2.0.3.9). Owl has one main user, no
+    sensitive data and no payments, so speed wins below a minor bump:
+    - **Patch and 3rd digit** (2.0.1.5 → 2.0.1.6, 2.0.1 → 2.0.2): commit straight to `main`, no PR,
+      0–10% testing (at most the spec for what changed). Deploy runs `npm run build` (tsc + vite)
+      first, so a broken build never publishes. pranjal tests on the phone.
+    - **Minor** (2.1 → 2.2): a PR with basic checks (build, lint, `@smoke`).
+    - **Major** (2.x → 3.0): a PR with the full suite, benches, screenshots and a device pass.
+    - **Always a PR with build + smoke**, whatever the digit: IndexedDB schema or upgrades (rule 11) and
+      the service worker / update flow. A bad one can wipe the library or strand the Home Screen app.
+    - A bad direct push is fixed forward or reverted on `main` (P12).
 
 ## 1. Scrolling, paging and zoom stutters
 
@@ -171,7 +176,7 @@ so every lookup test uses route mocks; real API behaviour is checked on the phon
 | P9  | Auto-merge refused                        | Disabled on the repo                                                                                     | Wait for CI, then merge via the API, and only after the user says "Merge"                          |
 | P10 | Playwright couldn't find the browser      | A newer `@playwright/test` than the preinstalled Chromium                                                | Pin `@playwright/test` 1.63.0                                                                      |
 | P11 | `tsconfig.tsbuildinfo` committed          | Build output in git                                                                                      | Ignored since 1.8.4                                                                                |
-| P12 | A patch took 15–43 min from ask to live   | Agent ritual 11–32 min (3.2 min per local e2e run), PR CI 4.5 min (90 e2e tests), then deploy ~1 min     | Tiered checks (rule 22): a 4th-digit PR's CI is the build alone; main isn't re-tested after merge  |
+| P12 | A patch took 15–43 min from ask to live   | Agent ritual 11–32 min (3.2 min per local e2e run), PR CI 4.5 min (90 e2e tests), then deploy ~1 min     | Rule 22: patches and 3rd-digit bumps go straight to main; the deploy's build is the only gate      |
 
 ## 7. What only an iPhone can tell you
 

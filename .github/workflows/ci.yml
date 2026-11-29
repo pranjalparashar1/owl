@@ -1,10 +1,9 @@
 name: CI
 
-# How much a PR is checked follows its version bump (package.json against main):
-#   2.0.3-8 → 2.0.3-9  patch fix   build only (npm run build: tsc + vite), about 30 s
-#   2.0.3   → 2.0.4    small fix   + lint, formatting and the @smoke e2e tests, about 1 min
-#   2.0     → 2.1      feature     + the full Playwright suite
-# Main is not re-tested: a merge goes straight to deploy-pages.yml.
+# PRs are for minor and major bumps, and for IndexedDB or service-worker changes (Learnings rule 22);
+# patch and 3rd-digit versions go straight to main and only have to build (deploy-pages.yml).
+#   major bump (2.x → 3.0) or a manual run   build, lint, formatting, the full Playwright suite
+#   anything else                            build, lint, formatting, the @smoke e2e tests (~1 min)
 on:
   pull_request:
   workflow_dispatch:
@@ -30,13 +29,11 @@ jobs:
         id: tier
         run: |
           v() { git show "$1:package.json" | node -e 'const v=JSON.parse(require("fs").readFileSync(0)).version; console.log(v.split(/[.-]/).join(" "))'; }
-          read -r a1 b1 c1 _ <<< "$(v HEAD^1 2>/dev/null || v HEAD)"
-          read -r a2 b2 c2 _ <<< "$(v HEAD)"
-          if [ "${{ github.event_name }}" != pull_request ] || [ "$a1.$b1" != "$a2.$b2" ]; then tier=full
-          elif [ "$c1" != "$c2" ]; then tier=smoke
-          else tier=build; fi
+          read -r a1 b1 _ <<< "$(v HEAD^1 2>/dev/null || v HEAD)"
+          read -r a2 b2 _ <<< "$(v HEAD)"
+          if [ "${{ github.event_name }}" != pull_request ] || [ "$a1" != "$a2" ]; then tier=full; else tier=smoke; fi
           echo "tier=$tier" >> "$GITHUB_OUTPUT"
-          echo "### Tier: $tier ($a1.$b1.$c1 → $a2.$b2.$c2)" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Tier: $tier ($a1.$b1 → $a2.$b2)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -81,7 +81,7 @@ export default function ReaderSettings({ open, settings, zoom, onTheme, pendingT
               }`}
               style={{ background: t.swatch, color: t.ink }}
             >
-              <span className="font-serif text-[18px] leading-none">Aa</span>
+              <span className="text-[18px] leading-none">Aa</span>
             </button>
           ))}
         </div>

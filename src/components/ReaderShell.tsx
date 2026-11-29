@@ -275,7 +275,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const barBase = 'fixed inset-x-0 z-30 border-line bg-chrome will-change-transform';
 
   return (
-    <div className="h-dvh-safe relative w-full overflow-hidden" style={{ background: 'var(--reader-bg)' }}>
+    <div className="reader-shell fixed inset-0 overflow-hidden" style={{ background: 'var(--reader-bg)' }}>
       <div className="absolute inset-0">
         <Suspense fallback={null}>{readerProps && <PdfReader ref={readerRef} {...readerProps} />}</Suspense>
       </div>
@@ -285,9 +285,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
           <ErrorScreen title="Couldn't open this book" message={error} onBack={onBack} />
         </div>
       )}
-
-      {/* solid band under the status bar so iOS's edge blur has nothing to smear */}
-      <div className="status-shield" style={{ background: 'var(--reader-bg)' }} aria-hidden />
 
       {/* top bar */}
       <header
@@ -316,7 +313,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               className="absolute left-1/2 flex min-w-0 -translate-x-1/2 items-center gap-1 rounded-full px-2 py-1.5 active:opacity-50"
               style={{ maxWidth: TITLE_MAX }}
             >
-              <span className="min-w-0 truncate font-chrome text-[16px] font-semibold">{chapter ?? book.title}</span>
+              <span className="min-w-0 truncate text-[16px] font-semibold">{chapter ?? book.title}</span>
               <ChevronDown
                 size={13}
                 className="shrink-0 text-muted"
@@ -325,7 +322,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             </button>
           ) : (
             <div
-              className="absolute left-1/2 min-w-0 -translate-x-1/2 truncate px-2 font-chrome text-[16px] font-semibold"
+              className="absolute left-1/2 min-w-0 -translate-x-1/2 truncate px-2 text-[16px] font-semibold"
               style={{ maxWidth: TITLE_MAX }}
             >
               {book.title}

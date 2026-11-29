@@ -1579,8 +1579,10 @@ const PdfReader = memo(
       let left: number;
       if (toDefault && fitZoom > 1 && textBox) left = safeMid - ((textBox.x0 + textBox.x1) / 2) * pw;
       else {
-        const tw = Math.max(vw, geo.maxW * r + PAD * 2 + sideInsets);
-        const at = PAD + insets.l + (tw - PAD * 2 - sideInsets - pw) / 2; // centred in the track
+        const wideAt = geo.maxW * r + PAD * 2 + sideInsets > vw; // see `wide`
+        const tw = wideAt ? Math.max(vw, geo.maxW * r) : vw;
+        const side = wideAt ? 0 : PAD;
+        const at = side + (wideAt ? 0 : insets.l) + (tw - side * 2 - (wideAt ? 0 : sideInsets) - pw) / 2; // centred in the track
         left = at - Math.min(Math.max(0, at - pl), Math.max(0, tw - vw));
       }
       const { tops } = geo;
@@ -1776,6 +1778,10 @@ const PdfReader = memo(
     /** Left offset that centres the text column in the safe area at the default zoom. */
     const fitShift = (w: number) => (fitting && textBox ? Math.round(safeMid - ((textBox.x0 + textBox.x1) / 2) * w) : undefined);
     const sideInsets = insets.l + insets.r;
+    /** 2.0.6: once the pages are wider than the screen, the track is exactly as wide as the widest
+     * page (no side padding), so a pan stops at the page's edge instead of showing the
+     * background beside it. */
+    const wide = !fitting && geo.maxW + PAD * 2 + sideInsets > viewport.w;
     mountedRef.current = [mountLo, mountHi];
 
     const pageNodes: React.ReactNode[] = [];
@@ -1824,11 +1830,11 @@ const PdfReader = memo(
         className={`relative h-full w-full pdf-theme-${theme}${fitting ? ' fit-text' : ''}`}
         style={{ background: 'var(--reader-bg)' }}
       >
-        <div ref={scrollerRef} onClick={onClick} className="pdf-scroller pdf-scrolled">
+        <div ref={scrollerRef} onClick={onClick} className={`pdf-scroller pdf-scrolled${atDefault ? '' : ' pdf-zoomed'}`}>
           <div
             ref={trackRef}
-            className="pdf-track"
-            style={{ width: fitting ? viewport.w : Math.max(viewport.w, geo.maxW + PAD * 2 + sideInsets) }}
+            className={`pdf-track${wide ? ' pdf-wide' : ''}`}
+            style={{ width: fitting ? viewport.w : wide ? Math.max(viewport.w, geo.maxW) : viewport.w }}
           >
             {ready && <GhostColumn layout={ghostLayout} thumbs={thumbs.current} tick={thumbTick} bg={PAGE_BG[theme]} />}
             {ready && spacer(geo.tops[mountLo - 1])}

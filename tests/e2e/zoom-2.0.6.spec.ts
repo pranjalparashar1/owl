@@ -102,6 +102,32 @@ test('a pinch whose fingers drift keeps the spot under them', async ({ page }) =
   }
 });
 
+test('zoomed in, a pan stops at the page edges', async ({ page }) => {
+  await importAtlas(page);
+  await openAtlas(page);
+  await page.evaluate(() => (document.querySelector('.pdf-scroller')!.scrollTop = 6000));
+  await page.waitForTimeout(1500);
+  const cdp = await page.context().newCDPSession(page);
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  await pinch(cdp, page, w / 2, h / 2, 60, 340);
+  const edges = await page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>('.pdf-scroller')!;
+    const out: number[] = [];
+    for (const left of [0, 1e6]) {
+      el.scrollLeft = left;
+      const r = [...document.querySelectorAll('.pdf-page')]
+        .map((p) => p.getBoundingClientRect())
+        .find((r) => r.top < innerHeight / 2 && r.bottom > innerHeight / 2)!;
+      out.push(Math.round(r.left), Math.round(r.right - innerWidth));
+    }
+    return { out, overscroll: getComputedStyle(el).overscrollBehaviorX };
+  });
+  // fully left: the page's left edge is the screen's; fully right: its right edge is
+  expect(edges.out[0]).toBe(0);
+  expect(edges.out[3]).toBe(0);
+  expect(edges.overscroll).toBe('none');
+});
+
 test('a second finger starts a pinch mid-pan and mid-fling', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);

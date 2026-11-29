@@ -112,8 +112,9 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     than the screen the track has no side padding (`.pdf-wide`) and the box doesn't rubber-band
     (`.pdf-zoomed`: `overscroll-behavior: none`), so the background only shows as the gaps
     between pages.
-    2.0.6.4: both taken out again as an A/B (pranjal thought pinching on a moving page worked
-    with them gone); keep whichever the phone says.
+    2.0.6.4 took both out again (an A/B for pinching on a moving page) and big zooms skipped
+    pages again on the phone, so the page-jump fix needs them (likely the bounce: a rubber-banded
+    offset read as the landing spot). 2.0.6.5 put them back. Keep them together.
 31. **Native momentum stays native** (2.0.6.2 → 2.0.6.3). WebKit drops every touch event of a
     touch that stops a native momentum scroll in an overflow box (its layout test
     `no-touch-events-when-stopping-momentum-scroll-in-overflow`), so a pinch on a gliding page

@@ -134,7 +134,12 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     screen's top, or the saved spot creeps back every time. `getClientRects` ignores
     `overflow: clip`, so count what a section shows from its kept pages, not from what's laid
     out. Portrait only (pranjal): a Home Screen app can't lock rotation per mode, so landscape
-    shows the same single page, centred.
+    shows the same single page, centred. Text from a PDF lies (2.1.0.1): some ebook PDFs map a
+    ligature glyph (fi, fl, ffi) to a control or private-use code, which shows as nothing
+    ("nancially"), so the letters come back from the glyph's name or its width in the operator
+    list (`ligaturesFrom`); a line-end hyphen after self-, well- etc. is a real one and stays.
+    New York has no weight under Regular: Spread's text is lightened with its text optical cut
+    and a hairline of page colour (`--reader-pare`), never with `font-weight` below 400.
 
 ## 1. Scrolling, paging and zoom stutters
 

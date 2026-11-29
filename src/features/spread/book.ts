@@ -7,7 +7,7 @@
  * c is how far down it is, in thousandths). It doesn't depend on the text size or the screen, so
  * it survives a relayout, and it converts to and from the page + fraction Classic uses.
  */
-import type { Block, PageFlow, Run, TextBlock } from './extract';
+import { keepsHyphen, type Block, type PageFlow, type Run, type TextBlock } from './extract';
 import { stripsOf } from './scan';
 
 export interface Pos {
@@ -243,10 +243,10 @@ export function typeset(
       if (any) {
         const first = runs[0].t;
         const last = el.lastChild as HTMLElement | null;
-        if (/[a-zà-ÿ]-$/i.test(lastText) && /^[a-zà-ÿ]/.test(first) && last?.lastChild) {
+        if (/[a-zà-ÿ]-$/i.test(lastText) && /^[a-zà-ÿ]/.test(first) && !keepsHyphen(lastText, first) && last?.lastChild) {
           const t = lastNode(last);
           if (t) t.data = t.data.replace(/-$/, '');
-        } else if (!/\s$/.test(lastText)) el.appendChild(document.createTextNode(' '));
+        } else if (!/\s$/.test(lastText) && !/[a-zà-ÿ]-$/i.test(lastText)) el.appendChild(document.createTextNode(' '));
       }
       const sg = document.createElement('span');
       sg.className = 'sg';

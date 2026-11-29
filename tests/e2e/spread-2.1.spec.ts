@@ -105,3 +105,10 @@ test('a scan is trimmed into strips, and switching modes keeps the spot', async 
   );
   expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
 });
+
+test('2.1.0.1: letters lost to ligatures come back, and a compound keeps its hyphen', async ({ page }) => {
+  await openInSpread(page, 'ligatures.pdf');
+  const text = (await words(page)).join(' ');
+  expect(text).toContain('his financial manager');
+  expect(text).toContain('self-serving man, fled the office.');
+});

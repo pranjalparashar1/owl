@@ -103,6 +103,7 @@
   --chrome: #161616;
   --reader-bg: #121212;
   --reader-ink: #e9e3d9;
+  --reader-pare: 0.35px; /* light text on dark reads heavier: pare Spread's letters more */
 }
 /* AMOLED: true black wherever there's no content, so OLED pixels switch off. */
 :root[data-theme='black'] {
@@ -110,6 +111,7 @@
   --chrome: #000000;
   --reader-bg: #000000;
   --reader-ink: #e6dccd; /* the Black swatch's ink: warm, a step down from white, for long reading */
+  --reader-pare: 0.35px;
 }
 
 html,
@@ -815,11 +817,23 @@ body:has(.reader-shell) {
   position: absolute;
   column-fill: auto;
   font-family: var(--font-serif);
+  /* 2.1.0.1: lighter text. New York's lightest weight is Regular, so: its text cut (finer
+     strokes than the small-size cut iOS picks at these sizes), and a hairline of page colour
+     round each letter that pares the strokes (most needed light-on-dark, where text blooms) */
+  font-weight: 400;
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' 24;
+  -webkit-text-stroke: var(--reader-pare, 0.2px) var(--reader-bg);
+  -webkit-font-smoothing: antialiased;
   color: var(--reader-ink);
   text-align: justify;
   -webkit-hyphens: auto;
   hyphens: auto;
-  hyphenate-limit-chars: 7 3 3;
+  /* 2.1.0.1: hyphenate words from 6 letters (2 before the break, 3 after), so justified lines
+     don't open wide gaps; Safari reads the -webkit- pair */
+  hyphenate-limit-chars: 6 2 3;
+  -webkit-hyphenate-limit-before: 2;
+  -webkit-hyphenate-limit-after: 3;
   text-wrap: pretty;
   orphans: 2;
   widows: 2;
@@ -834,6 +848,9 @@ body:has(.reader-shell) {
 .sp-flow p {
   margin: 0;
   text-indent: 1.4em;
+}
+.sp-flow p.sp-p + p.sp-p {
+  margin-top: 0.4em; /* 2.1.0.1: a little air between paragraphs */
 }
 .sp-flow p.ni,
 .sp-flow .sp-center {

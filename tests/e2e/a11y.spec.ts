@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { importAtlas, mockWikipedia, openAtlas, openSettings, selectWord, showChrome, tapPill } from './helpers';
+import { importAtlas, mockWikipedia, openAtlas, openSettings, selectWord, showReaderBars, tapPill } from './helpers';
 
 test('lookup drawer and settings are modal and trap focus', async ({ page }) => {
   await mockWikipedia(page);
@@ -27,7 +27,7 @@ test('lookup drawer and settings are modal and trap focus', async ({ page }) => 
 test('icon-only controls and pages have accessible names', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
-  await showChrome(page);
+  await showReaderBars(page);
   for (const name of ['Back to Library', 'Reading settings']) {
     await expect(page.getByRole('button', { name })).toBeVisible();
   }

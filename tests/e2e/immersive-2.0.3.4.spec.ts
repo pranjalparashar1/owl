@@ -1,24 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeSettings, goToPage, importChronicle, openChronicle, openSettings, showChrome } from './helpers';
+import {
+  INSET_BOTTOM as BOTTOM,
+  INSET_TOP as TOP,
+  closeSettings,
+  goToPage,
+  importChronicle,
+  openChronicle,
+  openSettings,
+  showReaderBars,
+  withPortraitInsets,
+} from './helpers';
 
 /**
  * 2.0.3.4. Chromium has no notch, so `env(safe-area-inset-*)` is 0 here. These tests rewrite the
  * built stylesheet with an iPhone 14 Pro's portrait insets (59 px top, 34 px bottom) so the
  * portrait layout under the status bar and home indicator can be checked.
  */
-const TOP = 59;
-const BOTTOM = 34;
-
-async function withPortraitInsets(page: Page) {
-  await page.route(/\/assets\/.*\.css$/, async (route) => {
-    const res = await route.fetch();
-    const css = (await res.text())
-      .replace(/env\(safe-area-inset-top\)/g, `${TOP}px`)
-      .replace(/env\(safe-area-inset-bottom\)/g, `${BOTTOM}px`)
-      .replace(/env\(safe-area-inset-(left|right)\)/g, '0px');
-    await route.fulfill({ response: res, body: css });
-  });
-}
 
 async function setTheme(page: Page, name: string) {
   const panel = await openSettings(page);
@@ -35,7 +32,7 @@ test('bar title and settings controls are sans-serif in every theme', async ({ p
   await openChronicle(page);
   for (const theme of THEMES) {
     await setTheme(page, theme);
-    await showChrome(page);
+    await showReaderBars(page);
     const title = await page
       .locator('header button[aria-haspopup="menu"] span, header div.truncate')
       .first()
@@ -65,6 +62,15 @@ for (const theme of THEMES) {
     await page.evaluate(() => document.querySelector('.pdf-scroller')!.scrollBy(0, 40));
     await expect(page.locator('footer[aria-hidden="true"]')).toHaveCount(1);
     await expect(page.locator('header')).toBeHidden();
+    // 2.0.4.12: the band is bar-coloured while the bars are out, and fades to page colour once parked
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const bg = (sel: string) => getComputedStyle(document.querySelector(sel)!).backgroundColor;
+          return bg('.clock-band') === bg('.reader-shell');
+        }),
+      )
+      .toBe(true);
     const probe = await page.evaluate(
       ({ top, bottom }) => {
         const x = innerWidth / 2;
@@ -123,7 +129,7 @@ test('the bars still sit clear of the status bar and home indicator', async ({ p
   await withPortraitInsets(page);
   await importChronicle(page);
   await openChronicle(page);
-  await showChrome(page);
+  await showReaderBars(page);
   const back = await page.getByRole('button', { name: 'Back to Library' }).boundingBox();
   const scrub = await page.locator('input.scrubber').boundingBox();
   expect(back!.y).toBeGreaterThanOrEqual(TOP);

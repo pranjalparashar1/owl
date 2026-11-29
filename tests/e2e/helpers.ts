@@ -126,7 +126,7 @@ export async function currentPage(page: Page) {
 }
 
 /** The reader hides its bars on page turns; a centre tap brings them back. */
-export async function showChrome(page: Page) {
+export async function showReaderBars(page: Page) {
   if (await page.locator('footer[aria-hidden="false"]').count()) return;
   await page.evaluate(() => {
     const s = document.querySelector('.pdf-scroller')!;
@@ -149,7 +149,7 @@ export async function showChrome(page: Page) {
 export async function openSettings(page: Page) {
   const panel = page.getByRole('dialog', { name: 'Reading settings' });
   if (await panel.isVisible()) return panel;
-  await showChrome(page);
+  await showReaderBars(page);
   await page.getByRole('button', { name: 'Reading settings' }).click();
   await expect(panel).toBeVisible();
   return panel;
@@ -226,7 +226,7 @@ export async function openChronicle(page: Page) {
 
 /** Jumps with the scrubber, as a reader would. */
 export async function goToPage(page: Page, n: number) {
-  await showChrome(page);
+  await showReaderBars(page);
   await page.locator('input.scrubber').fill(String(n));
   await page.locator('input.scrubber').dispatchEvent('pointerup');
   await expect.poll(() => currentPage(page)).toBe(n);
@@ -243,11 +243,25 @@ export async function clipSelected(page: Page) {
       getSelection()!.removeAllRanges();
     });
     await page.waitForTimeout(550); // taps within 500 ms of a selection only dismiss it
-    await showChrome(page);
+    await showReaderBars(page);
     await page.evaluate(() => {
       getSelection()!.addRange((window as unknown as { __kept: Range }).__kept);
       document.dispatchEvent(new Event('selectionchange'));
     });
   }
   await page.getByRole('button', { name: 'Clip passage' }).click();
+}
+
+/** Portrait iPhone insets, which Chromium doesn't have: env() in the app's CSS is rewritten. */
+export const INSET_TOP = 59;
+export const INSET_BOTTOM = 34;
+export async function withPortraitInsets(page: Page) {
+  await page.route(/\/assets\/.*\.css$/, async (route) => {
+    const res = await route.fetch();
+    const css = (await res.text())
+      .replace(/env\(safe-area-inset-top\)/g, `${INSET_TOP}px`)
+      .replace(/env\(safe-area-inset-bottom\)/g, `${INSET_BOTTOM}px`)
+      .replace(/env\(safe-area-inset-(left|right)\)/g, '0px');
+    await route.fulfill({ response: res, body: css });
+  });
 }

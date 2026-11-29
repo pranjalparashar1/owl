@@ -1,7 +1,7 @@
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
-import { goToPage, importChronicle, openChronicle, openSettings, selectWord, showChrome, clipSelected } from './helpers';
+import { goToPage, importChronicle, openChronicle, openSettings, selectWord, showReaderBars, clipSelected } from './helpers';
 
 const loaded = (page: Page, re: RegExp) =>
   page.evaluate((src) => performance.getEntriesByType('resource').some((e) => new RegExp(src).test(e.name)), re.source);
@@ -138,7 +138,7 @@ test('Markdown keeps headings and numbered lists', async ({ page }) => {
   await importChronicle(page);
   await openChronicle(page);
   await goToPage(page, 5);
-  await showChrome(page);
+  await showReaderBars(page);
   await page.getByRole('button', { name: 'Clip passage' }).click();
   const bar = page.getByRole('toolbar', { name: 'Clip toolbar' });
   await expect(bar.getByTestId('clip-span')).toHaveText(/p\. 5/);
@@ -198,7 +198,7 @@ test('save a clip, find it under Clips, jump to it, delete it; deleting the book
   await expect(clips.getByRole('listitem')).toHaveCount(1);
   await page.keyboard.press('Escape');
 
-  await showChrome(page);
+  await showReaderBars(page);
   await page.getByRole('button', { name: 'Back to Library' }).click();
   await page.getByRole('button', { name: 'Options for The Chip Chronicle' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();

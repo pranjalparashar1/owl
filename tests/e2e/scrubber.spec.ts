@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { currentPage, dragScrubber, importAtlas, openAtlas, showChrome } from './helpers';
+import { currentPage, dragScrubber, importAtlas, openAtlas, showReaderBars } from './helpers';
 
 test('dragging the scrubber shows live previews and lands on the previewed page', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
-  await showChrome(page);
+  await showReaderBars(page);
 
   const drag = await dragScrubber(page, 200);
   const card = page.locator('.scrub-card');

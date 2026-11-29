@@ -1,7 +1,7 @@
 import { expect, test, type Download, type Locator, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
-import { goToPage, importChronicle, openChronicle, openSettings, showChrome, clipSelected } from './helpers';
+import { goToPage, importChronicle, openChronicle, openSettings, showReaderBars, clipSelected } from './helpers';
 
 // Set DUMP=/some/dir to keep every exported image for a visual check.
 const DUMP = process.env.DUMP;
@@ -111,7 +111,7 @@ test('tap-to-snap: tapping a heading then a list item clips exactly those paragr
   await importChronicle(page);
   await openChronicle(page);
   await goToPage(page, 5);
-  await showChrome(page);
+  await showReaderBars(page);
   await page.getByRole('button', { name: 'Clip passage' }).click();
   const bar = page.getByRole('toolbar', { name: 'Clip toolbar' });
   await tapText(page, 5, 'Chapter Three');
@@ -218,7 +218,7 @@ test('4:5 and 9:16 split a long clip into a carousel at paragraph breaks', async
   await importChronicle(page);
   await openChronicle(page);
   await goToPage(page, 3);
-  await showChrome(page);
+  await showReaderBars(page);
   await page.getByRole('button', { name: 'Clip passage' }).click();
   const bar = page.getByRole('toolbar', { name: 'Clip toolbar' });
   await tapText(page, 3, 'Chapter Two');

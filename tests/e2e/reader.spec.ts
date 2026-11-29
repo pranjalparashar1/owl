@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeSettings, currentPage, importAtlas, openAtlas, openSettings, showChrome } from './helpers';
+import { closeSettings, currentPage, importAtlas, openAtlas, openSettings, showReaderBars } from './helpers';
 
 /** Page under the reading line and how far into it (0..1), measured from the DOM. */
 const position = (page: Page) =>
@@ -16,7 +16,7 @@ const position = (page: Page) =>
   });
 
 async function goTo(page: Page, n: number) {
-  await showChrome(page);
+  await showReaderBars(page);
   await page.locator('input.scrubber').fill(String(n));
   await page.locator('input.scrubber').dispatchEvent('pointerup');
   await expect.poll(() => currentPage(page)).toBe(n);

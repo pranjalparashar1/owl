@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { closeSettings, currentPage, importChronicle, openChronicle, openSettings, showChrome } from './helpers';
+import { closeSettings, currentPage, importChronicle, openChronicle, openSettings, showReaderBars } from './helpers';
 
 /**
  * 1.8.2: fit-text zoom, theme switch in one frame, chapters menu, page-highlight highlight, and
@@ -68,7 +68,7 @@ test('settings: no descriptions, no Book context, no scroll bar', async ({ page 
 test('the title is centred and opens a chapters menu', async ({ page }) => {
   await importChronicle(page);
   await openChronicle(page);
-  await showChrome(page);
+  await showReaderBars(page);
   const title = page.getByRole('button', { name: /Chapters$/ });
   await expect(title).toHaveText('Chapter One'); // the chapter you're in, not the book (2.0.3)
   const box = (await title.boundingBox())!;
@@ -81,14 +81,14 @@ test('the title is centred and opens a chapters menu', async ({ page }) => {
   await menu.getByRole('menuitem', { name: /Chapter Three/ }).click();
   await expect(menu).toBeHidden();
   await expect.poll(() => currentPage(page)).toBe(5);
-  await showChrome(page);
+  await showReaderBars(page);
   await expect(title).toHaveText('Chapter Three');
 });
 
 test("a long-press that grabs the whole page becomes Owl's highlight, which the bar's Clip clips", async ({ page }) => {
   await importChronicle(page);
   await openChronicle(page);
-  await showChrome(page); // a tap would put the highlight away, so the bar comes up first
+  await showReaderBars(page); // a tap would put the highlight away, so the bar comes up first
   await expect(page.locator('.pdf-page[data-page="1"] .textLayer span').first()).toBeAttached();
   // what iOS does on a long-press over a zoomed-out page: finger down, whole page selected, finger up
   await page.evaluate(async () => {

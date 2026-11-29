@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { closeSettings, importChronicle, openChronicle, openSettings, selectWord, showChrome, clipSelected } from './helpers';
+import { closeSettings, importChronicle, openChronicle, openSettings, selectWord, showReaderBars, clipSelected } from './helpers';
 
 const FIGURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'figures.pdf');
 
@@ -99,7 +99,7 @@ test('Black: a black-and-white photo with a pale sky stays a photo on the canvas
 }) => {
   await openFigures(page);
   await setTheme(page, 'Black');
-  await showChrome(page);
+  await showReaderBars(page);
   await page.locator('input.scrubber').fill('3');
   await page.locator('input.scrubber').dispatchEvent('pointerup');
   await expect(page.locator('.pdf-page[data-page="3"] .pdf-detail')).toBeAttached();
@@ -119,7 +119,7 @@ const OC_SHADOW = [(60 + 300 * 0.5) / 420, (60 + 420 * 0.6) / 595] as [number, n
 test('Black: a high-key photo with an overcast sky stays a photo (2.0.2)', async ({ page }) => {
   await openFigures(page);
   await setTheme(page, 'Black');
-  await showChrome(page);
+  await showReaderBars(page);
   await page.locator('input.scrubber').fill('4');
   await page.locator('input.scrubber').dispatchEvent('pointerup');
   await expect(page.locator('.pdf-page[data-page="4"] .pdf-detail')).toBeAttached();
@@ -133,7 +133,7 @@ test('Black: a high-key photo with an overcast sky stays a photo (2.0.2)', async
 test('Black: the bar icons are white and the scrubber knob stands out, not amber on black (2.0.2)', async ({ page }) => {
   await openFigures(page);
   await setTheme(page, 'Black');
-  await showChrome(page);
+  await showReaderBars(page);
   const back = page.getByRole('button', { name: 'Back to Library' });
   await expect(back).toHaveCSS('color', 'rgb(243, 237, 227)');
   const scrub = await page.locator('input.scrubber').evaluate((el) => {
@@ -169,7 +169,7 @@ test('Black: chrome is warm white but page ink stays neutral white; menus are sl
 }) => {
   await openFigures(page);
   await setTheme(page, 'Black');
-  await showChrome(page);
+  await showReaderBars(page);
   const back = page.getByRole('button', { name: 'Back to Library' });
   const [r, , b] = (await back.evaluate((el) => getComputedStyle(el).color)).match(/\d+/g)!.map(Number);
   expect(r).toBeGreaterThan(b + 10); // warm: more red than blue
@@ -209,7 +209,7 @@ test('Black: chrome is warm white but page ink stays neutral white; menus are sl
 test('Dark: a full-page scan inverts like text instead of staying white', async ({ page }) => {
   await openFigures(page);
   await setTheme(page, 'Dark');
-  await showChrome(page);
+  await showReaderBars(page);
   await page.locator('input.scrubber').fill('2');
   await page.locator('input.scrubber').dispatchEvent('pointerup');
   await expect.poll(async () => (await pixels(page, 2, [[0.02, 0.02]]))?.[0][0] ?? 255).toBeLessThan(60);

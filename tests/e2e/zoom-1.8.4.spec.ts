@@ -1,5 +1,5 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { closeSettings, importChronicle, openChronicle, openSettings, showChrome } from './helpers';
+import { closeSettings, importChronicle, openChronicle, openSettings, showReaderBars } from './helpers';
 
 /**
  * 1.8.4: every book opens at the default zoom (fit text inside the safe area), which is also the
@@ -143,7 +143,7 @@ test.describe('landscape with a Dynamic Island', () => {
 test('upgrading deletes the old index store and keeps books, files, lookups and clips', async ({ page }) => {
   await importChronicle(page);
   await openChronicle(page);
-  await showChrome(page);
+  await showReaderBars(page);
   await page.getByRole('button', { name: 'Back to Library' }).click();
   // roll the database back to what 1.8.3 left: v3 with a bookIndex row and a clip
   await page.evaluate(

@@ -280,7 +280,11 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const barBase = 'fixed inset-x-0 z-30 border-line bg-chrome will-change-transform';
 
   return (
-    <div className="reader-shell fixed inset-0 overflow-hidden" style={{ background: 'var(--reader-bg)' }}>
+    <div
+      className="reader-shell fixed inset-0 overflow-hidden"
+      style={{ background: 'var(--reader-bg)' }}
+      data-bars={barsShown || !barsParked ? 'out' : 'parked'}
+    >
       <div className="absolute inset-0">
         <Suspense fallback={null}>{readerProps && <PdfReader ref={readerRef} {...readerProps} />}</Suspense>
       </div>
@@ -298,7 +302,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       <header
         className={`${barBase} pt-safe-bar top-0 border-b`}
         style={{
-          transform: barsShown ? 'none' : 'translateY(-100%)',
+          transform: barsShown ? 'none' : 'var(--top-bar-tucked)',
           visibility: barsShown || !barsParked ? 'visible' : 'hidden',
           transition: BAR_TRANSITION,
         }}

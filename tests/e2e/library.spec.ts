@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ATLAS_PAGES, currentPage, importAtlas, openAtlas, showChrome } from './helpers';
+import { ATLAS_PAGES, currentPage, importAtlas, openAtlas, showReaderBars } from './helpers';
 
 test('imports a PDF, reopens it and remembers the page', { tag: '@smoke' }, async ({ page }) => {
   await importAtlas(page);
@@ -14,7 +14,7 @@ test('imports a PDF, reopens it and remembers the page', { tag: '@smoke' }, asyn
   }
   await page.waitForTimeout(800); // progress is saved after a short debounce
 
-  await showChrome(page);
+  await showReaderBars(page);
   await page.getByRole('button', { name: 'Back to Library' }).click();
   await expect(page.getByText(/% read/)).toBeVisible();
 

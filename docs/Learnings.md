@@ -74,6 +74,12 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     bar's background while hiding: the sign of a slide painted on the main thread, with text snapped
     to whole pixels each frame. Visibility now flips on `transitionend`; check text and background
     offsets match frame by frame.
+26. **Measure a motion bug on the phone's recording, frame by frame** (2.0.4.12). Three emulated
+    fixes (2.0.4–2.0.4.11) looked right in Chromium; the recording showed the real cause in one
+    pass: past the clock band iOS blurs the top bar, so only its last ~37 px of travel were on
+    screen and the hide showed for 1–2 frames. The top bar now tucks under the band (above it,
+    bar-coloured while the bars are out): all travel visible, hide and show the same 23 frames.
+    Extract with `ffmpeg -vsync 0`, track an edge per frame.
 
 ## 1. Scrolling, paging and zoom stutters
 

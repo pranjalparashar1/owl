@@ -127,3 +127,78 @@ test('zoomed in, a pan stops at the page edges', async ({ page }) => {
   expect(edges.out[3]).toBe(0);
   expect(edges.overscroll).toBe('none');
 });
+
+test('a second finger starts a pinch mid-pan and mid-fling', async ({ page }) => {
+  await importAtlas(page);
+  await openAtlas(page);
+  await page.evaluate(() => (document.querySelector('.pdf-scroller')!.scrollTop = 6000));
+  await page.waitForTimeout(1500);
+  const cdp = await page.context().newCDPSession(page);
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  const width = () => page.evaluate(() => document.querySelector<HTMLElement>('.pdf-page')!.offsetWidth);
+  const touch = (type: string, touchPoints: Array<{ x: number; y: number; id: number }>) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints } as never);
+  const x = w / 2;
+  const y = h / 2;
+  for (const lift of [false, true]) {
+    await pinch(cdp, page, x, y, 60, 300);
+    const zoomed = await width();
+    // one finger flicks up fast: still down (a pan) or already lifted (a fling)
+    await touch('touchStart', [{ x, y: h * 0.8, id: 0 }]);
+    for (let i = 1; i <= 6; i++) {
+      await touch('touchMove', [{ x, y: h * 0.8 - i * 50, id: 0 }]);
+      await page.waitForTimeout(8);
+    }
+    const f = { x, y: h * 0.8 - 300, id: 0 };
+    if (lift) await touch('touchEnd', []);
+    // a second finger (or two new ones) and a pinch out
+    const pair = (d: number) =>
+      lift
+        ? [
+            { x: x - d, y, id: 1 },
+            { x: x + d, y, id: 2 },
+          ]
+        : [
+            { ...f, x: x - d },
+            { x: x + d, y: f.y, id: 1 },
+          ];
+    if (lift) await touch('touchStart', [pair(150)[0]]);
+    await touch('touchStart', pair(150));
+    for (let i = 1; i <= 20; i++) {
+      await touch('touchMove', pair(150 - i * 6));
+      await page.waitForTimeout(16);
+    }
+    await touch('touchEnd', []);
+    await page.waitForTimeout(1200);
+    const after = await width();
+    expect(after, lift ? 'pinch during a fling' : 'pinch during a pan').toBeLessThan(zoomed * 0.7);
+  }
+});
+
+test('a pinch right after a pinch takes over while the first one lands', async ({ page }) => {
+  await importAtlas(page);
+  await openAtlas(page);
+  await page.evaluate(() => (document.querySelector('.pdf-scroller')!.scrollTop = 6000));
+  await page.waitForTimeout(1500);
+  const cdp = await page.context().newCDPSession(page);
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  const width = () => page.evaluate(() => document.querySelector<HTMLElement>('.pdf-page')!.offsetWidth);
+  const fit = await width();
+  // in, lift, and straight away (no wait for the landing) out again
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(w / 2, h / 2, 60) });
+  for (let i = 1; i <= 15; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(w / 2, h / 2, 60 + i * 16) });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(40);
+  const before = await under(page, w / 2, h / 2);
+  await pinch(cdp, page, w / 2, h / 2, 300, 150);
+  const after = await under(page, w / 2, h / 2);
+  const zoomedOut = await width();
+  // it zoomed (the second pinch wasn't wiped by the first one's layout) and kept its spot
+  expect(zoomedOut).toBeGreaterThan(fit);
+  expect(await page.locator('.pdf-scroller.pdf-pinching').count()).toBe(0);
+  expect(after?.page).toBe(before?.page);
+  expect(Math.abs((after?.fy ?? 0) - (before?.fy ?? 0))).toBeLessThan(0.05);
+});

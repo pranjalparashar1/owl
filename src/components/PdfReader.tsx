@@ -1,4 +1,5 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { pdfjs, type PDFDocumentProxy } from '../lib/pdfjs';
 import { pageTextFromItems } from '../lib/terms';
 import type { ReaderTheme } from '../types';
@@ -427,6 +428,8 @@ const PdfReader = memo(
     /** 2.0.3.7: where a zoom's own restore put the scroll box. Its scroll event isn't the reader
      * scrolling, so it mustn't hold the queue (and the screen's sharp redraw) for SCROLL_IDLE_MS. */
     const ownScroll = useRef<{ l: number; t: number } | null>(null);
+    /** Fingers on the scroll box right now (2.0.6.1). */
+    const fingersDown = useRef(0);
     const zoomFocal = useRef<{ fx: number; fy: number; mx: number; my: number; page: number } | null>(null);
 
     // ---- lazy page sizes. The size table is the only thing that knows a page's size (audit M2): real
@@ -721,15 +724,18 @@ const PdfReader = memo(
         const pageEl = pageRefs.current[focal.page - 1];
         if (pageEl) {
           flingDisarm.current();
-          // 2.0.6: end whatever iOS is still doing with the scroll box first (the momentum of a
-          // two-finger pan, or a finger left down after the pinch), or it keeps the old scroll
-          // offset in the new layout and lands pages away. Overflow hidden for one layout ends it,
-          // as in the fling cap.
-          el.style.overflow = 'hidden';
+          // 2.0.6: end the momentum of a two-finger pan first, or iOS keeps the old scroll offset
+          // in the new layout and lands pages away. Overflow hidden for one layout ends it, as in
+          // the fling cap. 2.0.6.1: only with no finger down: on a finger that's still panning,
+          // iOS cancels its touch, so a second finger then can't start a pinch.
+          const stop = fingersDown.current === 0;
+          if (stop) el.style.overflow = 'hidden';
           el.scrollLeft = pageEl.offsetLeft + focal.fx * pageEl.offsetWidth - focal.mx;
           el.scrollTop = pageEl.offsetTop + focal.fy * pageEl.offsetHeight - focal.my;
-          void el.offsetHeight;
-          el.style.overflow = '';
+          if (stop) {
+            void el.offsetHeight;
+            el.style.overflow = '';
+          }
           ownScroll.current = { l: el.scrollLeft, t: el.scrollTop };
           needsRestore.current = false;
           locate();
@@ -1608,8 +1614,13 @@ const PdfReader = memo(
         return { lo: limitsRef.current.min / z, hi: limitsRef.current.max / z };
       };
       const onStart = (e: TouchEvent) => {
-        if (e.touches.length !== 2) return;
-        zoomAnim.current?.done();
+        fingersDown.current = e.touches.length;
+        // 2.0.6.1: any second finger starts a pinch: mid-pan, mid-fling, or a third finger's
+        // touch arriving first (the first two fingers make the pinch)
+        if (e.touches.length < 2 || pinch) return;
+        // a zoom still landing commits now, and its layout lands before this pinch measures (or
+        // the layout effect would clear this pinch's preview a moment later)
+        if (zoomAnim.current) flushSync(() => zoomAnim.current?.done());
         const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
         const rect = el.getBoundingClientRect();
@@ -1638,7 +1649,8 @@ const PdfReader = memo(
       const onMove = (e: TouchEvent) => {
         // No preventDefault: `touch-action: pan-x pan-y` already stops Safari's page zoom, and a
         // non-passive touchmove would make every scroll gesture wait on the main thread.
-        if (!pinch || e.touches.length !== 2) return;
+        if (e.touches.length < 2) return;
+        if (!pinch) return onStart(e); // a pinch whose touchstart we didn't see
         pinch.ex = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         pinch.ey = (e.touches[0].clientY + e.touches[1].clientY) / 2;
         const { lo, hi } = bounds();
@@ -1647,6 +1659,7 @@ const PdfReader = memo(
         if (!frame) frame = requestAnimationFrame(paint);
       };
       const onEnd = (e: TouchEvent) => {
+        fingersDown.current = e.touches.length;
         if (!pinch || e.touches.length >= 2) return;
         const { ex: mx, ey: my } = pinch;
         pinch = null;

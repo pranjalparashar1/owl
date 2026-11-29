@@ -103,6 +103,11 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     scale, landing shift), and the restore ends any native drag or momentum (overflow hidden for
     one layout) so iOS can't keep the old offset in the new layout. Chromium doesn't pan with two
     fingers: `zoom-2.0.6.spec.ts` drags the box itself.
+    2.0.6.1: that momentum stop (overflow hidden) also ran with a finger still panning, and iOS
+    then cancels that finger's touch, so a second finger saw only one touch and couldn't pinch
+    (pranjal). Never toggle a scroll box's overflow while a finger is on it. A second finger
+    now starts a pinch from any touch event, and a pinch over a zoom still landing commits that
+    zoom first (`flushSync`).
 30. **Zoomed in, you pan the page, not a picture of it** (2.0.6, pranjal). Once pages are wider
     than the screen the track has no side padding (`.pdf-wide`) and the box doesn't rubber-band
     (`.pdf-zoomed`: `overscroll-behavior: none`), so the background only shows as the gaps

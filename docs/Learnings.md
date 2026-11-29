@@ -103,6 +103,10 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     scale, landing shift), and the restore ends any native drag or momentum (overflow hidden for
     one layout) so iOS can't keep the old offset in the new layout. Chromium doesn't pan with two
     fingers: `zoom-2.0.6.spec.ts` drags the box itself.
+    2.0.6.6: pinches turned choppy on the phone (2.0.6.5) with no difference in a Chromium trace
+    against 2.0.5 (same raster, paint and style counts mid-pinch). The iOS-only suspect is the
+    overflow toggle after every zoom, which makes WebKit rebuild the scroll box's layers; it now
+    runs only when the box scrolled in the last 100 ms (momentum really running).
     2.0.6.1: that momentum stop (overflow hidden) also ran with a finger still panning, and iOS
     then cancels that finger's touch, so a second finger saw only one touch and couldn't pinch
     (pranjal). Never toggle a scroll box's overflow while a finger is on it. A second finger

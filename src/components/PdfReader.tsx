@@ -430,6 +430,8 @@ const PdfReader = memo(
     const ownScroll = useRef<{ l: number; t: number } | null>(null);
     /** Fingers on the scroll box right now (2.0.6.1). */
     const fingersDown = useRef(0);
+    /** When the scroll box last scrolled (2.0.6.6). */
+    const lastScrollAt = useRef(-1e9);
     const zoomFocal = useRef<{ fx: number; fy: number; mx: number; my: number; page: number } | null>(null);
 
     // ---- lazy page sizes. The size table is the only thing that knows a page's size (audit M2): real
@@ -728,7 +730,10 @@ const PdfReader = memo(
           // in the new layout and lands pages away. Overflow hidden for one layout ends it, as in
           // the fling cap. 2.0.6.1: only with no finger down: on a finger that's still panning,
           // iOS cancels its touch, so a second finger then can't start a pinch.
-          const stop = fingersDown.current === 0;
+          // 2.0.6.6: and only while it's actually moving (a scroll event in the last 100 ms). On
+          // iOS the toggle rebuilds the scroll box's layers, and doing it after every zoom made
+          // the next pinch choppy (pranjal, 2.0.6.5).
+          const stop = fingersDown.current === 0 && performance.now() - lastScrollAt.current < 100;
           if (stop) el.style.overflow = 'hidden';
           el.scrollLeft = pageEl.offsetLeft + focal.fx * pageEl.offsetWidth - focal.mx;
           el.scrollTop = pageEl.offsetTop + focal.fy * pageEl.offsetHeight - focal.my;
@@ -798,6 +803,7 @@ const PdfReader = memo(
         }
       };
       const onScroll = () => {
+        lastScrollAt.current = performance.now();
         const own = ownScroll.current;
         ownScroll.current = null;
         if (own && own.l === el.scrollLeft && own.t === el.scrollTop) return;

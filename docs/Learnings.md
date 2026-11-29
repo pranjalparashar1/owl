@@ -112,16 +112,13 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     than the screen the track has no side padding (`.pdf-wide`) and the box doesn't rubber-band
     (`.pdf-zoomed`: `overscroll-behavior: none`), so the background only shows as the gaps
     between pages.
-31. **A touch that stops iOS's momentum never reaches the page** (2.0.6.2, pranjal: no pinch on
-    a moving page, in any version). WebKit drops all touch events of a touch that stops a native
-    momentum scroll in an overflow box (by design: its layout test
-    `no-touch-events-when-stopping-momentum-scroll-in-overflow`), so a pinch on a gliding page was
-    invisible to Owl. Not the 2.0.6 padding or overscroll change. Owl now takes over every fling
-    (the 1.9.2 fling cap, for all speeds over 60 px/s): it stops the native momentum (no finger
-    down) and slides the track on the compositor with one CSS transition (`linear()` curve of
-    iOS's decay, capped at 7,000 px/s), then moves the scroll offset when it lands. A touch
-    freezes it and hands the offset over in the same task. While it slides, nothing settles or
-    renders (`gliding`).
+31. **Native momentum stays native** (2.0.6.2 → 2.0.6.3). WebKit drops every touch event of a
+    touch that stops a native momentum scroll in an overflow box (its layout test
+    `no-touch-events-when-stopping-momentum-scroll-in-overflow`), so a pinch on a gliding page
+    never reaches Owl, in every version. 2.0.6.2 replaced every fling with Owl's own glide (track
+    slid by a CSS transition, offset moved on landing) so touches got through; on the phone
+    scrolling turned "extremely janky and stuttery" and it was reverted the same hour. Don't
+    replace iOS's momentum to fix a gesture; a pinch on a moving page needs the page stopped first.
 
 ## 1. Scrolling, paging and zoom stutters
 

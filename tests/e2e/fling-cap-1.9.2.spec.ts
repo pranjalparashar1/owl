@@ -2,9 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { importAtlas, openAtlas } from './helpers';
 
 /**
- * 1.9.2: a released fling faster than 7,000 px/s is reined in. 2.0.6.2: Owl takes over every
- * fling (WebKit drops the touches that stop a native one, so a pinch couldn't start): it stops
- * iOS's momentum (one frame of overflow hidden) and glides on itself, capped. Chromium has no native momentum, so the
+ * 1.9.2: a released fling faster than 7,000 px/s is reined in. Owl stops iOS's momentum (one
+ * frame of overflow hidden) and glides on from the cap. Chromium has no native momentum, so the
  * "momentum" here is a rAF loop that, like iOS, dies the moment overflow goes hidden.
  */
 
@@ -48,27 +47,23 @@ const momentum = (v0: number) =>
     requestAnimationFrame(step);
   });
 
-test('Owl takes over every fling, capped at 7,000 px/s, and lands it in the scroll offset', async ({ page }) => {
+test('a very fast fling is capped; an ordinary one is left to iOS', async ({ page }) => {
   await importAtlas(page);
   await openAtlas(page);
   await page.waitForTimeout(1000);
-  const top = () => page.locator('.pdf-scroller').evaluate((el) => el.scrollTop);
 
-  for (const [v0, lo, hi] of [
-    [25_000, 2000, 4200], // capped: ~3,500 px; uncapped it would travel ~12,500
-    [4000, 1000, 2400], // ~2,000 px, like iOS's own (less when a loaded runner samples it late)
-  ]) {
-    await release(page);
-    const start = await top();
-    const m = await page.evaluate(momentum, v0);
-    expect(m.took).toBe(true);
-    // the glide moves the track on the compositor, then the offset takes the distance
-    await expect.poll(() => page.locator('.pdf-track').evaluate((el) => el.style.transform), { timeout: 5000 }).toBe('');
-    const travelled = (await top()) - start;
-    expect(travelled).toBeGreaterThan(lo);
-    expect(travelled).toBeLessThan(hi);
-    await page.waitForTimeout(400);
-  }
+  await release(page);
+  const hard = await page.evaluate(momentum, 25_000);
+  expect(hard.took).toBe(true);
+  expect(hard.fastest).toBeLessThan(7000 * 1.15);
+  // uncapped, 25,000 px/s at this decay would travel ~12,500 px
+  expect(hard.travelled).toBeLessThan(6000);
+  expect(hard.travelled).toBeGreaterThan(1500);
+
+  await page.waitForTimeout(500);
+  await release(page);
+  const easy = await page.evaluate(momentum, 4000);
+  expect(easy.took).toBe(false);
 });
 
 test('a jump far into the book is never capped', async ({ page }) => {

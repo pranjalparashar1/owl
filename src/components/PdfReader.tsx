@@ -32,7 +32,6 @@ const SCROLL_IDLE_MS = 140;
  * this speed, slowing the way iOS does. Ordinary flicks stay native; only the hardest ones are
  * reined in, so a fling lands on drawn pages and the reader keeps their place. */
 const FLING_CAP = 7000; // px/s
-const GLIDE_MIN = 60; // px/s: slower momentum is left to iOS (it's over in a moment)
 const FLING_DECAY = 0.135; // speed left after 1 s, about iOS's normal deceleration (0.998/ms)
 const QUIET_MS = 300; // idle time before detail tiles and page-size probing run
 const PROBE_WINDOW = 20; // real page sizes are fetched for current ± this many pages
@@ -426,8 +425,6 @@ const PdfReader = memo(
     const refreshDetailRef = useRef<() => void>(() => {});
     /** Tells the fling cap that the next scroll is Owl's own (a page jump, the arrow keys). */
     const flingDisarm = useRef<() => void>(() => {});
-    /** Owl's own glide is moving the track (2.0.6.2): the scroll box hasn't moved yet. */
-    const gliding = useRef(false);
     /** 2.0.3.7: where a zoom's own restore put the scroll box. Its scroll event isn't the reader
      * scrolling, so it mustn't hold the queue (and the screen's sharp redraw) for SCROLL_IDLE_MS. */
     const ownScroll = useRef<{ l: number; t: number } | null>(null);
@@ -683,7 +680,6 @@ const PdfReader = memo(
       const track = trackRef.current;
       const extent = extentRef.current;
       if (!el || !track || !extent) return;
-      flingDisarm.current(); // a glide moving the track lands first (2.0.6.2)
       // A shrinking track would shrink the scroll range and the browser would clamp scrollTop
       // (a jump mid-pinch near the end of the book or the right edge): pin the range as it is.
       extent.style.width = `${el.scrollWidth}px`;
@@ -765,10 +761,6 @@ const PdfReader = memo(
       let idle: number | undefined;
       let frame = 0;
       const settle = () => {
-        if (gliding.current) {
-          idle = window.setTimeout(settle, SCROLL_IDLE_MS); // it settles when the glide lands
-          return;
-        }
         scheduler.scrolling = false;
         locate();
         flushSizes();
@@ -822,76 +814,44 @@ const PdfReader = memo(
       };
     }, [locate, scheduler, flushSizes]);
 
-    // ---- glide (2.0.6.2; was the 1.9.2 fling cap). WebKit drops every touch event of a touch
-    // that stops a native momentum scroll (its layout test
-    // no-touch-events-when-stopping-momentum-scroll-in-overflow), so a pinch on a page that was
-    // still gliding never reached Owl. So Owl stops iOS's momentum as soon as it's seen (overflow
-    // hidden for one layout, with no finger down) and glides on itself: the track slides on the
-    // compositor (one CSS transition, iOS's deceleration as a linear() curve, capped at
-    // FLING_CAP), and the scroll offset takes the distance when it ends. A touch freezes the
-    // glide where it is and hands the offset to the scroll box in the same task, so the touch
-    // (and a pinch) is Owl's from its first event. Programmatic scrolls are never touched.
+    // ---- fling speed cap (1.9.2). A web page can't change iOS's momentum, only stop it: when a
+    // released fling runs faster than FLING_CAP, momentum is stopped (overflow hidden for one
+    // frame, the standard way to end it) and a glide takes over from FLING_CAP, decaying like
+    // iOS's own. A touch ends the glide at once. Programmatic scrolls (page jumps, arrow keys)
+    // and scrolls with the finger down are never touched.
     useEffect(() => {
       const el = scrollerRef.current!;
-      const trackEl = trackRef.current!;
       let touching = false;
       let releasedAt = -1e9;
-      let prev: { t: number; top: number; left: number } | null = null;
-      let speed = { x: 0, y: 0 };
-      let glide: { dx: number; dy: number; timer: number } | null = null;
-      const K = -Math.log(FLING_DECAY); // per second
-      /** Puts what the glide has moved so far into the scroll offset and clears the slide. */
-      const land = () => {
-        if (!glide) return;
-        const m = new DOMMatrixReadOnly(getComputedStyle(trackEl).transform);
-        window.clearTimeout(glide.timer);
-        glide = null;
-        gliding.current = false;
-        trackEl.style.transition = 'none';
-        trackEl.style.transform = '';
-        el.scrollLeft -= m.m41;
-        el.scrollTop -= m.m42;
+      let prev: { t: number; top: number } | null = null;
+      let speed = 0;
+      let glide = 0;
+      const stopGlide = () => {
+        cancelAnimationFrame(glide);
+        glide = 0;
       };
-      const startGlide = (vx: number, vy: number) => {
-        // end the native momentum (no finger is down: see onTouchEnd)
-        el.style.overflow = 'hidden';
+      const startGlide = (dir: number) => {
+        // end the native momentum
+        el.style.overflowY = 'hidden';
         void el.offsetHeight;
-        el.style.overflow = '';
-        const cap = Math.min(1, FLING_CAP / Math.max(1, Math.hypot(vx, vy)));
-        vx *= cap;
-        vy *= cap;
-        // distance for ever is v / K; stop where the speed falls to 20 px/s, or at an edge
-        const v = Math.hypot(vx, vy);
-        let T = Math.log(Math.max(1, v / 20)) / K;
-        const reach = (1 - Math.exp(-K * T)) / K; // distance per unit of speed by T
-        let dx = vx * reach;
-        let dy = vy * reach;
-        const maxTop = el.scrollHeight - el.clientHeight;
-        const maxLeft = el.scrollWidth - el.clientWidth;
-        const fy = dy ? Math.min(1, Math.max(0, (dy > 0 ? maxTop - el.scrollTop : el.scrollTop) / Math.abs(dy))) : 1;
-        const fx = dx ? Math.min(1, Math.max(0, (dx > 0 ? maxLeft - el.scrollLeft : el.scrollLeft) / Math.abs(dx))) : 1;
-        const f = Math.min(fx, fy); // the first edge it reaches ends it, at speed
-        if (f < 1) {
-          T = -Math.log(1 - f * (1 - Math.exp(-K * T))) / K;
-          dx *= f;
-          dy *= f;
-        }
-        if (T < 0.05 || Math.hypot(dx, dy) < 2) return;
-        const end = 1 - Math.exp(-K * T);
-        const pts = Array.from({ length: 21 }, (_, i) => ((1 - Math.exp(-K * T * (i / 20))) / end).toFixed(4));
-        const ms = Math.round(T * 1000);
-        gliding.current = true;
-        scheduler.scrolling = true; // no pdf.js work while it moves (rule 1)
-        trackEl.style.transition = 'none';
-        trackEl.style.transform = 'translate(0px, 0px)';
-        void trackEl.offsetHeight;
-        trackEl.style.transition = `transform ${ms}ms linear(${pts.join(', ')})`;
-        trackEl.style.transform = `translate(${-dx}px, ${-dy}px)`;
-        glide = { dx, dy, timer: window.setTimeout(land, ms + 30) };
+        el.style.overflowY = '';
+        let v = dir * FLING_CAP;
+        let top = el.scrollTop;
+        let last = performance.now();
+        const max = el.scrollHeight - el.clientHeight;
+        const step = (t: number) => {
+          const dt = Math.min(0.05, (t - last) / 1000);
+          last = t;
+          v *= Math.pow(FLING_DECAY, dt);
+          top = Math.min(max, Math.max(0, top + v * dt));
+          el.scrollTop = top;
+          glide = Math.abs(v) > 30 && top > 0 && top < max ? requestAnimationFrame(step) : 0;
+        };
+        glide = requestAnimationFrame(step);
       };
       const onTouchStart = () => {
         touching = true;
-        land(); // before the pinch handler measures anything
+        stopGlide();
         prev = null;
       };
       const onTouchEnd = (e: TouchEvent) => {
@@ -899,46 +859,41 @@ const PdfReader = memo(
         touching = false;
         releasedAt = performance.now();
         prev = null;
-        speed = { x: 0, y: 0 };
+        speed = 0;
       };
       const onScroll = () => {
         if (touching || glide) return;
         const t = performance.now();
         if (t - releasedAt > 3000) return; // not a fling (a jump, the arrow keys, a restore)
         const top = el.scrollTop;
-        const left = el.scrollLeft;
         if (prev && t - prev.t > 4) {
-          const vy = ((top - prev.top) / (t - prev.t)) * 1000;
-          const vx = ((left - prev.left) / (t - prev.t)) * 1000;
-          speed = speed.x || speed.y ? { x: speed.x * 0.5 + vx * 0.5, y: speed.y * 0.5 + vy * 0.5 } : { x: vx, y: vy };
-          // two samples are enough: the sooner iOS lets go, the sooner a touch is Owl's again
-          if (Math.hypot(speed.x, speed.y) > GLIDE_MIN) {
-            const { x, y } = speed;
-            speed = { x: 0, y: 0 };
+          const v = ((top - prev.top) / (t - prev.t)) * 1000;
+          speed = speed ? speed * 0.5 + v * 0.5 : v;
+          if (Math.abs(speed) > FLING_CAP) {
+            speed = 0;
             prev = null;
-            releasedAt = -1e9;
-            startGlide(x, y);
+            startGlide(Math.sign(v));
             return;
           }
         }
-        prev = { t, top, left };
+        prev = { t, top };
       };
       flingDisarm.current = () => {
         releasedAt = -1e9;
-        land();
+        stopGlide();
       };
       el.addEventListener('touchstart', onTouchStart, { passive: true });
       el.addEventListener('touchend', onTouchEnd, { passive: true });
       el.addEventListener('touchcancel', onTouchEnd, { passive: true });
       el.addEventListener('scroll', onScroll, { passive: true });
       return () => {
-        land();
+        stopGlide();
         el.removeEventListener('touchstart', onTouchStart);
         el.removeEventListener('touchend', onTouchEnd);
         el.removeEventListener('touchcancel', onTouchEnd);
         el.removeEventListener('scroll', onScroll);
       };
-    }, [scheduler]);
+    }, []);
 
     // ---- probe real page sizes for current ± PROBE_WINDOW, nearest first, after the current
     // page's canvas and text layer (it's an idle task). Replaces 1.1's loop over every page.

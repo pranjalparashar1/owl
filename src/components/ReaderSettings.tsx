@@ -62,7 +62,7 @@ export default function ReaderSettings({ open, settings, zoom, onTheme, pendingT
           onClick={onClips}
           className="mb-1 flex w-full items-center gap-2.5 rounded-xl bg-surface-2 px-3.5 py-2.5 text-left text-[15px] font-medium active:bg-line"
         >
-          <ScissorsIcon size={18} className="text-accent" />
+          <ScissorsIcon size={18} className="text-tint" />
           <span className="flex-1">Clips</span>
           <ChevronRight size={16} className="text-muted" />
         </button>

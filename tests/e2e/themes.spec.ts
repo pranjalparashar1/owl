@@ -111,6 +111,39 @@ test('Black: a black-and-white photo with a pale sky stays a photo on the canvas
   }
 });
 
+// Page 4: a high-key black-and-white photo at x 60–360, y from top 60–480: ~78% overcast sky, a
+// rocket with a dark shadowed side. 2.0.1 called it a figure (lots of light, few mid-greys).
+const OC_SKY = [(60 + 300 * 0.15) / 420, (60 + 420 * 0.12) / 595] as [number, number];
+const OC_SHADOW = [(60 + 300 * 0.5) / 420, (60 + 420 * 0.6) / 595] as [number, number];
+
+test('Black: a high-key photo with an overcast sky stays a photo (2.0.2)', async ({ page }) => {
+  await openFigures(page);
+  await setTheme(page, 'Black');
+  await showChrome(page);
+  await page.locator('input.scrubber').fill('4');
+  await page.locator('input.scrubber').dispatchEvent('pointerup');
+  await expect(page.locator('.pdf-page[data-page="4"] .pdf-detail')).toBeAttached();
+  for (const layer of ['.pdf-canvas', '.pdf-detail']) {
+    // a negative turns the pale sky near-black and the rocket's shadowed side light grey
+    await expect.poll(() => layerPixel(page, 4, layer, OC_SKY).then((p) => p?.[0] ?? 0)).toBeGreaterThan(140);
+    expect((await layerPixel(page, 4, layer, OC_SHADOW))![0]).toBeLessThan(100);
+  }
+});
+
+test('Black: the bar icons are white and the scrubber knob stands out, not amber on black (2.0.2)', async ({ page }) => {
+  await openFigures(page);
+  await setTheme(page, 'Black');
+  await showChrome(page);
+  const back = page.getByRole('button', { name: 'Back to Library' });
+  expect(await back.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(245, 245, 247)');
+  const scrub = await page.locator('input.scrubber').evaluate((el) => {
+    const s = getComputedStyle(el);
+    return [s.getPropertyValue('--scrub-thumb'), s.getPropertyValue('--scrub-fill')].map((v) => v.trim());
+  });
+  expect(scrub[0]).toMatch(/^#f{3}(f{3})?$/); // white (the build may shorten it)
+  expect(scrub[1]).toBe('#f5f5f7');
+});
+
 test('Dark: a full-page scan inverts like text instead of staying white', async ({ page }) => {
   await openFigures(page);
   await setTheme(page, 'Dark');

@@ -2,7 +2,9 @@
 left: a sky-to-grass "landscape" with a red sun), a white-background bar chart (top right) and
 a photo rotated 20° (bottom). Page 2 is a full-page scan (an image of black text on cream
 paper). Page 3 is a black-and-white photo with a pale sky (about 58% near-white, like the
-Starship photos that went negative in 2.0.0). Dark/Black should keep the photos' colours and
+Starship photos that went negative in 2.0.0). Page 4 is a high-key black-and-white photo: a
+grey rocket and tower against an overcast sky that is ~78% light grey with only ~13% mid-greys,
+like the Starship photo (Elon Musk, p. 436) that 2.0.1 still showed as a negative. Dark/Black should keep the photos' colours and
 invert the chart, the scan and the text.
 Usage: python3 tests/e2e/fixtures/make-figures.py  (needs reportlab and Pillow)"""
 from io import BytesIO
@@ -75,6 +77,33 @@ def bw_photo(w=300, h=400):
     return im.convert('RGB')
 
 
+def overcast_photo(w=300, h=420):
+    # pale overcast sky: a smooth gradient with brighter and darker cloud banks, then a narrow
+    # stainless rocket and a lattice tower in mid-greys
+    rnd = random.Random(11)
+    im = Image.new('L', (w, h))
+    d = ImageDraw.Draw(im)
+    for y in range(h):
+        d.line([(0, y), (w, y)], fill=int(238 - 50 * y / h))
+    for k in range(14):
+        x, y = rnd.randint(-40, w + 40), rnd.randint(0, h)
+        rx, ry = rnd.randint(40, 110), rnd.randint(14, 40)
+        d.ellipse([x - rx, y - ry, x + rx, y + ry], fill=rnd.randint(196, 246))
+    im = im.filter(ImageFilter.GaussianBlur(9))
+    d = ImageDraw.Draw(im)
+    d.rectangle([w * 0.42, h * 0.05, w * 0.53, h], fill=130)  # rocket
+    d.rectangle([w * 0.46, h * 0.05, w * 0.53, h], fill=60)  # its shadowed side
+    d.rectangle([w * 0.66, 0, w * 0.7, h], fill=110)  # tower
+    for y in range(10, h, 34):
+        d.line([(w * 0.53, y), (w * 0.66, y + 20)], fill=95, width=2)  # tower arms
+    im = im.filter(ImageFilter.GaussianBlur(0.8))
+    px = im.load()
+    for y in range(h):
+        for x in range(w):
+            px[x, y] = max(0, min(255, px[x, y] + rnd.randint(-5, 5)))
+    return im.convert('RGB')
+
+
 def reader(im):
     buf = BytesIO()
     im.save(buf, 'PNG')
@@ -99,6 +128,8 @@ c.showPage()
 c.drawImage(reader(scan()), 0, 0, W, H)
 c.showPage()
 c.drawImage(reader(bw_photo()), 60, H - 460, 300, 400)
+c.showPage()
+c.drawImage(reader(overcast_photo()), 60, H - 480, 300, 420)
 c.showPage()
 c.save()
 print(OUT)

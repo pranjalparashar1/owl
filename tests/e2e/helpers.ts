@@ -189,7 +189,7 @@ export async function dragScrubber(page: Page, target: number, steps = 30) {
   const box = (await page.locator('input.scrubber').boundingBox())!;
   const max = Number(await page.locator('input.scrubber').getAttribute('max'));
   const from = Number(await page.locator('input.scrubber').inputValue());
-  const x = (n: number) => box.x + 10 + ((n - 1) / (max - 1)) * (box.width - 20);
+  const x = (n: number) => box.x + 12 + ((n - 1) / (max - 1)) * (box.width - 24); // 24 px knob (2.0.2)
   const y = box.y + box.height / 2;
   await page.mouse.move(x(from), y);
   await page.mouse.down();

@@ -72,7 +72,7 @@ export function LookupPill({ text, onLookup }: { text: string; onLookup: (text: 
       {...pressProps(() => onLookup(text))}
       aria-label={`Look up ${text}`}
     >
-      <SearchIcon size={18} strokeWidth={2.2} className="shrink-0 text-accent" />
+      <SearchIcon size={18} strokeWidth={2.5} className="shrink-0 text-tint" />
       <span className="truncate">Look up “{truncateLabel(text)}”</span>
     </button>
   );
@@ -87,7 +87,7 @@ export function ClipPill({ onClip }: { onClip: () => void }) {
       {...pressProps(onClip)}
       aria-label="Clip from selection"
     >
-      <ScissorsIcon size={18} className="shrink-0 text-accent" />
+      <ScissorsIcon size={18} className="shrink-0 text-tint" />
       <span>Clip</span>
     </button>
   );

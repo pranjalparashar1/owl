@@ -299,7 +299,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         <div className="px-safe relative flex h-12 items-center justify-between">
           <button
             onClick={onBack}
-            className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-accent active:opacity-50"
+            className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-tint active:opacity-50"
             aria-label="Back to Library"
           >
             <BackIcon size={24} />
@@ -313,7 +313,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               className="absolute left-1/2 flex min-w-0 -translate-x-1/2 items-center gap-1 rounded-full px-2 py-1.5 active:opacity-50"
               style={{ maxWidth: TITLE_MAX }}
             >
-              <span className="min-w-0 truncate font-serif text-[16px] font-semibold">{book.title}</span>
+              <span className="min-w-0 truncate font-chrome text-[16px] font-semibold">{book.title}</span>
               <ChevronDown
                 size={13}
                 className="shrink-0 text-muted"
@@ -322,7 +322,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             </button>
           ) : (
             <div
-              className="absolute left-1/2 min-w-0 -translate-x-1/2 truncate px-2 font-serif text-[16px] font-semibold"
+              className="absolute left-1/2 min-w-0 -translate-x-1/2 truncate px-2 font-chrome text-[16px] font-semibold"
               style={{ maxWidth: TITLE_MAX }}
             >
               {book.title}
@@ -334,7 +334,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               disabled={!location}
               aria-label="Clip passage"
               title="Clip"
-              className="flex h-11 w-9 items-center justify-center rounded-full text-accent active:opacity-50 disabled:opacity-40"
+              className="flex h-11 w-9 items-center justify-center rounded-full text-tint active:opacity-50 disabled:opacity-40"
             >
               <ScissorsIcon size={21} />
             </button>
@@ -342,7 +342,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               onClick={() => setSettingsOpen((o) => !o)}
               aria-label="Reading settings"
               aria-expanded={settingsOpen}
-              className="flex h-11 w-9 items-center justify-center rounded-full text-accent active:opacity-50"
+              className="flex h-11 w-9 items-center justify-center rounded-full text-tint active:opacity-50"
             >
               <GearIcon
                 size={22}
@@ -372,7 +372,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               style={{
                 display: scrub === null ? 'none' : undefined,
                 width: CARD_W,
-                left: `clamp(0px, calc(10px + (100% - 20px) * ${fill / 100} - ${CARD_W / 2}px), calc(100% - ${CARD_W}px))`,
+                left: `clamp(0px, calc(12px + (100% - 24px) * ${fill / 100} - ${CARD_W / 2}px), calc(100% - ${CARD_W}px))`,
               }}
             >
               <div ref={thumbHost} className="scrub-thumb" />

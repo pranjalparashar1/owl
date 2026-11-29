@@ -182,7 +182,7 @@ export default function LibraryView({ onOpen }: Props) {
 
   const importButton = (
     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-fg px-4 py-2 text-[14px] font-semibold text-bg active:opacity-80">
-      <PlusIcon size={16} strokeWidth={2.4} /> Import PDF
+      <PlusIcon size={16} strokeWidth={2.7} /> Import PDF
       <input ref={inputRef} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} />
     </label>
   );

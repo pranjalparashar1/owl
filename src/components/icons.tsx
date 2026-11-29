@@ -7,7 +7,9 @@ const base = ({ size = 20, ...p }: P) => ({
   viewBox: '0 0 24 24',
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 1.8,
+  // 2.0.2: SF Symbols at regular-to-semibold weight. 1.8 on a 24-unit box drew ~1.5 px lines at
+  // 20 px, thinner than any iOS glyph, and read as faint on a phone.
+  strokeWidth: 2.2,
   strokeLinecap: 'round' as const,
   strokeLinejoin: 'round' as const,
   'aria-hidden': true,
@@ -25,33 +27,33 @@ export const CloseIcon = (p: P) => (
     <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 );
-/** SF Symbols chevron.backward: tall and thin, like the iOS navigation bar. */
+/** SF Symbols chevron.backward, semibold, like the iOS navigation bar's back button. */
 export const BackIcon = (p: P) => (
-  <svg {...base(p)} strokeWidth={2.1}>
-    <path d="M15.5 3.5 7 12l8.5 8.5" />
+  <svg {...base(p)} strokeWidth={2.9}>
+    <path d="M15.5 4 7.5 12l8 8" />
   </svg>
 );
 /** SF Symbols chevron.down, small, for menus. */
 export const ChevronDown = (p: P) => (
-  <svg {...base(p)} strokeWidth={2.4}>
+  <svg {...base(p)} strokeWidth={2.8}>
     <path d="m6 9.5 6 6 6-6" />
   </svg>
 );
 /** SF Symbols checkmark. */
 export const CheckIcon = (p: P) => (
-  <svg {...base(p)} strokeWidth={2.4}>
+  <svg {...base(p)} strokeWidth={2.6}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />
   </svg>
 );
 /** SF Symbols gearshape. */
 export const GearIcon = (p: P) => (
-  <svg {...base(p)} strokeWidth={1.7}>
+  <svg {...base(p)} strokeWidth={2.1}>
     <path d="M19.17 10.17L21.46 10.38L21.46 13.62L19.17 13.83L18.36 15.78L19.84 17.54L17.54 19.84L15.78 18.36L13.83 19.17L13.62 21.46L10.38 21.46L10.17 19.17L8.22 18.36L6.46 19.84L4.16 17.54L5.64 15.78L4.83 13.83L2.54 13.62L2.54 10.38L4.83 10.17L5.64 8.22L4.16 6.46L6.46 4.16L8.22 5.64L10.17 4.83L10.38 2.54L13.62 2.54L13.83 4.83L15.78 5.64L17.54 4.16L19.84 6.46L18.36 8.22Z" />
-    <circle cx="12" cy="12" r="3.2" />
+    <circle cx="12" cy="12" r="3.1" />
   </svg>
 );
 export const ChevronRight = (p: P) => (
-  <svg {...base(p)}>
+  <svg {...base(p)} strokeWidth={2.6}>
     <path d="M9 5l7 7-7 7" />
   </svg>
 );
@@ -67,9 +69,9 @@ export const MinusIcon = (p: P) => (
 );
 export const MoreIcon = (p: P) => (
   <svg {...base(p)}>
-    <circle cx="6" cy="12" r="1.2" fill="currentColor" />
-    <circle cx="12" cy="12" r="1.2" fill="currentColor" />
-    <circle cx="18" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+    <circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none" />
   </svg>
 );
 export const MapIcon = (p: P) => (
@@ -101,9 +103,9 @@ export const RefreshIcon = (p: P) => (
 
 export const ScissorsIcon = (p: P) => (
   <svg {...base(p)}>
-    <circle cx="6" cy="6.5" r="2.5" />
-    <circle cx="6" cy="17.5" r="2.5" />
-    <path d="M8.2 7.8 20 18M8.2 16.2 20 6" />
+    <circle cx="6.2" cy="6.5" r="2.7" />
+    <circle cx="6.2" cy="17.5" r="2.7" />
+    <path d="M8.5 8 20 18.2M8.5 16 20 5.8" />
   </svg>
 );
 

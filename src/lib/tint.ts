@@ -182,16 +182,22 @@ export function photoFromPixels(img: ImageSource): boolean | undefined {
   }
 }
 
+/** Half-width, in 0–255 levels, of the band one paper tone may spread over. */
+const FLAT_BAND = 10;
+
 /**
- * Exposed for tests. `px` is RGBA bytes. A scan, chart or diagram is light flat paper plus ink
- * or flat colour, with few grey mid-tones; a photo is full of them. 1.7.2 looked at the paper
- * share alone (figure at 50%), and black-and-white photos with a pale sky or white walls sat
- * right on that line (42–55% "paper"), so they flipped between photo and negative with the
- * crop and zoom of each render (2.0.1). Now light needs to be paired with few grey mid-tones
- * (photos 28–42%, scans and figures under 15%), or be nearly all of the image.
+ * Exposed for tests. `px` is RGBA bytes. A scan, chart or diagram is flat paper plus ink or flat
+ * colour; a photo is continuous tone.
+ *
+ * 1.7.2 counted light pixels ("paper") alone, with the line at 50%. 2.0.1 added "and few grey
+ * mid-tones (under 20%)". Both still called a high-key photo a figure: the Starship photos in
+ * Isaacson's Elon Musk are ~78% pale overcast sky with only ~13% mid-greys, so they went negative
+ * in Black (2.0.1, Learnings R13). What tells them apart is how *flat* the light part is. Paper
+ * is one tone (the brightest ±10 levels hold nearly all of it, even through scanner grain and
+ * JPEG noise: 75–81%), while a sky is a gradient with clouds spread over 0.7–0.95 (~45%).
  */
 export function classify(px: Uint8ClampedArray | number[]): 'photo' | 'figure' {
-  let paper = 0;
+  const light = new Uint32Array(256); // low-chroma light pixels by luminance level
   let greyMid = 0;
   let n = 0;
   for (let i = 0; i < px.length; i += 4) {
@@ -203,12 +209,20 @@ export function classify(px: Uint8ClampedArray | number[]): 'photo' | 'figure' {
     const chroma = Math.max(r, g, b) - Math.min(r, g, b);
     if (chroma < 0.18) {
       if (lum > 0.7)
-        paper++; // white or yellowed paper
+        light[Math.round(lum * 255)]++; // white or yellowed paper, or a pale sky
       else if (lum >= 0.3) greyMid++;
     }
     n++;
   }
   if (!n) return 'figure';
-  const p = paper / n;
-  return p >= 0.85 || (p >= 0.5 && greyMid / n < 0.2) ? 'figure' : 'photo';
+  // the most pixels any one paper tone (±10 levels) holds
+  let win = 0;
+  for (let v = 0; v <= 2 * FLAT_BAND && v < 256; v++) win += light[v];
+  let flat = win;
+  for (let c = FLAT_BAND + 1; c + FLAT_BAND < 256; c++) {
+    win += light[c + FLAT_BAND] - light[c - FLAT_BAND - 1];
+    if (win > flat) flat = win;
+  }
+  const p = flat / n;
+  return p >= 0.85 || (p >= 0.6 && greyMid / n < 0.2) ? 'figure' : 'photo';
 }

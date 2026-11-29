@@ -10,6 +10,8 @@
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
+  --color-tint: var(--tint);
+  --font-chrome: var(--chrome-font);
   --color-chrome: var(--chrome);
   --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, Cambria, 'Times New Roman', serif;
   --font-sans: system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
@@ -27,6 +29,11 @@
   --accent-fg: #ffffff;
   --chrome: #faf7f2;
   --reader-bg: #ffffff;
+  --tint: var(--accent);
+  --scrub-fill: var(--accent);
+  --scrub-rest: rgb(28 25 23 / 0.14);
+  --scrub-thumb: #ffffff;
+  --chrome-font: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
   color-scheme: light;
 }
 :root[data-theme='sepia'] {
@@ -40,35 +47,43 @@
   --accent-fg: #fff8ec;
   --chrome: #efe5cf;
   --reader-bg: #f4ecd8;
+  --tint: var(--accent);
+  --scrub-fill: var(--accent);
+  --scrub-rest: rgb(59 45 28 / 0.16);
+  --scrub-thumb: #fffaf0;
+  --chrome-font: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
   color-scheme: light;
 }
-:root[data-theme='dark'] {
-  --bg: #0f0f0f;
-  --surface: #1c1b1a;
-  --surface-2: #262523;
-  --fg: #e7e5e4;
-  --muted: #a8a29e;
-  --line: rgb(231 229 228 / 0.12);
-  --accent: #f59e0b;
-  --accent-fg: #1c1917;
-  --chrome: #161514;
-  --reader-bg: #121212;
+/* 2.0.2: Dark and Black are iOS's own dark palette. Amber on black read like a terminal, so the
+   chrome is white-on-black like the system apps, and the one colour left is iOS's dark-mode blue,
+   for what's selected or active (blue never gets lost to red-green colour blindness). Sheets and
+   panels are iOS's elevated greys so they lift off the page, and the bar titles are SF Pro. */
+:root[data-theme='dark'],
+:root[data-theme='black'] {
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --fg: #f5f5f7;
+  --muted: #98989f;
+  --line: rgb(84 84 88 / 0.6);
+  --accent: #0a84ff;
+  --accent-fg: #ffffff;
+  --tint: #f5f5f7;
+  --scrub-fill: #f5f5f7;
+  --scrub-rest: rgb(235 235 245 / 0.22);
+  --scrub-thumb: #ffffff;
+  --chrome-font: system-ui, -apple-system, 'SF Pro Display', 'Helvetica Neue', sans-serif;
   color-scheme: dark;
 }
-/* AMOLED: true black wherever there's no content, so OLED pixels switch off; surfaces stay
-   just off-black so sheets and buttons still read as layers. */
+:root[data-theme='dark'] {
+  --bg: #121212;
+  --chrome: #161616;
+  --reader-bg: #121212;
+}
+/* AMOLED: true black wherever there's no content, so OLED pixels switch off. */
 :root[data-theme='black'] {
   --bg: #000000;
-  --surface: #0d0d0d;
-  --surface-2: #1a1a1a;
-  --fg: #e5e5e5;
-  --muted: #a3a3a3;
-  --line: rgb(229 229 229 / 0.12);
-  --accent: #f59e0b;
-  --accent-fg: #000000;
   --chrome: #000000;
   --reader-bg: #000000;
-  color-scheme: dark;
 }
 
 html,
@@ -112,39 +127,47 @@ button {
   user-select: none;
 }
 
-/* Range input used by the reader scrubber */
+/* Range input used by the reader scrubber. 2.0.2: a 6 px track and a solid white knob, like iOS's
+   own sliders; the old 4 px track and surface-coloured knob vanished on black. */
 .scrubber {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
-  height: 28px;
+  height: 32px;
 }
 .scrubber::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--line) var(--fill, 0%));
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--scrub-fill) var(--fill, 0%), var(--scrub-rest) var(--fill, 0%));
 }
 .scrubber::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--line) var(--fill, 0%));
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--scrub-fill) var(--fill, 0%), var(--scrub-rest) var(--fill, 0%));
 }
 .scrubber::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 20px;
-  height: 20px;
-  margin-top: -8px;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
   border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+  background: var(--scrub-thumb);
+  border: none;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.08),
+    0 2px 6px rgb(0 0 0 / 0.3);
+  transition: transform 200ms var(--ease-ios);
+}
+.scrubber:active::-webkit-slider-thumb {
+  transform: scale(1.15);
 }
 .scrubber::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--scrub-thumb);
+  border: none;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
 }
 
 /* Live scrubber preview card, anchored above the thumb */
@@ -228,7 +251,7 @@ button {
   cursor: default;
 }
 .textLayer ::selection {
-  background: rgb(245 158 11 / 0.35);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .textLayer br::selection {
   background: transparent;

@@ -721,8 +721,15 @@ const PdfReader = memo(
         const pageEl = pageRefs.current[focal.page - 1];
         if (pageEl) {
           flingDisarm.current();
+          // 2.0.6: end whatever iOS is still doing with the scroll box first (the momentum of a
+          // two-finger pan, or a finger left down after the pinch), or it keeps the old scroll
+          // offset in the new layout and lands pages away. Overflow hidden for one layout ends it,
+          // as in the fling cap.
+          el.style.overflow = 'hidden';
           el.scrollLeft = pageEl.offsetLeft + focal.fx * pageEl.offsetWidth - focal.mx;
           el.scrollTop = pageEl.offsetTop + focal.fy * pageEl.offsetHeight - focal.my;
+          void el.offsetHeight;
+          el.style.overflow = '';
           ownScroll.current = { l: el.scrollLeft, t: el.scrollTop };
           needsRestore.current = false;
           locate();
@@ -973,9 +980,10 @@ const PdfReader = memo(
     const prev = useCallback(() => step(-1), [step]);
 
     /** Change zoom keeping the point under (mx, my) — viewport coords — fixed on screen. At or
-     * below the default zoom it snaps back to the default. */
+     * below the default zoom it snaps back to the default. `at`: that point in the scroll box's
+     * content when a live zoom is on screen (the transform moved it; see the pinch's commit). */
     const zoomAt = useCallback(
-      (nextZoom: number, mx?: number, my?: number) => {
+      (nextZoom: number, mx?: number, my?: number, at?: { x: number; y: number }) => {
         const el = scrollerRef.current;
         const z = Math.min(maxZoom, nextZoom);
         const toDefault = z <= fitZoom * 1.001;
@@ -990,8 +998,8 @@ const PdfReader = memo(
             page: p,
             mx: cx,
             my: cy,
-            fx: (el.scrollLeft + cx - pageEl.offsetLeft) / pageEl.offsetWidth,
-            fy: (el.scrollTop + cy - pageEl.offsetTop) / pageEl.offsetHeight,
+            fx: ((at ? at.x : el.scrollLeft + cx) - pageEl.offsetLeft) / pageEl.offsetWidth,
+            fy: ((at ? at.y : el.scrollTop + cy) - pageEl.offsetTop) / pageEl.offsetHeight,
           };
         }
         setManualZoom(toDefault ? fitZoom : z);
@@ -1565,8 +1573,10 @@ const PdfReader = memo(
       let left: number;
       if (toDefault && fitZoom > 1 && textBox) left = safeMid - ((textBox.x0 + textBox.x1) / 2) * pw;
       else {
-        const tw = Math.max(vw, geo.maxW * r + PAD * 2 + sideInsets);
-        const at = PAD + insets.l + (tw - PAD * 2 - sideInsets - pw) / 2; // centred in the track
+        const wideAt = geo.maxW * r + PAD * 2 + sideInsets > vw; // see `wide`
+        const tw = wideAt ? Math.max(vw, geo.maxW * r) : vw;
+        const side = wideAt ? 0 : PAD;
+        const at = side + (wideAt ? 0 : insets.l) + (tw - side * 2 - (wideAt ? 0 : sideInsets) - pw) / 2; // centred in the track
         left = at - Math.min(Math.max(0, at - pl), Math.max(0, tw - vw));
       }
       const { tops } = geo;
@@ -1585,7 +1595,8 @@ const PdfReader = memo(
     // compositor, then the page is laid out once at the new zoom and re-rendered sharp.
     useEffect(() => {
       const el = scrollerRef.current!;
-      let pinch: { dist: number; mx: number; my: number } | null = null;
+      // m: the fingers' midpoint at the start, e: where it is now (two fingers also pan the box)
+      let pinch: { dist: number; mx: number; my: number; ex: number; ey: number } | null = null;
       let scale = 1;
       let frame = 0;
       let painted = 0;
@@ -1602,7 +1613,7 @@ const PdfReader = memo(
         const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
         const rect = el.getBoundingClientRect();
-        pinch = { dist: dist(e.touches) || 1, mx, my };
+        pinch = { dist: dist(e.touches) || 1, mx, my, ex: mx, ey: my };
         scale = 1;
         shown = 1;
         painted = 0;
@@ -1628,6 +1639,8 @@ const PdfReader = memo(
         // No preventDefault: `touch-action: pan-x pan-y` already stops Safari's page zoom, and a
         // non-passive touchmove would make every scroll gesture wait on the main thread.
         if (!pinch || e.touches.length !== 2) return;
+        pinch.ex = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        pinch.ey = (e.touches[0].clientY + e.touches[1].clientY) / 2;
         const { lo, hi } = bounds();
         scale = rubberBand(dist(e.touches) / pinch.dist, lo, hi);
         // coalesce to one style write per frame, however fast the touch events arrive
@@ -1635,7 +1648,7 @@ const PdfReader = memo(
       };
       const onEnd = (e: TouchEvent) => {
         if (!pinch || e.touches.length >= 2) return;
-        const { mx, my } = pinch;
+        const { ex: mx, ey: my } = pinch;
         pinch = null;
         cancelAnimationFrame(frame);
         frame = 0;
@@ -1650,11 +1663,23 @@ const PdfReader = memo(
           });
           return;
         }
+        const { dx, dy } = landing.current(end);
         const commit = () => {
           release();
-          zoomAt(zoomRef.current * end, mx, my); // the transform is cleared in the layout effect
+          // 2.0.6: the spot under the fingers is where the preview shows it, not where the
+          // unscaled column has it: if the fingers panned the box mid-pinch, those differ by the
+          // pan × (zoom - 1), pages apart after a big pinch. Invert the track's transform.
+          const track = trackRef.current;
+          const rect = el.getBoundingClientRect();
+          const [ox, oy] = (track?.style.transformOrigin ?? '').split(' ').map((v) => parseFloat(v) || 0);
+          const at = track?.style.transform
+            ? {
+                x: ox + (mx - rect.left + el.scrollLeft - dx - ox) / end,
+                y: oy + (my - rect.top + el.scrollTop - dy - oy) / end,
+              }
+            : undefined;
+          zoomAt(zoomRef.current * end, mx, my, at); // the transform is cleared in the layout effect
         };
-        const { dx, dy } = landing.current(end);
         if (Math.abs(end - scale) > 1e-3 || dx || dy) return animateLiveZoom(end, commit, dx, dy);
         if (Math.abs(end - shown) > 1e-4) {
           // the last move hadn't been painted yet: one more short step, not a snap at the layout
@@ -1740,6 +1765,10 @@ const PdfReader = memo(
     /** Left offset that centres the text column in the safe area at the default zoom. */
     const fitShift = (w: number) => (fitting && textBox ? Math.round(safeMid - ((textBox.x0 + textBox.x1) / 2) * w) : undefined);
     const sideInsets = insets.l + insets.r;
+    /** 2.0.6: once the pages are wider than the screen, the track is exactly as wide as the widest
+     * page (no side padding), so a pan stops at the page's edge instead of showing the
+     * background beside it. */
+    const wide = !fitting && geo.maxW + PAD * 2 + sideInsets > viewport.w;
     mountedRef.current = [mountLo, mountHi];
 
     const pageNodes: React.ReactNode[] = [];
@@ -1788,11 +1817,11 @@ const PdfReader = memo(
         className={`relative h-full w-full pdf-theme-${theme}${fitting ? ' fit-text' : ''}`}
         style={{ background: 'var(--reader-bg)' }}
       >
-        <div ref={scrollerRef} onClick={onClick} className="pdf-scroller pdf-scrolled">
+        <div ref={scrollerRef} onClick={onClick} className={`pdf-scroller pdf-scrolled${atDefault ? '' : ' pdf-zoomed'}`}>
           <div
             ref={trackRef}
-            className="pdf-track"
-            style={{ width: fitting ? viewport.w : Math.max(viewport.w, geo.maxW + PAD * 2 + sideInsets) }}
+            className={`pdf-track${wide ? ' pdf-wide' : ''}`}
+            style={{ width: fitting ? viewport.w : wide ? Math.max(viewport.w, geo.maxW) : viewport.w }}
           >
             {ready && <GhostColumn layout={ghostLayout} thumbs={thumbs.current} tick={thumbTick} bg={PAGE_BG[theme]} />}
             {ready && spacer(geo.tops[mountLo - 1])}

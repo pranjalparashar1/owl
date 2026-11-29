@@ -96,6 +96,17 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     also centred it on a quarter pixel. 2.0.5: the library header row starts at
     `round(up, 1.45 × inset, 1px)` and is shorter by the same amount (header height unchanged), the
     button is a fixed 36 px, so it spans 90–126 px. Check in the 59/34 simulation at 3×.
+29. **A pinch lands where its preview shows, not where the unscaled column is** (2.0.6). iOS also
+    pans the scroll box with two fingers mid-pinch (`touch-action: pan-x pan-y`); the commit
+    read the focal point from the unscaled layout, so a pan of Δ landed Δ × (zoom − 1) away,
+    pages apart after several big pinches. The commit now inverts the track's transform (origin,
+    scale, landing shift), and the restore ends any native drag or momentum (overflow hidden for
+    one layout) so iOS can't keep the old offset in the new layout. Chromium doesn't pan with two
+    fingers: `zoom-2.0.6.spec.ts` drags the box itself.
+30. **Zoomed in, you pan the page, not a picture of it** (2.0.6, pranjal). Once pages are wider
+    than the screen the track has no side padding (`.pdf-wide`) and the box doesn't rubber-band
+    (`.pdf-zoomed`: `overscroll-behavior: none`), so the background only shows as the gaps
+    between pages.
 
 ## 1. Scrolling, paging and zoom stutters
 

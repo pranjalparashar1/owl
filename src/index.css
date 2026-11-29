@@ -39,7 +39,7 @@
   --cta-fg: #ffffff;
   --scrub-fill: var(--accent);
   --scrub-rest: rgb(28 25 23 / 0.14);
-  --scrub-card-page: #ffffff;
+  --scrub-knob: #ffffff;
   color-scheme: light;
 }
 :root[data-theme='sepia'] {
@@ -60,7 +60,7 @@
   --cta-fg: #ffffff;
   --scrub-fill: var(--accent);
   --scrub-rest: rgb(59 45 28 / 0.16);
-  --scrub-card-page: #fffaf0;
+  --scrub-knob: #fffaf0;
   color-scheme: light;
 }
 /* 2.0.2: Dark and Black are iOS's own dark palette. Amber on black read like a terminal, so the
@@ -89,7 +89,7 @@
   --cta-fg: #ffffff;
   --scrub-fill: #f3ede3;
   --scrub-rest: rgb(243 237 227 / 0.2);
-  --scrub-card-page: #fbf7f0;
+  --scrub-knob: #fbf7f0;
   color-scheme: dark;
 }
 :root[data-theme='dark'] {
@@ -169,7 +169,7 @@ button {
   height: 24px;
   margin-top: -9px;
   border-radius: 50%;
-  background: var(--scrub-card-page);
+  background: var(--scrub-knob);
   border: none;
   box-shadow:
     0 0 0 0.5px rgb(0 0 0 / 0.08),
@@ -183,7 +183,7 @@ button {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--scrub-card-page);
+  background: var(--scrub-knob);
   border: none;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
 }

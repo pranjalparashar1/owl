@@ -69,6 +69,11 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     ~100 ms after the tap and felt laggy. Both now move on the first frame, over 21 frames.
 24. **One name per part** (2.0.4): `docs/Glossary.md` lists each part's plain name and code name.
     A new part gets a name that isn't already taken, in the glossary in the same commit.
+25. **A sliding layer transitions `transform` only** (2.0.4.11). The reader bars' hide also ran a
+    delayed `visibility` transition (the show didn't), and on the phone the text slid apart from the
+    bar's background while hiding: the sign of a slide painted on the main thread, with text snapped
+    to whole pixels each frame. Visibility now flips on `transitionend`; check text and background
+    offsets match frame by frame.
 
 ## 1. Scrolling, paging and zoom stutters
 

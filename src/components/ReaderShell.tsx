@@ -39,6 +39,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const [file, setFile] = useState<{ data: ArrayBuffer; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [barsOpen, setBarsOpen] = useState(true);
+  /** The bars have finished sliding out: only then do they turn `visibility: hidden` (see barTransition). */
+  const [barsParked, setBarsParked] = useState(false);
   const [location, setLocation] = useState<ReaderLocation | null>(null);
   const [scrub, setScrub] = useState<number | null>(null);
   const [lookupReq, setLookupReq] = useState<LookupRequest | null>(null);
@@ -272,6 +274,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   useEffect(() => () => window.clearTimeout(thumbTimer.current), []);
 
   const barsShown = barsOpen && !clip; // Clip Mode has its own toolbar
+  const onBarSlid = (e: React.TransitionEvent) => {
+    if (e.target === e.currentTarget && e.propertyName === 'transform') setBarsParked(!barsShown);
+  };
   const barBase = 'fixed inset-x-0 z-30 border-line bg-chrome will-change-transform';
 
   return (
@@ -294,9 +299,10 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         className={`${barBase} pt-safe-bar top-0 border-b`}
         style={{
           transform: barsShown ? 'none' : 'translateY(-100%)',
-          visibility: barsShown ? 'visible' : 'hidden',
-          transition: barTransition(barsShown),
+          visibility: barsShown || !barsParked ? 'visible' : 'hidden',
+          transition: BAR_TRANSITION,
         }}
+        onTransitionEnd={onBarSlid}
         aria-hidden={!barsShown}
       >
         <div className="px-safe relative flex h-12 items-center justify-between">
@@ -367,9 +373,10 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         className={`${barBase} pb-safe bottom-0 border-t`}
         style={{
           transform: barsShown ? 'none' : 'translateY(100%)',
-          visibility: barsShown ? 'visible' : 'hidden',
-          transition: barTransition(barsShown),
+          visibility: barsShown || !barsParked ? 'visible' : 'hidden',
+          transition: BAR_TRANSITION,
         }}
+        onTransitionEnd={onBarSlid}
         aria-hidden={!barsShown}
       >
         <div className="px-safe pt-2 pb-2">
@@ -489,8 +496,10 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 /** Centred on the screen like an iOS navigation title, clear of the buttons on either side. */
 const TITLE_MAX = 'calc(100vw - 2 * (max(16px, env(safe-area-inset-right)) + 104px))';
 
-// 2.0.4.1: the hide is the show in reverse direction with the same curve and duration, so it
-// starts moving on the tap's first frame (2.0.4's mirrored curve sat still for ~100 ms). It slides
-// exactly its own height, no further: 2.0.3's 110% at 260 ms spent the visible part in ~4 frames.
-const barTransition = (shown: boolean) =>
-  shown ? 'transform 380ms var(--ease-ios), visibility 0s' : 'transform 380ms var(--ease-ios), visibility 0s linear 380ms';
+// 2.0.4.1: the hide is the show in reverse direction, same curve and duration, sliding exactly its
+// own height. 2.0.4.11: transform is the only thing that transitions. The bars used to also run a
+// delayed `visibility` transition while hiding (and none while showing); WebKit then animates the
+// slide on the main thread instead of the compositor, so the text was repainted at whole pixels
+// each frame and slid apart from its background. Visibility now flips on transitionend instead,
+// so a parked bar still isn't composited while the book scrolls underneath.
+const BAR_TRANSITION = 'transform 380ms var(--ease-ios)';

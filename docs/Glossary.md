@@ -45,7 +45,7 @@ at the end).
 | Settings button | ⚙ in the top bar                                                                    | "Reading settings" button in `ReaderShell`                                    |
 | Bottom bar      | The scrubber and the page label                                                     | `<footer>` in `ReaderShell`                                                   |
 | Scrubber        | The slider for jumping through the book                                             | `.scrubber`                                                                   |
-| Scrub card      | The floating card with a page picture and "Page n of N" while you drag the scrubber | `.scrub-card`, `.scrub-card-page`, `SCRUB_CARD_W`                             |
+| Scrub card      | The floating card with a page picture and "Page n of N" while you drag the scrubber | `.scrub-card`, `.scrub-card-page`, `--scrub-knob`, `SCRUB_CARD_W`             |
 | Page label      | "Page 12 of 300" under the scrubber                                                 | `scrubLabel` in `ReaderShell`                                                 |
 | Live zoom       | The page column scaling under your fingers during a pinch                           | `beginLiveZoom`, `setLiveZoom`, `endLiveZoom`, `.pdf-pinching` in `PdfReader` |
 | Page highlight  | The tinted block a long press puts on a paragraph                                   | `usePageHighlight`, `.page-highlight` (`hooks/usePageHighlight.ts`)           |
@@ -93,23 +93,23 @@ at the end).
 Colours are named for what they're used for, and each theme sets its own value (`src/index.css`):
 `--reader-bg` (page), `--chrome` (bar backgrounds), `--line` (hairlines), `--tint` (bar icons),
 `--accent` (what's selected), `--pill` / `--pill-fg` (Look up pill), `--cta` (Update button),
-`--surface` (menus and sheets), `--muted` (secondary text).
+`--surface` (menus and sheets), `--muted` (secondary text), `--scrub-knob` (the scrubber's knob).
 
 ## Renames in 2.0.4
 
 These parts had two names, or shared one with another part. Each now has one name:
 
-| Was                                                               | Now                                               | Why                                                            |
-| ----------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------- |
-| `chrome` state ("the chrome")                                     | `barsOpen` / reader bars                          | "chrome" is also the bar colour token                          |
-| `UpdateToast`, `.update-toast`                                    | `UpdatePill`, `.update-pill`                      | It's a pill; "toast" was a second name                         |
-| `ReaderSettings`                                                  | `SettingsPanel`                                   | Matches `.settings-panel`; `lib/settings.ts` is the saved data |
-| `ClipOverlay`                                                     | `ClipMode`                                        | The screen is called Clip Mode everywhere else                 |
-| `features/excerpt/`                                               | `features/clip/`                                  | "Excerpt" was a second name for clips                          |
-| `'vault'` (Export opened from the Clips sheet)                    | `'clips'`                                         | "Vault" was a second name for the Clips sheet                  |
-| `usePageSelect`, `.page-select`                                   | `usePageHighlight`, `.page-highlight`             | The comments already called it the page highlight              |
-| `.status-shield`                                                  | `.clock-band`                                     | The name used in conversation                                  |
-| `.scrub-preview`, `.scrub-thumb`, `CARD_W`                        | `.scrub-card`, `.scrub-card-page`, `SCRUB_CARD_W` | "Preview" also means the low-res page pictures                 |
-| `beginPreview` / `setPreview` / `endPreview` ("zoom preview")     | `beginLiveZoom` / `setLiveZoom` / `endLiveZoom`   | Same clash with page previews                                  |
-| Clip Mode's toolbar labelled "Clip passage", like the Clip button | "Clip toolbar"                                    | Two parts shared one label                                     |
-| two `Skeleton` components                                         | `LookupSkeleton`, `ScreenSkeleton`                | Two different placeholders shared one name                     |
+| Was                                                               | Now                                                               | Why                                                            |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------- |
+| `chrome` state ("the chrome")                                     | `barsOpen` / reader bars                                          | "chrome" is also the bar colour token                          |
+| `UpdateToast`, `.update-toast`                                    | `UpdatePill`, `.update-pill`                                      | It's a pill; "toast" was a second name                         |
+| `ReaderSettings`                                                  | `SettingsPanel`                                                   | Matches `.settings-panel`; `lib/settings.ts` is the saved data |
+| `ClipOverlay`                                                     | `ClipMode`                                                        | The screen is called Clip Mode everywhere else                 |
+| `features/excerpt/`                                               | `features/clip/`                                                  | "Excerpt" was a second name for clips                          |
+| `'vault'` (Export opened from the Clips sheet)                    | `'clips'`                                                         | "Vault" was a second name for the Clips sheet                  |
+| `usePageSelect`, `.page-select`                                   | `usePageHighlight`, `.page-highlight`                             | The comments already called it the page highlight              |
+| `.status-shield`                                                  | `.clock-band`                                                     | The name used in conversation                                  |
+| `.scrub-preview`, `.scrub-thumb`, `--scrub-thumb`, `CARD_W`       | `.scrub-card`, `.scrub-card-page`, `--scrub-knob`, `SCRUB_CARD_W` | "Preview" also means the low-res page pictures                 |
+| `beginPreview` / `setPreview` / `endPreview` ("zoom preview")     | `beginLiveZoom` / `setLiveZoom` / `endLiveZoom`                   | Same clash with page previews                                  |
+| Clip Mode's toolbar labelled "Clip passage", like the Clip button | "Clip toolbar"                                                    | Two parts shared one label                                     |
+| two `Skeleton` components                                         | `LookupSkeleton`, `ScreenSkeleton`                                | Two different placeholders shared one name                     |

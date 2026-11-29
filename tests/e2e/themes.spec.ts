@@ -138,7 +138,7 @@ test('Black: the bar icons are white and the scrubber knob stands out, not amber
   await expect(back).toHaveCSS('color', 'rgb(243, 237, 227)');
   const scrub = await page.locator('input.scrubber').evaluate((el) => {
     const s = getComputedStyle(el);
-    return [s.getPropertyValue('--scrub-card-page'), s.getPropertyValue('--scrub-fill')].map((v) => v.trim());
+    return [s.getPropertyValue('--scrub-knob'), s.getPropertyValue('--scrub-fill')].map((v) => v.trim());
   });
   expect(scrub[0]).toBe('#fbf7f0');
   expect(scrub[1]).toBe('#f3ede3');

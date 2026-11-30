@@ -175,6 +175,9 @@ test('2.1.2.1: a chapter opening keeps its number, rule, subtitle, Th heading an
   expect(got.inl, JSON.stringify(got)).toBe(1); // the two touch: one picture of both
   expect(got.p.some((s) => /dock\.’\ufffc?\s*\.”$/.test(s.replace(/\ufffc/g, '')))).toBe(true);
   expect(got.p.some((s) => /^\.”/.test(s))).toBe(false);
+  // 2.1.2.2: a compound's line-end hyphen stays after a name; an ordinary break still joins
+  expect(got.p.some((s) => s.includes('the Lisbon-bound ferry'))).toBe(true);
+  expect(got.p.some((s) => s.includes('the weather forecast changed'))).toBe(true);
   // English body text gets soft hyphens, so justified lines needn't open wide gaps
   expect(got.shy).toBe(true);
   await expect.poll(() => page.locator('figure.sp-inl canvas').count()).toBe(1);

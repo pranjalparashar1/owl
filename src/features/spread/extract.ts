@@ -222,10 +222,42 @@ export function marksFrom(ops: OpList, vt: M, pageArea: number): { marks: Rect[]
 const COMPOUND =
   /(^|[^a-zà-ÿ])(self|well|ill|all|half|cross|quasi|vice|great|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)$/i;
 const NOT_COMPOUND = /^(ish|less|ness|ly|er|est|ed|ing|s)\b/i;
+/** 2.1.2.2: what the rest of the page says about a word broken at a line end. */
+export interface PageWords {
+  /** every word set whole on the page (lowercase), not counting a line's last word before its hyphen */
+  whole: Set<string>;
+  /** hyphenated pairs set mid-line ("twitter-deal"), lowercase */
+  pairs: Set<string>;
+  /** capitalised words set whole on the page, as written ("Twitter") */
+  names: Set<string>;
+}
+const WORD = /[a-zà-ÿ]+(?:['’][a-zà-ÿ]+)*/gi;
+export function pageWords(texts: string[]): PageWords {
+  const out: PageWords = { whole: new Set(), pairs: new Set(), names: new Set() };
+  for (const t0 of texts) {
+    const t = t0.replace(/[a-zà-ÿ]+[-\u00ad]$/i, ''); // the broken word at the line end
+    for (const m of t.matchAll(/([a-zà-ÿ]+)-([a-zà-ÿ]+)/gi)) out.pairs.add(`${m[1]}-${m[2]}`.toLowerCase());
+    for (const m of t.matchAll(WORD)) {
+      out.whole.add(m[0].toLowerCase());
+      if (/^[A-ZÀ-Þ][a-zà-ÿ]/.test(m[0])) out.names.add(m[0]);
+    }
+  }
+  return out;
+}
+
 /** Whether a line ending in `left` (with its hyphen) joined to `right` keeps the hyphen. */
-export function keepsHyphen(left: string, right: string): boolean {
+export function keepsHyphen(left: string, right: string, page?: PageWords): boolean {
   if (!/[a-zà-ÿ]-$/i.test(left) || !/^[a-zà-ÿ]/i.test(right)) return /-$/.test(left);
   if (/^[A-ZÀ-Þ]/.test(right)) return true;
+  if (page) {
+    const a = left.slice(0, -1).match(/[a-zà-ÿ]+$/i)![0];
+    const b = right.match(/^[a-zà-ÿ]+/i)![0];
+    // the page sets the word whole elsewhere: a break; with its hyphen mid-line: a compound
+    if (page.whole.has((a + b).toLowerCase())) return false;
+    if (page.pairs.has(`${a}-${b}`.toLowerCase())) return true;
+    // a name the page sets whole, then a word: Twitter-|deal, Tesla-|like (but Ange-|les)
+    if (/^[A-ZÀ-Þ]/.test(a) && a.length >= 3 && b.length >= 3 && page.names.has(a) && !NOT_COMPOUND.test(b)) return true;
+  }
   return COMPOUND.test(left.slice(0, -1)) && !NOT_COMPOUND.test(right);
 }
 
@@ -690,10 +722,12 @@ export function analyse(input: PageInput): PageFlow {
   }
   text = text.filter((l) => !l.fig);
 
+  // 2.1.2.2: the page's own words, to tell a compound's line-end hyphen from a break
+  const words = pageWords(text.map((l) => l.text));
   const blocks: Block[] = [];
   let cur: { lines: Line[] } | null = null;
   const end = () => {
-    if (cur) blocks.push(toBlock(cur.lines, body, mOf(cur.lines[0]), H));
+    if (cur) blocks.push(toBlock(cur.lines, body, mOf(cur.lines[0]), H, words));
     cur = null;
   };
   let prev: Line | null = null;
@@ -767,7 +801,13 @@ export const edgeKey = (s: string) =>
     .replace(/\d+/g, '#')
     .replace(/[^a-z#]+/g, '');
 
-function toBlock(lines: Line[], body: number, m: { left: number; right: number; justified: boolean }, H: number): TextBlock {
+function toBlock(
+  lines: Line[],
+  body: number,
+  m: { left: number; right: number; justified: boolean },
+  H: number,
+  words?: PageWords,
+): TextBlock {
   const runs: Run[] = [];
   const push = (t: string, f: Frag | null, sup = false) => {
     if (!t) return;
@@ -804,7 +844,7 @@ function toBlock(lines: Line[], body: number, m: { left: number; right: number; 
       if (!last) return;
       last.t = last.t.trimEnd();
       const next = lines[li + 1].text;
-      if (/[a-zà-ÿ]\u00ad$/i.test(last.t) || (/[a-zà-ÿ]-$/i.test(last.t) && !keepsHyphen(last.t, next)))
+      if (/[a-zà-ÿ]\u00ad$/i.test(last.t) || (/[a-zà-ÿ]-$/i.test(last.t) && !keepsHyphen(last.t, next, words)))
         last.t = last.t.slice(0, -1);
       else if (!/[—–/]$/.test(last.t) && !/[a-zà-ÿ]-$/i.test(last.t)) last.t += ' '; // self-|serving, Jean-|Paul
     }

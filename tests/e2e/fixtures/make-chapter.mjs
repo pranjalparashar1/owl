@@ -34,8 +34,8 @@ c += `BT /F3 13 Tf ${L} 380 Td (\\001e plan) Tj ET\n`;
 
 const body = [
   'The crew had argued about the route for most of the week',
-  'and nobody wanted to give way. When the forecast changed',
-  'on Thursday morning, the captain sent a short message to',
+  'and nobody wanted to give way. When the weather fore-',
+  'cast changed on Thursday, the captain sent a message to',
   'everyone on the list and asked for a final answer by noon.',
   'Most replied within the hour. Some wrote long notes about',
   'tides and harbour fees, and one simply sent a photograph',
@@ -56,10 +56,13 @@ c += `q 10 0 0 10 ${(x1 + 1).toFixed(2)} ${(y - 1.5).toFixed(2)} cm /Im1 Do Q\n`
 c += `q 10 0 0 10 ${(x1 + 11.5).toFixed(2)} ${(y - 1.5).toFixed(2)} cm /Im1 Do Q\n`;
 text('F1', 11, x1 + 23, y, '.”');
 y -= 14;
-const p3 = ['The boats left at dawn the next day, all of them together,', 'with the wind behind them and the harbour still asleep.'];
+// 2.1.2.2: a compound broken at its hyphen after a name the page sets whole (Lisbon-|bound)
+const p3 = ['The boats left at dawn the next day to meet the Lisbon-', 'bound ferry, with the wind behind them and the harbour', 'still asleep.'];
 text('F1', 11, L + 14, y, p3[0]);
 y -= 14;
 text('F1', 11, L, y, p3[1]);
+y -= 14;
+text('F1', 11, L, y, p3[2]);
 y -= 14;
 void R;
 

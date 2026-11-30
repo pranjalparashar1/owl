@@ -150,7 +150,11 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     gaps, so English text gets soft hyphens from TeX patterns (`hyphen`, lazy, en only) and a Pos
     counts characters without them (`plainLen`). An emoji is a tiny image in the line: too small
     for a figure, dropped, and its gap split the line into a new paragraph; `inlinePictures`
-    turns it into a U+FFFC run drawn inline.
+    turns it into a U+FFFC run drawn inline. A line-end hyphen can be a compound's (2.1.2.2, "Twitter-|deal"
+    read "Twitterdeal"); hyphenation patterns can't tell, so the page's own words decide: the
+    joined word set whole elsewhere means a break, the pair set mid-line or a name the page sets
+    whole (Twitter, then deal) means a compound (`pageWords`). Joins across a page break still use
+    the prefix list only.
 33. **Chrome is the theme's ink and paper plus one magenta** (2.1.1, pranjal: "the settings panel
     doesn't match the theme"). 2.1 had three accent hues (amber in Light and Sepia, iOS blue in
     Dark and Black, magenta for Update), opaque beige controls on a white panel, and slate panels

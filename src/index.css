@@ -1,10 +1,12 @@
 @import 'tailwindcss';
-@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, [data-theme=black], [data-theme=black] *));
 
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-thumb: var(--thumb);
+  --color-danger: var(--danger);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-line: var(--line);
@@ -17,33 +19,42 @@
   --color-cta-fg: var(--cta-fg);
   --color-chrome: var(--chrome);
   --color-reader-bar: var(--reader-bar);
+  --radius-sheet: 20px; /* 2.1.1: everything floating (docs/Design.md) */
   --font-book: 'Owl Literata', ui-serif, Georgia, serif; /* 2.1.0.2: Spread's text */
   --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, Cambria, 'Times New Roman', serif;
   --font-sans: system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 }
 
+:root {
+  --shadow-float: 0 12px 40px -8px rgb(0 0 0 / 0.45);
+}
 :root,
 :root[data-theme='light'] {
   --bg: #faf7f2;
   --surface: #ffffff;
-  --surface-2: #f2eee7;
+  /* 2.1.1: chrome is the theme's ink and paper plus one magenta (docs/Design.md). Controls are ink
+     at low alpha, so they take their colour from whatever they sit on. */
+  --fill: rgb(28 25 23 / 0.06);
+  --fill-strong: rgb(28 25 23 / 0.12);
+  --thumb: #ffffff;
   --fg: #1c1917;
   --muted: #78716c;
   --line: rgb(28 25 23 / 0.1);
-  --accent: #b45309;
+  --accent: #a3317f;
   --accent-fg: #ffffff;
+  --danger: #d70015;
   --chrome: #faf7f2;
   --reader-bg: #ffffff;
   --reader-ink: #1c1917; /* 2.1: Spread mode's text, the Light swatch's ink */
   /* 2.0.4.15: the reader bars are the page colour, the same as the band under the clock and the
      strip iOS leaves under the home indicator (body), so a bar never meets another shade */
   --reader-bar: var(--reader-bg);
-  --tint: var(--accent);
+  --tint: var(--fg); /* 2.1.1: bar icons are ink in every theme */
   --pill: #1c1917;
   --pill-fg: #faf7f2;
   --cta: #a3317f; /* the one button that asks (Update) and its tick: Owl's magenta */
   --cta-fg: #ffffff;
-  --scrub-fill: var(--accent);
+  --scrub-fill: var(--fg);
   --scrub-rest: rgb(28 25 23 / 0.14);
   --scrub-knob: #ffffff;
   color-scheme: light;
@@ -51,21 +62,24 @@
 :root[data-theme='sepia'] {
   --bg: #efe5cf;
   --surface: #f8f0dd;
-  --surface-2: #e8dcc1;
+  --fill: rgb(59 45 28 / 0.08);
+  --fill-strong: rgb(59 45 28 / 0.15);
+  --thumb: #fffaf0;
   --fg: #3b2d1c;
   --muted: #86704f;
   --line: rgb(59 45 28 / 0.14);
-  --accent: #9a4a0c;
+  --accent: #94306f;
   --accent-fg: #fff8ec;
+  --danger: #b3261e;
   --chrome: #efe5cf;
   --reader-bg: #f4ecd8;
   --reader-ink: #433422;
-  --tint: var(--accent);
+  --tint: var(--fg);
   --pill: #3b2d1c;
   --pill-fg: #fff8ec;
   --cta: #94306f;
   --cta-fg: #ffffff;
-  --scrub-fill: var(--accent);
+  --scrub-fill: var(--fg);
   --scrub-rest: rgb(59 45 28 / 0.16);
   --scrub-knob: #fffaf0;
   color-scheme: light;
@@ -76,16 +90,23 @@
    2.0.3: the white is warm (paper under a reading lamp, not a screen), and everything that floats
    above the page (menus, panels) is dark slate, one layer up per step: page #000, menu
    #1b1e24, control inside it #272b33. Every colour comes from these tokens; nothing in the
-   components may assume the theme is light or dark (2.0.2's white pill icons on a white pill). */
+   components may assume the theme is light or dark (2.0.2's white pill icons on a white pill).
+   2.1.1: one design language (docs/Design.md). Slate under warm text and blue beside magenta read
+   as two apps; surfaces are now warm greys and the one colour is Owl's magenta. */
 :root[data-theme='dark'],
 :root[data-theme='black'] {
-  --surface: #1b1e24;
-  --surface-2: #272b33;
+  /* 2.1.1: surfaces are warm greys (the ink's own hue), not slate: --surface is set per theme */
+  --fill: rgb(243 237 227 / 0.08);
+  --fill-strong: rgb(243 237 227 / 0.16);
+  --thumb: rgb(243 237 227 / 0.2);
   --fg: #f3ede3;
   --muted: #a39d93;
-  --line: rgb(150 160 178 / 0.2);
-  --accent: #0a84ff;
-  --accent-fg: #ffffff;
+  --line: rgb(243 237 227 / 0.13);
+  /* 2.1.1: magenta for what's selected (was iOS blue), lighter than the CTA so marks read 5:1 on
+     the surface; dark words on it */
+  --accent: #e16bb0;
+  --accent-fg: #1c1b1a;
+  --danger: #ff6961;
   --tint: #f3ede3;
   /* 2.0.3.6: the Look up pill is magenta orchid in the dark themes (Owl's pink-to-purple range,
      not read as blue): white words 4.6:1 on it, the pill 4.6:1 on Black and 4.1:1 on Dark. Light
@@ -101,6 +122,7 @@
 }
 :root[data-theme='dark'] {
   --bg: #121212;
+  --surface: #242322;
   --chrome: #161616;
   --reader-bg: #121212;
   --reader-ink: #e9e3d9;
@@ -109,6 +131,7 @@
 /* AMOLED: true black wherever there's no content, so OLED pixels switch off. */
 :root[data-theme='black'] {
   --bg: #000000;
+  --surface: #1c1b1a;
   --chrome: #000000;
   --reader-bg: #000000;
   --reader-ink: #e6dccd; /* the Black swatch's ink: warm, a step down from white, for long reading */
@@ -204,7 +227,7 @@ button {
   position: absolute;
   bottom: calc(100% + 10px);
   padding: 8px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--surface);
   color: var(--fg);
   box-shadow: 0 10px 30px -6px rgb(0 0 0 / 0.4);
@@ -215,7 +238,7 @@ button {
   aspect-ratio: 1 / 1.414;
   border-radius: 4px;
   overflow: hidden;
-  background: var(--surface-2);
+  background: var(--fill);
   box-shadow: 0 0 0 1px var(--line);
 }
 .scrub-card-page:has(img) {
@@ -475,7 +498,7 @@ body:has(.reader-shell) {
   }
 }
 .skeleton {
-  background: var(--surface-2);
+  background: var(--fill-strong);
   animation: shimmer 1.2s ease-in-out infinite;
   border-radius: 6px;
 }
@@ -614,8 +637,8 @@ body:has(.reader-shell) {
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background: var(--accent);
-  color: #fff;
+  background: var(--cta);
+  color: var(--cta-fg);
   font-size: 12px;
   box-shadow:
     0 0 0 3px var(--surface),
@@ -706,6 +729,30 @@ body:has(.reader-shell) {
 }
 .seg-press:active {
   transform: scale(0.95);
+}
+
+/* 2.1.1: the one segmented control (and stepper) look, docs/Design.md. A --fill track with a 4 px
+   inset; the selected segment is a --thumb lifted by a soft shadow. */
+@layer components {
+  .seg {
+    display: grid;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--fill);
+  }
+  .seg > * {
+    border-radius: 8px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .seg > .seg-on {
+    background: var(--thumb);
+    color: var(--fg);
+    box-shadow:
+      0 0 0 0.5px var(--line),
+      0 1px 3px rgb(0 0 0 / 0.16);
+  }
 }
 
 /* Theme change: one GPU crossfade of the whole screen (View Transitions), instead of every

@@ -257,7 +257,7 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
         className="pb-safe fixed inset-x-0 bottom-0 z-[38] border-t border-line bg-chrome"
       >
         <div className="px-safe flex items-center gap-2 py-2.5">
-          <button type="button" onClick={onCancel} className="rounded-full px-3 py-2 text-[15px] active:bg-surface-2">
+          <button type="button" onClick={onCancel} className="rounded-full px-3 py-2 text-[15px] active:bg-fill">
             Cancel
           </button>
           <div className="min-w-0 flex-1 text-center">
@@ -274,7 +274,7 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
               setSaved(true);
               window.setTimeout(() => setSaved(false), 1600);
             }}
-            className="rounded-full px-3 py-2 text-[15px] font-medium active:bg-surface-2 disabled:opacity-60"
+            className="rounded-full px-3 py-2 text-[15px] font-medium active:bg-fill disabled:opacity-60"
           >
             {saved ? 'Saved' : 'Save'}
           </button>

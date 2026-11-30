@@ -265,7 +265,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
         aria-modal="true"
         aria-label="Lookup"
         className={`absolute flex flex-col overflow-hidden bg-surface text-fg shadow-[0_0_40px_rgb(0_0_0/0.3)] ${
-          landscape ? 'border-l border-line' : 'rounded-t-[20px]'
+          landscape ? 'border-l border-line' : 'rounded-t-sheet'
         }`}
         ref={sheetRef}
         style={{
@@ -283,7 +283,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
               className="flex w-full justify-center pt-2 pb-1"
               aria-label={detent === 'half' ? 'Expand lookup' : 'Shrink lookup'}
             >
-              <span className="h-1.5 w-10 rounded-full bg-line" />
+              <span className="h-1.5 w-10 rounded-full bg-fill-strong" />
             </button>
           )}
           <div className={`flex items-center gap-2 px-3 ${landscape ? 'pt-3' : 'pt-1'} pb-2`}>
@@ -293,7 +293,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
                   runId.current++;
                   setStack((s) => s.slice(0, -1));
                 }}
-                className="rounded-full p-2 text-muted active:bg-surface-2"
+                className="rounded-full p-2 text-muted active:bg-fill"
                 aria-label="Back to results"
               >
                 <BackIcon size={20} />
@@ -312,7 +312,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
                 spellCheck={false}
                 placeholder="Search Wikipedia"
                 aria-label="Search Wikipedia"
-                className="lookup-search h-10 w-full rounded-full border border-line bg-bg pr-9 pl-9 text-[16px] shadow-[inset_0_1px_2px_rgb(0_0_0/0.06)] outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30"
+                className="lookup-search h-10 w-full rounded-full bg-fill pr-9 pl-9 text-[16px] outline-none placeholder:text-muted"
               />
               {input && (
                 <button
@@ -321,7 +321,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
                     setInput('');
                     inputRef.current?.focus();
                   }}
-                  className="absolute top-1/2 right-1.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted active:bg-surface-2"
+                  className="absolute top-1/2 right-1.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted active:bg-fill-strong"
                   aria-label="Clear search"
                 >
                   <CloseIcon size={15} strokeWidth={2.6} />
@@ -330,7 +330,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
             </form>
             <button
               onClick={onClose}
-              className="rounded-full bg-surface-2 p-2 text-fg active:opacity-70"
+              className="rounded-full bg-fill p-2 text-fg active:bg-fill-strong"
               aria-label="Close lookup"
             >
               <CloseIcon size={18} />
@@ -343,7 +343,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
                   key={c}
                   type="button"
                   onClick={() => addChip(c)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[13px] font-medium ring-1 ring-line active:bg-line"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fill px-2.5 py-1 text-[13px] font-medium active:bg-fill-strong"
                   aria-label={`Add ${c} to the search`}
                 >
                   <PlusIcon size={13} strokeWidth={2.8} className="text-accent" />

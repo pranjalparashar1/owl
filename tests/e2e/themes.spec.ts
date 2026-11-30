@@ -164,15 +164,21 @@ for (const theme of ['Light', 'Sepia', 'Dark', 'Black']) {
   });
 }
 
-test('Black: chrome is warm white but page ink stays neutral white; menus are slate above the black (2.0.3.1)', async ({
+test('Black: chrome is warm white but page ink stays neutral white; menus are warm grey above the black (2.1.1)', async ({
   page,
 }) => {
   await openFigures(page);
   await setTheme(page, 'Black');
   await showReaderBars(page);
   const back = page.getByRole('button', { name: 'Back to Library' });
-  const [r, , b] = (await back.evaluate((el) => getComputedStyle(el).color)).match(/\d+/g)!.map(Number);
-  expect(r).toBeGreaterThan(b + 10); // warm: more red than blue
+  // warm: more red than blue. Polled: the theme lands after its crossfade, and Light's ink (2.1.1)
+  // is dark, where 2.1's amber icons passed by accident
+  await expect
+    .poll(async () => {
+      const [r, , b] = (await back.evaluate((el) => getComputedStyle(el).color)).match(/\d+/g)!.map(Number);
+      return r > 200 && r > b + 10;
+    })
+    .toBe(true);
   // the title line "Figures" on page 1 is ink: neutral white, not warm (2.0.3.1). Wait for the
   // Black canvas first: right after the switch page 1 may still be the white Light render.
   await expect.poll(async () => (await pixels(page, 1, [PAGE]))?.[0][0]).toBe(0);
@@ -202,7 +208,7 @@ test('Black: chrome is warm white but page ink stays neutral white; menus are sl
   expect(ink[0]).toBeGreaterThan(238); // full white like ReadEra, not 2.0.2's dim #e0e0e0 (2.0.3.2)
   const panel = await openSettings(page);
   const bg = (await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/\d+/g)!.map(Number);
-  expect(bg[2]).toBeGreaterThan(bg[0]); // slate: a touch of blue
+  expect(bg[0]).toBeGreaterThanOrEqual(bg[2]); // warm grey like the ink, not 2.0.3's slate (2.1.1)
   expect(bg[0]).toBeGreaterThan(15); // and a layer above the black page
 });
 

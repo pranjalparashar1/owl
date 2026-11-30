@@ -67,7 +67,7 @@ function Candidates({
           <li key={c.title}>
             <button
               onClick={() => onPick(c.title)}
-              className="flex w-full items-center gap-3 rounded-xl bg-surface-2 px-4 py-3 text-left transition-colors active:bg-line"
+              className="flex w-full items-center gap-3 rounded-xl bg-fill px-4 py-3 text-left active:bg-fill-strong"
             >
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-semibold">
@@ -98,7 +98,7 @@ function WebSearch({ query }: { query: string }) {
         href={googleUrl(query)}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-[14px] font-medium ring-1 ring-line active:bg-surface-2"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-fill px-4 py-3 text-[14px] font-medium active:bg-fill-strong"
       >
         <SearchIcon size={16} className="shrink-0 text-muted" />
         <span className="min-w-0 truncate">Search “{query}” on Google</span>
@@ -168,7 +168,7 @@ function Section({
               <li key={`${c.title}§${c.section ?? ''}`}>
                 <button
                   onClick={() => onPick(c.title)}
-                  className="flex w-full items-center gap-3 rounded-xl bg-surface-2 px-4 py-2.5 text-left active:bg-line"
+                  className="flex w-full items-center gap-3 rounded-xl bg-fill px-4 py-2.5 text-left active:bg-fill-strong"
                 >
                   <div className="min-w-0 flex-1 text-[14px] font-semibold">
                     {c.title}
@@ -189,7 +189,7 @@ function RefreshButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted underline-offset-2 active:bg-surface-2 hover:underline"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted underline-offset-2 active:bg-fill hover:underline"
       aria-label="Refresh from Wikipedia"
     >
       <RefreshIcon size={12} /> Refresh
@@ -207,7 +207,7 @@ function Hero({ src, portrait, compact }: { src: string; portrait?: boolean; com
   if (mode === 'failed') return null;
   const cross = mode === 'cors' ? 'anonymous' : undefined;
   return (
-    <div className={`relative overflow-hidden bg-surface-2 ${compact ? 'h-[150px]' : 'h-[200px]'}`}>
+    <div className={`relative overflow-hidden bg-fill ${compact ? 'h-[150px]' : 'h-[200px]'}`}>
       {/* blurred backdrop fills the letterbox so portraits aren't cropped at the forehead */}
       <img
         key={mode}
@@ -251,7 +251,7 @@ function Article({
       )}
       <div className="px-5 pt-4 pb-5">
         <h2 className="font-serif text-[22px] leading-tight font-semibold">{result.title}</h2>
-        {result.description && <p className="mt-1 text-[13.5px] text-muted">{result.description}</p>}
+        {result.description && <p className="mt-1 text-[14px] text-muted">{result.description}</p>}
         {result.extract && <p className="mt-3 font-serif text-[16px] leading-relaxed">{result.extract}</p>}
 
         {coords && (
@@ -262,7 +262,7 @@ function Article({
                 setShowMap((v) => !v);
               }}
               aria-expanded={showMap}
-              className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-3.5 py-2 text-[14px] font-medium ring-1 ring-line"
+              className="inline-flex items-center gap-2 rounded-full bg-fill px-3.5 py-2 text-[14px] font-medium"
             >
               <MapIcon size={17} className="text-accent" />
               {showMap ? 'Hide map' : 'Show map'}
@@ -272,11 +272,11 @@ function Article({
                 <iframe
                   title={`Map of ${result.title}`}
                   src={osmEmbedUrl(coords.lat, coords.lon)}
-                  className="block h-[220px] w-full border-0 bg-surface-2"
+                  className="block h-[220px] w-full border-0 bg-fill"
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
                 />
-                <div className="flex justify-between bg-surface-2 px-3 py-1.5 text-[11px] text-muted">
+                <div className="flex justify-between bg-fill px-3 py-1.5 text-[11px] text-muted">
                   <span>
                     {coords.lat.toFixed(3)}, {coords.lon.toFixed(3)}
                   </span>
@@ -304,7 +304,7 @@ function Article({
           )}
           {fromCache && (
             <span className="flex shrink-0 items-center gap-1">
-              <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted">
+              <span className="inline-flex items-center gap-1 rounded-full bg-fill px-2 py-0.5 text-[11px] font-medium text-muted">
                 <CloudOffIcon size={12} /> Saved offline
               </span>
               {onRefresh && <RefreshButton onClick={onRefresh} />}

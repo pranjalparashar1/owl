@@ -1,0 +1,81 @@
+# Owl design language (2.1.1)
+
+Everything that isn't the page is chrome: the settings panel, library, sheets, drawers, pills and
+reader bars. The page and its ink (`--reader-bg`, `--reader-ink`, `lib/tint.ts`) are the reading
+colours and are out of scope here.
+
+One idea: **chrome is the theme's ink and paper, plus one magenta.** Every chrome colour is either
+the theme's paper (a surface), the theme's ink at some strength (text, fills, lines), or Owl's
+magenta (what's selected or asks for action). Nothing else: no amber, no iOS blue, no slate.
+
+## Colour roles
+
+Each theme sets these in `src/index.css`. Components use only these names (Tailwind `bg-fill`,
+`text-accent`, …), never a literal colour, never `dark:`.
+
+| Role            | What it's for                                                             | Light     | Sepia     | Dark      | Black     |
+| --------------- | ------------------------------------------------------------------------- | --------- | --------- | --------- | --------- |
+| `--bg`          | Library background                                                        | `#faf7f2` | `#efe5cf` | `#121212` | `#000000` |
+| `--surface`     | Anything that floats: settings panel, menus, sheets, drawers, dialogs     | `#ffffff` | `#f8f0dd` | `#242322` | `#1c1b1a` |
+| `--fg`          | Ink: text, bar icons (`--tint`), primary buttons                          | `#1c1917` | `#3b2d1c` | `#f3ede3` | `#f3ede3` |
+| `--muted`       | Secondary text, section labels, inactive segments                         | `#78716c` | `#86704f` | `#a39d93` | `#a39d93` |
+| `--fill`        | Every control's resting background: rows, steppers, segment tracks, chips | ink 6%    | ink 8%    | ink 8%    | ink 8%    |
+| `--fill-strong` | Pressed controls, the drawer grabber, skeletons                           | ink 12%   | ink 15%   | ink 16%   | ink 16%   |
+| `--thumb`       | The selected segment, sitting on a `--fill` track                         | `#ffffff` | `#fffaf0` | ink 20%   | ink 20%   |
+| `--line`        | Hairlines only: bar borders, popover edges, separators                    | ink 10%   | ink 14%   | ink 13%   | ink 13%   |
+| `--accent`      | What's selected: swatch ring, checks, progress, selection and clip tints  | `#a3317f` | `#94306f` | `#e16bb0` | `#e16bb0` |
+| `--cta`         | The filled magenta button (Update) and the clip knobs, with `--cta-fg`    | `#a3317f` | `#94306f` | `#c0459b` | `#c0459b` |
+| `--danger`      | Delete and error text                                                     | `#d70015` | `#b3261e` | `#ff6961` | `#ff6961` |
+
+"Ink n%" is `--fg` at that alpha. Fills are translucent on purpose: a control takes its colour from
+whatever it sits on, so it can never clash with the surface (2.1's beige stepper on a white panel,
+the dark themes' slate panels under warm text). Dark-theme accents are lighter than the CTA so
+magenta marks read on dark surfaces (5:1 on `--surface`); the CTA stays orchid so its white words
+keep 4.6:1.
+
+The Look up pill (`--pill`), the reader bars (`--reader-bar`, the page colour), the library and Clip
+Mode bars (`--chrome`) and the scrubber keep their own roles.
+
+## Controls
+
+| Control             | Look                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| Row (Clips, lists)  | `bg-fill rounded-xl`, 44 px tall, press `bg-fill-strong`. No ring.                     |
+| Segmented control   | `.seg` track (`--fill`, 4 px inset, `rounded-xl`), `.seg-on` thumb (`--thumb`, shadow) |
+| Stepper             | Same track as a segmented control; − value + are 36 px buttons inside it               |
+| Primary button      | Ink: `bg-fg text-bg`, `rounded-xl`, 15 semibold. One per sheet                         |
+| Secondary button    | `bg-fill`, same size as primary                                                        |
+| Destructive button  | `bg-fill text-danger`, semibold (iOS alert style, not a red slab)                      |
+| Ask button (Update) | `bg-cta text-cta-fg`, the only filled magenta button                                   |
+| Close (×) button    | `bg-fill rounded-full p-2`                                                             |
+| Search field        | `bg-fill rounded-full`, no border, no focus ring                                       |
+
+Every tap target is at least 44 px (the swatches, stepper and segmented tracks are 44 px tall).
+
+## Shape
+
+| Radius | Token / class   | Used for                                                                                |
+| ------ | --------------- | --------------------------------------------------------------------------------------- |
+| 20 px  | `rounded-sheet` | Everything floating: settings panel, chapter menu, sheets, delete dialog, lookup drawer |
+| 12 px  | `rounded-xl`    | Controls and cards: rows, tracks, buttons, scrub card                                   |
+| 8 px   | `rounded-lg`    | Things inside a control: segment thumbs, stepper buttons                                |
+| full   | `rounded-full`  | Pills, chips, round icon buttons, the search field                                      |
+
+Popovers (settings panel, chapter menu, scrub card, update pill) have a hairline (`ring-1
+ring-line`) plus one shadow (`--shadow-float`); in the dark themes the hairline does the work.
+Sheets rise from the bottom over a 40% black scrim and need neither. A picture of a page (export
+preview, scrub card page, book covers) keeps a hairline so white paper doesn't melt into white
+surfaces.
+
+## Type
+
+System sans (SF Pro) for chrome, serif only for the Owl wordmark, book titles and lookup article
+text. Sizes: 17 semibold (sheet titles), 15 (rows and buttons), 14 (controls, secondary rows),
+13 (supporting text), 12 (section labels, uppercase, `tracking-wider`, `--muted`; captions), 11
+(tiny badges). No half sizes.
+
+## Rules
+
+1. A new colour is a new role in all four themes, added to this table in the same commit.
+2. Controls never get a ring; only floating surfaces and swatches do.
+3. Magenta means "selected" or "asks for action". If it's neither, it's ink.

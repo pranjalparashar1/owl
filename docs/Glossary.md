@@ -109,10 +109,19 @@ at the end).
 
 ## Colour roles
 
-Colours are named for what they're used for, and each theme sets its own value (`src/index.css`):
-`--reader-bg` (page), `--reader-ink` (Spread's text), `--reader-bar` (reader bars; the page colour), `--chrome` (library and Clip Mode bars), `--line` (hairlines), `--tint` (bar icons),
-`--accent` (what's selected), `--pill` / `--pill-fg` (Look up pill), `--cta` (Update button),
-`--surface` (menus and sheets), `--muted` (secondary text), `--scrub-knob` (the scrubber's knob).
+Colours are named for what they're used for, and each theme sets its own value (`src/index.css`).
+The full table, with values, is in `docs/Design.md` (2.1.1). Chrome: `--surface` (anything that
+floats), `--fill` / `--fill-strong` (controls at rest / pressed), `--thumb` (selected segment),
+`--line` (hairlines), `--fg` / `--muted` (ink), `--accent` (what's selected, magenta), `--cta`
+(the Update button and clip knobs), `--danger` (delete, errors), `--tint` (bar icons, the ink),
+`--pill` / `--pill-fg` (Look up pill), `--chrome` (library and Clip Mode bars), `--scrub-knob`.
+Reading: `--reader-bg` (page), `--reader-ink` (Spread's text), `--reader-bar` (reader bars; the
+page colour).
+
+| Plain name        | What it is                                              | In code             |
+| ----------------- | ------------------------------------------------------- | ------------------- |
+| Segmented control | A row of choices on one track (Reading, Export options) | `.seg`, `.seg-on`   |
+| Fill              | The translucent ink every control rests on              | `--fill`, `bg-fill` |
 
 ## Renames in 2.0.4
 

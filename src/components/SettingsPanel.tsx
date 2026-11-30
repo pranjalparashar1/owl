@@ -60,7 +60,7 @@ export default function SettingsPanel(props: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={props.label ?? 'Reading settings'}
-        className="settings-panel no-scrollbar absolute rounded-[22px] bg-surface p-4 text-fg shadow-[0_12px_40px_-8px_rgb(0_0_0/0.45)] ring-1 ring-line"
+        className="settings-panel no-scrollbar absolute rounded-sheet bg-surface p-4 text-fg shadow-[var(--shadow-float)] ring-1 ring-line"
         data-open={open}
         style={{
           top: props.top ?? 'calc(56px + env(safe-area-inset-top))',
@@ -75,7 +75,7 @@ export default function SettingsPanel(props: Props) {
         {onClips && (
           <button
             onClick={onClips}
-            className="mb-1 flex w-full items-center gap-2.5 rounded-xl bg-surface-2 px-3.5 py-2.5 text-left text-[15px] font-medium active:bg-line"
+            className="mb-1 flex h-11 w-full items-center gap-2.5 rounded-xl bg-fill px-3.5 text-left text-[15px] font-medium active:bg-fill-strong"
           >
             <ScissorsIcon size={18} className="text-tint" />
             <span className="flex-1">Clips</span>
@@ -86,16 +86,14 @@ export default function SettingsPanel(props: Props) {
         {onMode && (
           <>
             <Label>Reading</Label>
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Reading mode">
+            <div className="seg grid-cols-2" role="radiogroup" aria-label="Reading mode">
               {(['classic', 'spread'] as const).map((m) => (
                 <button
                   key={m}
                   role="radio"
                   aria-checked={settings.readingMode === m}
                   onClick={() => onMode(m)}
-                  className={`seg-press h-9 rounded-lg text-[14px] font-medium ${
-                    settings.readingMode === m ? 'bg-surface text-fg shadow-[0_1px_3px_rgb(0_0_0/0.18)]' : 'text-muted'
-                  }`}
+                  className={`seg-press h-9 text-[14px] ${settings.readingMode === m ? 'seg-on' : ''}`}
                 >
                   {m === 'classic' ? 'Classic' : 'Spread'}
                 </button>
@@ -113,7 +111,7 @@ export default function SettingsPanel(props: Props) {
               aria-checked={(pendingTheme ?? settings.theme) === t.id}
               aria-label={t.label}
               onClick={() => onTheme(t.id)}
-              className={`seg-press flex h-12 items-center justify-center rounded-xl ring-1 ${
+              className={`seg-press flex h-11 items-center justify-center rounded-xl ring-1 ${
                 (pendingTheme ?? settings.theme) === t.id ? 'ring-2 ring-accent' : 'ring-line'
               }`}
               style={{ background: t.swatch, color: t.ink }}
@@ -175,9 +173,9 @@ function Stepper(props: {
   minusLabel: string;
   plusLabel: string;
 }) {
-  const btn = 'flex h-10 items-center justify-center rounded-lg active:bg-line';
+  const btn = 'flex h-9 items-center justify-center rounded-lg text-fg active:bg-fill-strong';
   return (
-    <div className="grid grid-cols-[1fr_1.4fr_1fr] items-center gap-1 rounded-xl bg-surface-2 p-1">
+    <div className="seg grid-cols-[1fr_1.4fr_1fr] items-center">
       <button
         className={`${btn} disabled:opacity-30`}
         onClick={props.onMinus}
@@ -191,7 +189,7 @@ function Stepper(props: {
           {props.value}
         </button>
       ) : (
-        <div className="text-center text-[14px] font-medium tabular-nums">{props.value}</div>
+        <div className="text-center text-[14px] font-medium text-fg tabular-nums">{props.value}</div>
       )}
       <button
         className={`${btn} disabled:opacity-30`}

@@ -78,7 +78,7 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
         }}
         aria-label={`Open ${book.title}`}
       >
-        <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-surface-2 shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-line transition-transform group-active:scale-[0.98]">
+        <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-fill shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-line transition-transform group-active:scale-[0.98]">
           <Cover book={book} />
           {pct > 0 && (
             <div className="absolute inset-x-0 bottom-0 h-1 bg-black/25">
@@ -96,7 +96,7 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
       </button>
       <button
         onClick={onMenu}
-        className="absolute right-0 bottom-0 -mr-1.5 rounded-full p-1.5 text-muted hover:bg-surface-2"
+        className="absolute right-0 bottom-0 -mr-1.5 rounded-full p-1.5 text-muted active:bg-fill"
         aria-label={`Options for ${book.title}`}
       >
         <MoreIcon />
@@ -123,7 +123,7 @@ function ConfirmDelete({ book, onCancel, onConfirm }: { book: BookRecord; onCanc
         role="dialog"
         aria-modal="true"
         aria-labelledby="del-title"
-        className="animate-sheet-up pb-safe w-full max-w-sm rounded-2xl bg-surface p-5 shadow-2xl"
+        className="animate-sheet-up pb-safe w-full max-w-sm rounded-sheet bg-surface p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="del-title" className="text-[17px] font-semibold">
@@ -131,12 +131,12 @@ function ConfirmDelete({ book, onCancel, onConfirm }: { book: BookRecord; onCanc
         </h2>
         <p className="mt-1 text-[14px] text-muted tabular-nums">{formatSize(book.fileSize || 0)}</p>
         <div className="mt-5 flex gap-2">
-          <button onClick={onCancel} className="flex-1 rounded-xl bg-surface-2 py-3 text-[15px] font-medium">
+          <button onClick={onCancel} className="flex-1 rounded-xl bg-fill py-3 text-[15px] font-medium active:bg-fill-strong">
             Cancel
           </button>
           <button
             onClick={onConfirm}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 py-3 text-[15px] font-semibold text-white"
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-fill py-3 text-[15px] font-semibold text-danger active:bg-fill-strong"
           >
             <TrashIcon size={18} /> Delete
           </button>
@@ -248,13 +248,13 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
         style={{ paddingTop: 'calc(56px + 20px + env(safe-area-inset-top) * 1.25)' }}
       >
         {busy && (
-          <div role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-surface-2 px-4 py-3 text-[14px]">
+          <div role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-fill px-4 py-3 text-[14px]">
             <span className="h-3 w-3 animate-spin rounded-full border-2 border-accent border-t-transparent" />
             {busy}
           </div>
         )}
         {error && (
-          <div role="alert" className="mb-4 rounded-xl bg-red-500/10 px-4 py-3 text-[14px] text-red-700 dark:text-red-300">
+          <div role="alert" className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-[14px] text-danger">
             {error}
           </div>
         )}

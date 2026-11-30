@@ -235,10 +235,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
     });
   };
 
-  const seg = (on: boolean) =>
-    `rounded-lg py-2 text-[14px] font-medium transition ${on ? 'bg-surface shadow-sm ring-1 ring-line' : 'text-muted'}`;
-  const segSm = (on: boolean) =>
-    `rounded-lg py-1.5 text-[13px] font-medium transition ${on ? 'bg-surface shadow-sm ring-1 ring-line' : 'text-muted'}`;
+  const seg = (on: boolean) => `h-9 text-[14px]${on ? ' seg-on' : ''}`;
   const themeName = (t: ReaderTheme) =>
     t === 'light' ? (style === 'editorial' ? 'Paper' : 'Light') : t[0].toUpperCase() + t.slice(1);
   const slides = format === 'image' && result?.format === 'image' ? result.urls : [];
@@ -253,7 +250,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
         role="dialog"
         aria-modal="true"
         aria-labelledby="export-title"
-        className="animate-sheet-up pb-safe flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[20px] bg-surface text-fg shadow-2xl sm:rounded-2xl"
+        className="animate-sheet-up pb-safe flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-t-sheet bg-surface text-fg shadow-2xl sm:rounded-sheet"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 px-4 pt-4 pb-2">
@@ -261,7 +258,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
             Export {label}
           </h2>
           {onAdjust && (
-            <button onClick={onAdjust} className="rounded-full px-3 py-1.5 text-[14px] font-medium active:bg-surface-2">
+            <button onClick={onAdjust} className="rounded-full px-3 py-1.5 text-[14px] font-medium active:bg-fill">
               Adjust
             </button>
           )}
@@ -272,17 +269,17 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 await onSave(range);
                 setSaved(true);
               }}
-              className="rounded-full px-3 py-1.5 text-[14px] font-medium active:bg-surface-2 disabled:opacity-60"
+              className="rounded-full px-3 py-1.5 text-[14px] font-medium active:bg-fill disabled:opacity-60"
             >
               {saved ? 'Saved' : 'Save'}
             </button>
           )}
-          <button onClick={onClose} className="rounded-full bg-surface-2 p-2" aria-label="Close export">
+          <button onClick={onClose} className="rounded-full bg-fill p-2" aria-label="Close export">
             <CloseIcon size={18} />
           </button>
         </div>
         <div className="overflow-y-auto px-4 pb-4">
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Format">
+          <div className="seg grid-cols-3" role="radiogroup" aria-label="Format">
             {(
               [
                 ['image', 'Image'],
@@ -304,7 +301,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
 
           {format === 'image' && (
             <div className="mt-2.5 space-y-2">
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Style">
+              <div className="seg grid-cols-2" role="radiogroup" aria-label="Style">
                 {(
                   [
                     ['original', 'Original'],
@@ -316,13 +313,13 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                     role="radio"
                     aria-checked={style === id}
                     onClick={() => setPref({ style: id })}
-                    className={segSm(style === id)}
+                    className={seg(style === id)}
                   >
                     {name}
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-4 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Image theme">
+              <div className="seg grid-cols-4" role="radiogroup" aria-label="Image theme">
                 {(['light', 'sepia', 'dark', 'black'] as const).map((t) => (
                   <button
                     key={t}
@@ -330,20 +327,20 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                     aria-checked={imgTheme === t}
                     aria-label={t[0].toUpperCase() + t.slice(1)}
                     onClick={() => setImgTheme(t)}
-                    className={segSm(imgTheme === t)}
+                    className={seg(imgTheme === t)}
                   >
                     {themeName(t)}
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Size">
+              <div className="seg grid-cols-3" role="radiogroup" aria-label="Size">
                 {RATIOS.map(([id, name]) => (
                   <button
                     key={id}
                     role="radio"
                     aria-checked={ratio === id}
                     onClick={() => setPref({ ratio: id })}
-                    className={segSm(ratio === id)}
+                    className={seg(ratio === id)}
                   >
                     {name}
                   </button>
@@ -355,10 +352,10 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
             </div>
           )}
 
-          <div className="relative mt-3 min-h-[120px] overflow-hidden rounded-xl bg-surface-2 ring-1 ring-line" aria-busy={busy}>
+          <div className="relative mt-3 min-h-[120px] overflow-hidden rounded-xl bg-fill ring-1 ring-line" aria-busy={busy}>
             {busy && !slides.length && <div className="skeleton h-[160px] rounded-none" aria-label="Preparing" />}
             {error && (
-              <p role="alert" className="p-4 text-[14px] text-red-700 dark:text-red-300">
+              <p role="alert" className="p-4 text-[14px] text-danger">
                 {error}
               </p>
             )}
@@ -426,7 +423,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
               <button
                 onClick={downloadAll}
                 disabled={busy}
-                className={`flex-1 rounded-xl py-3 text-[15px] font-semibold disabled:opacity-50 ${share ? 'bg-surface-2 ring-1 ring-line' : 'bg-fg text-bg'}`}
+                className={`flex-1 rounded-xl py-3 text-[15px] font-semibold disabled:opacity-50 ${share ? 'bg-fill' : 'bg-fg text-bg'}`}
               >
                 Download all
               </button>
@@ -436,7 +433,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 download={files[0]?.name}
                 aria-disabled={busy || !result}
                 className={`flex flex-1 items-center justify-center rounded-xl py-3 text-[15px] font-semibold ${
-                  share || format === 'markdown' ? 'bg-surface-2 ring-1 ring-line' : 'bg-fg text-bg'
+                  share || format === 'markdown' ? 'bg-fill' : 'bg-fg text-bg'
                 } ${busy || !result ? 'pointer-events-none opacity-50' : ''}`}
               >
                 Download

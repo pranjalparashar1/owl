@@ -43,8 +43,9 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     in all four themes (R14).
 17. **Owl's colours run from pink to purple** (2.0.3.5, 2.0.3.6). Not plain blue: violet #8051f2
     read as blue on the phone (R19). The Look up pill is the theme's ink in Light and Sepia and
-    magenta orchid `#c0459b` in Dark and Black (white words 4.6:1, 4.1:1 or more on the page). iOS
-    blue `#0a84ff` stays the accent for what's selected in Dark and Black.
+    magenta orchid `#c0459b` in Dark and Black (white words 4.6:1, 4.1:1 or more on the page).
+    Since 2.1.1 the accent for what's selected is magenta in every theme too (iOS blue and amber
+    are gone, rule 33).
 18. **A pinch runs at 60 Hz in JavaScript on iOS.** Anything that must look 120 Hz is drawn by the
     compositor: CSS transitions, including the short linear one per pinch step (S15).
 19. **While something scales, only bitmaps show.** A scaled layer re-paints its own content at
@@ -138,6 +139,13 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     ligature glyph (fi, fl, ffi) to a control or private-use code, which shows as nothing
     ("nancially"), so the letters come back from the glyph's name or its width in the operator
     list (`ligaturesFrom`); a line-end hyphen after self-, well- etc. is a real one and stays.
+33. **Chrome is the theme's ink and paper plus one magenta** (2.1.1, pranjal: "the settings panel
+    doesn't match the theme"). 2.1 had three accent hues (amber in Light and Sepia, iOS blue in
+    Dark and Black, magenta for Update), opaque beige controls on a white panel, and slate panels
+    under warm text, where the selected segment was darker than its track. Controls are now ink
+    at low alpha (`--fill`), so they match any surface they sit on; one segmented look
+    (`.seg`, `.seg-on`); radii 20 / 12 / 8. The spec is `docs/Design.md`: read it before any
+    chrome work, and add a role there before using a new colour.
     2.1.0.2: some PDFs give a space or an invisible mark instead (pdf.js then splits the item
     or drops the glyph), so `repairText` lines the operator list's glyphs up with the text and
     fills every glyph that painted ink but gave no letters, choosing by width and by which

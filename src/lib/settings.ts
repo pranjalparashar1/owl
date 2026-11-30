@@ -4,8 +4,9 @@ import type { ReaderTheme } from '../types';
 /** 2.1: Classic is the PDF as it is, scrolled; Spread is the text set as a book, page by page. */
 export type ReadingMode = 'classic' | 'spread';
 
-/** Spread mode's text sizes, CSS px (iOS Books' steps, roughly); `textSize` indexes them. */
-export const TEXT_SIZES = [15, 17, 19, 21, 23, 26, 29];
+/** Spread mode's text sizes, CSS px; `textSize` indexes them. 2.1.0.2: even 10% steps from 80%
+ * to 160% of 19 px, so the stepper reads 80, 90, 100, 110… (whole px steps read 79, 89, 100, 111). */
+export const TEXT_SIZES = [80, 90, 100, 110, 120, 130, 140, 150, 160].map((pct) => (19 * pct) / 100);
 export const DEFAULT_TEXT_SIZE = 2;
 
 export interface Settings {

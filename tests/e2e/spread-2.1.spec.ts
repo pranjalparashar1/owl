@@ -59,7 +59,7 @@ test('Spread sets the novel as full book pages that carry on across PDF pages', 
   }
   // every page but a chapter's last is full (no half-empty pages at PDF page breaks)
   const counts = seen.map((w) => w.length);
-  expect(counts.filter((n) => n < 100).length).toBeLessThanOrEqual(2);
+  expect(counts.filter((n) => n < 90).length).toBeLessThanOrEqual(2); // Literata (2.1.0.2) sets ~95–130 words a page
   // page 1's last paragraph runs on into page 2 within one paragraph (no break, no hyphen)
   const text = seen.flat().join(' ');
   expect(text).toContain('let herself forget why they had come.');
@@ -111,4 +111,30 @@ test('2.1.0.1: letters lost to ligatures come back, and a compound keeps its hyp
   const text = (await words(page)).join(' ');
   expect(text).toContain('his financial manager');
   expect(text).toContain('self-serving man, fled the office.');
+  // 2.1.0.2: an ft glyph pdf.js reads as a space
+  expect(text).toContain('He left after an hour, as he often did.');
+});
+
+test('2.1.0.2: a quick swipe lands on the next page, never stuck partway', async ({ page }) => {
+  await openInSpread(page, 'novel.pdf');
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, x: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 420, id: 1 }] });
+  const landed = () =>
+    page.evaluate(() => {
+      const t = document.querySelector('.sp-track') as HTMLElement;
+      const at = new DOMMatrix(getComputedStyle(t).transform).m41;
+      const g = (window as unknown as { __owlSpread: { screen: { current: number } } }).__owlSpread;
+      return { at: Math.round(at), want: -g.screen.current * innerWidth };
+    });
+  for (let i = 0; i < 4; i++) {
+    // the finger lifts in the same frame as its last move, before the drag frame is drawn
+    await touch('touchStart', 330);
+    for (let x = 300; x > 180; x -= 30) await touch('touchMove', x);
+    await Promise.all([touch('touchMove', 150), touch('touchEnd', 150)]);
+    await page.waitForTimeout(600);
+    const { at, want } = await landed();
+    expect(at).toBe(want);
+    expect(want).toBeLessThan(0);
+  }
 });

@@ -39,6 +39,15 @@ import {
 
 /** PDF pages per section (fewer at a chapter's end). Small, so a book opens fast. */
 const CHUNK = 6;
+/** Loads Literata (roman and italic) before any layout; a font that's missing still lets it go. */
+const loadBookFont = () =>
+  Promise.race([
+    Promise.all(['400 19px "Owl Literata"', 'italic 400 19px "Owl Literata"'].map((f) => document.fonts?.load(f))).catch(
+      () => null,
+    ),
+    new Promise((r) => setTimeout(r, 3000)),
+  ]);
+
 /** Kiron's "slide in" curve; a page turn takes this long. */
 const TURN_MS = 340;
 const TURN_EASE = 'cubic-bezier(.22,.8,.24,1)';
@@ -85,6 +94,8 @@ const SpreadReader = memo(
         async (d) => {
           if (cancelled) return void d.destroy();
           loaded = d;
+          // 2.1.0.2: Spread's typeface first, or pages are measured in a stand-in font
+          await loadBookFont();
           const o = await readOutline(d).catch(() => []);
           const meta = await d.getMetadata().catch(() => null);
           const l = (meta?.info as { Language?: string } | undefined)?.Language;
@@ -529,7 +540,7 @@ const SpreadReader = memo(
       const write = () => {
         raf = 0;
         const t = trackRef.current;
-        if (!t) return;
+        if (!t || (mode !== 'pinch' && (mode !== 'drag' || !start))) return;
         if (mode === 'pinch') {
           t.style.transition = 'none';
           t.style.transformOrigin = `${screen.current * geo.current.vw + geo.current.vw / 2}px 50%`;
@@ -587,6 +598,12 @@ const SpreadReader = memo(
       const up = (e: PointerEvent) => {
         if (!pts.has(e.pointerId)) return;
         pts.delete(e.pointerId);
+        // 2.1.0.2: a drag frame still queued would run after the turn starts and pin the track
+        // where the finger was, mid-turn (the "frozen halfway" page), so drop it
+        if (raf && !pts.size) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
         if (mode === 'pinch') {
           if (pts.size) return; // wait for the last finger
           const t = trackRef.current;

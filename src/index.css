@@ -17,6 +17,7 @@
   --color-cta-fg: var(--cta-fg);
   --color-chrome: var(--chrome);
   --color-reader-bar: var(--reader-bar);
+  --font-book: 'Owl Literata', ui-serif, Georgia, serif; /* 2.1.0.2: Spread's text */
   --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, Cambria, 'Times New Roman', serif;
   --font-sans: system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 }
@@ -103,7 +104,7 @@
   --chrome: #161616;
   --reader-bg: #121212;
   --reader-ink: #e9e3d9;
-  --reader-pare: 0.35px; /* light text on dark reads heavier: pare Spread's letters more */
+  --book-weight: 340; /* light text on dark reads heavier: Spread's text a step lighter */
 }
 /* AMOLED: true black wherever there's no content, so OLED pixels switch off. */
 :root[data-theme='black'] {
@@ -111,7 +112,7 @@
   --chrome: #000000;
   --reader-bg: #000000;
   --reader-ink: #e6dccd; /* the Black swatch's ink: warm, a step down from white, for long reading */
-  --reader-pare: 0.35px;
+  --book-weight: 340;
 }
 
 html,
@@ -794,6 +795,49 @@ body:has(.reader-shell) {
 /* ---- 2.1 Spread mode: the text set as book pages, turned sideways (features/spread). Each
    section is CSS columns, one column per page; the track slides a screen per turn. Only the
    track's transform moves (rule 4). */
+/* 2.1.0.2: Spread's typeface, Literata (SIL OFL, src/assets/fonts/Literata-OFL.txt): variable
+   weight and optical size; Latin and Latin Extended only, precached for offline reading */
+@font-face {
+  font-family: 'Owl Literata';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: block;
+  src: url('./assets/fonts/literata-latin-opsz-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Owl Literata';
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: block;
+  src: url('./assets/fonts/literata-latin-opsz-italic.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Owl Literata';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: block;
+  src: url('./assets/fonts/literata-latin-ext-opsz-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Owl Literata';
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: block;
+  src: url('./assets/fonts/literata-latin-ext-opsz-italic.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 .sp-view {
   position: absolute;
   inset: 0;
@@ -816,14 +860,11 @@ body:has(.reader-shell) {
 .sp-flow {
   position: absolute;
   column-fill: auto;
-  font-family: var(--font-serif);
-  /* 2.1.0.1: lighter text. New York's lightest weight is Regular, so: its text cut (finer
-     strokes than the small-size cut iOS picks at these sizes), and a hairline of page colour
-     round each letter that pares the strokes (most needed light-on-dark, where text blooms) */
-  font-weight: 400;
-  font-optical-sizing: none;
-  font-variation-settings: 'opsz' 24;
-  -webkit-text-stroke: var(--reader-pare, 0.2px) var(--reader-bg);
+  font-family: var(--font-book);
+  /* 2.1.0.2: Literata, made for reading on screens, a touch under Regular (lighter still in the
+     dark themes, where light text blooms) */
+  font-weight: var(--book-weight, 370);
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   color: var(--reader-ink);
   text-align: justify;
@@ -864,7 +905,7 @@ body:has(.reader-shell) {
 }
 .sp-flow .sp-h {
   margin: 1.5em 0 0.5em;
-  font-weight: 600;
+  font-weight: 560; /* 2.1.0.2: Literata's display cut is dark at 600 */
   line-height: 1.25;
   text-align: left;
   text-indent: 0;

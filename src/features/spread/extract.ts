@@ -9,6 +9,7 @@
  */
 import type { PDFPageProxy } from '../../lib/pdfjs';
 import type { ScanInfo } from './scan';
+import { repairText } from './ligatures';
 
 export interface Run {
   t: string;
@@ -208,115 +209,6 @@ export function marksFrom(ops: OpList, vt: M, pageArea: number): { marks: Rect[]
 
 // ---------------------------------------------------------------- ligatures and hyphens
 
-const LIGS: Record<string, string> = {
-  '\ufb00': 'ff',
-  '\ufb01': 'fi',
-  '\ufb02': 'fl',
-  '\ufb03': 'ffi',
-  '\ufb04': 'ffl',
-  '\ufb05': 'st',
-  '\ufb06': 'st',
-};
-/** A character with no real text behind it: a control code or a private-use code (how many
- * PDFs map a ligature glyph they never gave text for). The browser shows nothing for it. */
-// eslint-disable-next-line no-control-regex -- control codes are exactly what this finds
-const UNKNOWN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ue000-\uf8ff\ufffd]/;
-const SHOW_TEXT = new Set([44, 45, 46, 47]);
-const SET_FONT = 37;
-
-/**
- * What each unknown character stands for, per font, from the glyphs pdf.js paints: the glyph's
- * own name when pdf.js knows it (ﬁ), else how wide it is next to the font's "f" (a two- or
- * three-letter ligature, 2 or 3), else 0 when it isn't a ligature at all.
- */
-export function ligaturesFrom(ops: OpList): Map<string, Map<string, string | number>> {
-  const out = new Map<string, Map<string, string | number>>();
-  const fW = new Map<string, number>();
-  const seen = new Map<string, Map<string, number>>();
-  let font = '';
-  const { fnArray, argsArray } = ops;
-  for (let i = 0; i < fnArray.length; i++) {
-    const fn = fnArray[i];
-    if (fn === SET_FONT) font = String((argsArray[i] as unknown[])?.[0] ?? '');
-    else if (SHOW_TEXT.has(fn)) {
-      const glyphs = (argsArray[i] as unknown[])?.[0];
-      if (!Array.isArray(glyphs)) continue;
-      for (const g of glyphs as Array<{ unicode?: string; fontChar?: string; width?: number } | number | null>) {
-        if (!g || typeof g !== 'object' || !g.unicode) continue;
-        if (g.unicode === 'f' && g.width) fW.set(font, g.width);
-        else if (g.unicode.length === 1 && UNKNOWN.test(g.unicode)) {
-          let m = seen.get(font);
-          if (!m) seen.set(font, (m = new Map()));
-          const named = g.fontChar && LIGS[g.fontChar];
-          if (named) {
-            let fm = out.get(font);
-            if (!fm) out.set(font, (fm = new Map()));
-            fm.set(g.unicode, named);
-          } else if (g.width) m.set(g.unicode, g.width);
-        }
-      }
-    }
-  }
-  for (const [f, m] of seen) {
-    let fm = out.get(f);
-    if (!fm) out.set(f, (fm = new Map()));
-    const fw = fW.get(f);
-    for (const [u, w] of m) {
-      if (fm.has(u)) continue;
-      // Times: f 333, fi 556, ff 600, ffi 833. Without an f to compare, guess from the letters.
-      const r = fw ? w / fw : 0;
-      fm.set(u, !fw ? 1 : r < 1.3 || r > 3.2 ? 0 : r >= 2.15 ? 3 : 2);
-    }
-  }
-  return out;
-}
-
-const VOWEL = /[aeiouy]/;
-/** The ligature an unknown glyph most likely was, from the letters around it (English). */
-export function guessLigature(before: string, after: string, letters: number): string {
-  const p = before.slice(-1).toLowerCase();
-  const a = after.toLowerCase();
-  const n = a[0] ?? '';
-  const n2 = a[1] ?? '';
-  const start = !/[a-zà-ÿ]/.test(p);
-  if (!/[a-z]/.test(n)) return start ? 'fi' : 'ff'; // staff, off
-  if (letters === 3 || (letters !== 2 && !start && n === 'c' && /[aou]$|^e$|\be$/.test(before.toLowerCase())))
-    return n === 'e' || n === 'u' ? 'ffl' : 'ffi'; // office, efficient; baffle, affluent
-  if (start) {
-    if ('aouyi'.includes(n)) return 'fl'; // flat, flow, fluid, fly, flight
-    if (n === 'e') return 'lrn'.includes(n2) ? 'fi' : 'fl'; // field, fierce; fleet, flesh
-    return 'fi'; // first, find, figure, five
-  }
-  if (n === 's' && !/[a-z]/.test(n2)) return 'ff'; // staffs, cliffs
-  if (n === 'e') {
-    if (n2 === 'c') return /(re|de|in|con)$|[^aeiou]$/.test(before.toLowerCase()) ? 'fl' : 'ff'; // reflect; effect
-    if (n2 === 'd' || n2 === 's') return 'fi'; // justified, satisfies
-    return 'ff'; // offer, differ, coffee
-  }
-  if ('aouyi'.includes(n)) return VOWEL.test(p) && n !== 'i' ? 'ff' : 'fl'; // afford, affair; inflation, conflict
-  return 'fi'; // profit, define, significant
-}
-
-/** Puts back the letters a text item lost to ligatures. `lig` is ligaturesFrom's map for its font. */
-export function fixLigatures(s: string, lig?: Map<string, string | number>): string {
-  s = s.replace(/[\ufb00-\ufb06]/g, (c) => LIGS[c]);
-  if (!UNKNOWN.test(s)) return s;
-  let out = '';
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (!UNKNOWN.test(c)) {
-      out += c;
-      continue;
-    }
-    const v = lig?.get(c) ?? 1;
-    const after = s.slice(i + 1).replace(UNKNOWN, '');
-    if (typeof v === 'string') out += v;
-    else if (v && (/[a-zà-ÿ]/i.test(after[0] ?? '') || /[a-zà-ÿ]$/i.test(out)))
-      out += guessLigature(out.match(/[a-zà-ÿ]*$/i)![0], after, v);
-  }
-  return out;
-}
-
 /** Prefixes that make a real compound (self-serving), so their line-end hyphen stays. */
 const COMPOUND =
   /(^|[^a-zà-ÿ])(self|well|ill|all|half|cross|quasi|vice|great|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)$/i;
@@ -351,11 +243,14 @@ export async function readPage(p: PDFPageProxy): Promise<PageInput> {
     names.set(id, n);
     return n;
   };
-  const ligs = ops ? ligaturesFrom(ops) : new Map<string, Map<string, string | number>>();
+  const textItems = content.items.filter((it): it is Extract<typeof it, { str: string }> => 'str' in it);
+  const { strs, join } = repairText(
+    textItems.map((it) => it.str),
+    ops,
+  );
   const items: Frag[] = [];
-  for (const it of content.items) {
-    if (!('str' in it) || !it.str) continue;
-    const str = fixLigatures(it.str, ligs.get(it.fontName));
+  for (const [n, it] of textItems.entries()) {
+    const str = strs[n];
     if (!str) continue;
     const m = mul(vt, it.transform as number[]);
     if (Math.abs(m[1]) > 0.01 * Math.abs(m[0]) || m[0] <= 0) continue; // rotated or mirrored
@@ -363,10 +258,18 @@ export async function readPage(p: PDFPageProxy): Promise<PageInput> {
     if (!(size > 1)) continue;
     const name = fontName(it.fontName);
     const w = it.width * (vp.width / (p.view[2] - p.view[0] || vp.width));
+    const x1 = m[4] + (it.width ? w : it.str.length * size * 0.5);
+    const last = items[items.length - 1];
+    if (join[n] && last && Math.abs(last.base - m[5]) < size * 0.3) {
+      // the rest of a word pdf.js split at a lost ligature
+      last.str += str;
+      last.x1 = Math.max(last.x1, x1);
+      continue;
+    }
     items.push({
       str,
       x0: m[4],
-      x1: m[4] + (it.width ? w : it.str.length * size * 0.5),
+      x1,
       base: m[5],
       size,
       i: ITALIC_FONT.test(name) || undefined,
@@ -823,12 +726,13 @@ function toBlock(lines: Line[], body: number, m: { left: number; right: number; 
       if (!last) return;
       last.t = last.t.trimEnd();
       const next = lines[li + 1].text;
-      if (/[a-zà-ÿ]­$/i.test(last.t) || (/[a-zà-ÿ]-$/i.test(last.t) && !keepsHyphen(last.t, next))) last.t = last.t.slice(0, -1);
+      if (/[a-zà-ÿ]\u00ad$/i.test(last.t) || (/[a-zà-ÿ]-$/i.test(last.t) && !keepsHyphen(last.t, next)))
+        last.t = last.t.slice(0, -1);
       else if (!/[—–/]$/.test(last.t) && !/[a-zà-ÿ]-$/i.test(last.t)) last.t += ' '; // self-|serving, Jean-|Paul
     }
   });
   if (runs.length) runs[runs.length - 1].t = runs[runs.length - 1].t.trimEnd();
-  for (const r of runs) r.t = r.t.replace(/­/g, '');
+  for (const r of runs) r.t = r.t.replace(/\u00ad/g, '');
   const size = median(lines.map((l) => l.size));
   const rel = size / body;
   const first = lines[0];

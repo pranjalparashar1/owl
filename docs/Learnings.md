@@ -138,8 +138,13 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     ligature glyph (fi, fl, ffi) to a control or private-use code, which shows as nothing
     ("nancially"), so the letters come back from the glyph's name or its width in the operator
     list (`ligaturesFrom`); a line-end hyphen after self-, well- etc. is a real one and stays.
-    New York has no weight under Regular: Spread's text is lightened with its text optical cut
-    and a hairline of page colour (`--reader-pare`), never with `font-weight` below 400.
+    2.1.0.2: some PDFs give a space or an invisible mark instead (pdf.js then splits the item
+    or drops the glyph), so `repairText` lines the operator list's glyphs up with the text and
+    fills every glyph that painted ink but gave no letters, choosing by width and by which
+    choice makes known words across the book (one "often" settles a font's ft glyph). Spread
+    is set in Literata (bundled, variable weight 370, 340 in dark themes), loaded before any
+    layout. A drag frame still queued when the finger lifts must be dropped, or it lands after
+    the turn starts and pins the page mid-turn.
 
 ## 1. Scrolling, paging and zoom stutters
 

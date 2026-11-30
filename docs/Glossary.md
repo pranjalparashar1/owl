@@ -26,7 +26,7 @@ at the end).
 | Plain name      | What it is                                                                  | In code                                                        |
 | --------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Update pill     | Small "New version · Update" pill under the top bar                         | `UpdatePill`, `.update-pill` (`src/components/UpdatePill.tsx`) |
-| Update tick     | The Update button folding into a magenta tick                               | `UpdateTick`, `.update-tick`, `.update-fold`                   |
+| Update tick     | The Update button folding into an ink tick                                 | `UpdateTick`, `.update-tick`, `.update-fold`                   |
 | Update curtain  | The pulsing grey outline of the screen while the update loads, and after it | `UpdateCurtain`, `ArrivalCurtain`, `.update-curtain-in/-out`   |
 | Screen skeleton | The grey outline drawn on the curtain                                       | `ScreenSkeleton`, `.skeleton`                                  |
 
@@ -144,7 +144,7 @@ Tap the version label 7 times (a hint shows at "3 taps to go"). The flag is `owl
 Colours are named for what they're used for, and each theme sets its own value (`src/index.css`).
 The full table, with values, is in `docs/Design.md` (2.1.1). Chrome: `--surface` (anything that
 floats), `--fill` / `--fill-strong` (controls at rest / pressed), `--thumb` (selected segment),
-`--line` (hairlines), `--fg` / `--muted` (ink), `--accent` (what's selected, magenta), `--cta`
+`--line` (hairlines), `--fg` / `--muted` (ink), `--accent` (what's selected, ink), `--cta`
 (the Update button and clip knobs), `--danger` (delete, errors), `--tint` (bar icons, the ink),
 `--pill` / `--pill-fg` (Look up pill), `--chrome` (library and Clip Mode bars), `--scrub-knob`.
 Reading: `--reader-bg` (page), `--reader-ink` (Spread's text), `--reader-bar` (reader bars; the

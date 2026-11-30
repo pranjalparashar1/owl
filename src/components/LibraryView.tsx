@@ -83,8 +83,8 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
         <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-fill shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-line transition-transform group-active:scale-[0.98]">
           <Cover book={book} />
           {pct > 0 && (
-            <div className="absolute inset-x-0 bottom-0 h-1 bg-black/25">
-              <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
+            <div className="absolute inset-x-0 bottom-0 h-1 bg-bg/70">
+              <div className="h-full bg-fg" style={{ width: `${pct}%` }} />
             </div>
           )}
         </div>

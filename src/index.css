@@ -37,7 +37,7 @@
 :root[data-theme='light'] {
   --bg: #faf7f2;
   --surface: #ffffff;
-  /* 2.1.1: chrome is the theme's ink and paper plus one magenta (docs/Design.md). Controls are ink
+  /* 2.1.1: chrome is the theme's ink and paper (docs/Design.md; the one magenta went in 2.1.2.6). Controls are ink
      at low alpha, so they take their colour from whatever they sit on. */
   --fill: rgb(28 25 23 / 0.06);
   --fill-strong: rgb(28 25 23 / 0.12);
@@ -45,8 +45,9 @@
   --fg: #1c1917;
   --muted: #78716c;
   --line: rgb(28 25 23 / 0.1);
-  --accent: #a3317f;
-  --accent-fg: #ffffff;
+  /* 2.1.2.6 (pranjal): no magenta. The accent is the theme's ink, words on it its paper */
+  --accent: var(--fg);
+  --accent-fg: var(--bg);
   --danger: #d70015;
   --chrome: #faf7f2;
   --reader-bg: #ffffff;
@@ -55,10 +56,10 @@
      strip iOS leaves under the home indicator (body), so a bar never meets another shade */
   --reader-bar: var(--reader-bg);
   --tint: var(--fg); /* 2.1.1: bar icons are ink in every theme */
-  --pill: #1c1917;
-  --pill-fg: #faf7f2;
-  --cta: #a3317f; /* the one button that asks (Update) and its tick: Owl's magenta */
-  --cta-fg: #ffffff;
+  --pill: var(--fg);
+  --pill-fg: var(--bg);
+  --cta: var(--fg); /* the one button that asks (Update) and its tick: ink, like the pill */
+  --cta-fg: var(--bg);
   --scrub-fill: var(--fg);
   --scrub-rest: rgb(28 25 23 / 0.14);
   --scrub-knob: #ffffff;
@@ -73,17 +74,17 @@
   --fg: #3b2d1c;
   --muted: #86704f;
   --line: rgb(59 45 28 / 0.14);
-  --accent: #94306f;
-  --accent-fg: #fff8ec;
+  --accent: var(--fg);
+  --accent-fg: var(--bg);
   --danger: #b3261e;
   --chrome: #efe5cf;
   --reader-bg: #f4ecd8;
   --reader-ink: #433422;
   --tint: var(--fg);
-  --pill: #3b2d1c;
-  --pill-fg: #fff8ec;
-  --cta: #94306f;
-  --cta-fg: #ffffff;
+  --pill: var(--fg);
+  --pill-fg: var(--bg);
+  --cta: var(--fg);
+  --cta-fg: var(--bg);
   --scrub-fill: var(--fg);
   --scrub-rest: rgb(59 45 28 / 0.16);
   --scrub-knob: #fffaf0;
@@ -97,7 +98,7 @@
    #1b1e24, control inside it #272b33. Every colour comes from these tokens; nothing in the
    components may assume the theme is light or dark (2.0.2's white pill icons on a white pill).
    2.1.1: one design language (docs/Design.md). Slate under warm text and blue beside magenta read
-   as two apps; surfaces are now warm greys and the one colour is Owl's magenta. */
+   as two apps; surfaces are now warm greys and the one colour was Owl's magenta (ink since 2.1.2.6). */
 :root[data-theme='dark'],
 :root[data-theme='black'] {
   /* 2.1.1: surfaces are warm greys (the ink's own hue), not slate: --surface is set per theme */
@@ -108,19 +109,18 @@
   --fg: #f3ede3;
   --muted: #a39d93;
   --line: rgb(243 237 227 / 0.11);
-  /* 2.1.1: magenta for what's selected (was iOS blue), lighter than the CTA so marks read 5:1 on
-     the surface; dark words on it */
-  --accent: #e16bb0;
-  --accent-fg: #1c1b1a;
+  /* 2.1.2.6 (pranjal): the accent is the theme's ink (warm white), words on it its paper; it was
+     magenta (2.1.1), and iOS blue before that */
+  --accent: var(--fg);
+  --accent-fg: var(--bg);
   --danger: #ff6961;
   --tint: #f3ede3;
-  /* 2.0.3.6: the Look up pill is magenta orchid in the dark themes (Owl's pink-to-purple range,
-     not read as blue): white words 4.6:1 on it, the pill 4.6:1 on Black and 4.1:1 on Dark. Light
-     and Sepia keep their ink pill. */
-  --pill: #c0459b;
-  --pill-fg: #ffffff;
-  --cta: #c0459b;
-  --cta-fg: #ffffff;
+  /* 2.1.2.6 (pranjal): the Look up pill and the Update button are ink with paper words in every
+     theme (they were magenta orchid here from 2.0.3.6) */
+  --pill: var(--fg);
+  --pill-fg: var(--bg);
+  --cta: var(--fg);
+  --cta-fg: var(--bg);
   --scrub-fill: #f3ede3;
   --scrub-rest: rgb(243 237 227 / 0.2);
   --scrub-knob: #fbf7f0;

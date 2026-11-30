@@ -1,12 +1,14 @@
-# Owl design language (2.1.1)
+# Owl design language (2.1.1, neutral accent 2.1.2.6)
 
 Everything that isn't the page is chrome: the settings panel, library, sheets, drawers, pills and
 reader bars. The page and its ink (`--reader-bg`, `--reader-ink`, `lib/tint.ts`) are the reading
 colours and are out of scope here.
 
-One idea: **chrome is the theme's ink and paper, plus one magenta.** Every chrome colour is either
-the theme's paper (a surface), the theme's ink at some strength (text, fills, lines), or Owl's
-magenta (what's selected or asks for action). Nothing else: no amber, no iOS blue, no slate.
+One idea: **chrome is the theme's ink and paper.** Every chrome colour is either the theme's paper
+(a surface), or the theme's ink at some strength (text, fills, lines, and the accent). Nothing else:
+no magenta, no amber, no iOS blue, no slate. 2.1.2.6 (pranjal) replaced 2.1.1's magenta accent with
+the ink itself, so the accent is dark on Light and Sepia and warm white on Dark and Black, always
+the strongest contrast the theme has.
 
 ## Colour roles
 
@@ -23,19 +25,23 @@ Each theme sets these in `src/index.css`. Components use only these names (Tailw
 | `--fill-strong` | Pressed controls, the drawer grabber, skeletons                             | ink 12%   | ink 15%   | ink 13%   | ink 13%   |
 | `--thumb`       | The selected segment, sitting on a `--fill` track                           | `#ffffff` | `#fffaf0` | ink 16%   | ink 16%   |
 | `--line`        | Hairlines only: bar borders, popover edges, separators                      | ink 10%   | ink 14%   | ink 11%   | ink 11%   |
-| `--accent`      | What's selected: swatch ring, checks, progress, selection and clip tints    | `#a3317f` | `#94306f` | `#e16bb0` | `#e16bb0` |
-| `--cta`         | The filled magenta button (Update) and the clip knobs, with `--cta-fg`      | `#a3317f` | `#94306f` | `#c0459b` | `#c0459b` |
+| `--accent`      | What's selected: swatch ring, checks, spinners, selection and clip tints    | `--fg`    | `--fg`    | `--fg`    | `--fg`    |
+| `--accent-fg`   | Words on a filled accent (a picked clip)                                    | `--bg`    | `--bg`    | `--bg`    | `--bg`    |
+| `--pill`        | The Look up pill, with `--pill-fg` (`--bg`) words                           | `--fg`    | `--fg`    | `--fg`    | `--fg`    |
+| `--cta`         | The Update button, its tick and the clip knobs, with `--cta-fg` (`--bg`)    | `--fg`    | `--fg`    | `--fg`    | `--fg`    |
 | `--danger`      | Delete and error text                                                       | `#d70015` | `#b3261e` | `#ff6961` | `#ff6961` |
 | `--dev-hit`     | Developer mode only: a hitbox in Borders, the scanned part (2.1.2)          | `#ffd60a` | `#ffd60a` | `#ffd60a` | `#ffd60a` |
 | `--dev-bad`     | Developer mode only: a target under 44 pt, overlapping targets, slow frames | `#ff453a` | `#ff453a` | `#ff453a` | `#ff453a` |
 
 "Ink n%" is `--fg` at that alpha. Fills are translucent on purpose: a control takes its colour from
 whatever it sits on, so it can never clash with the surface (2.1's beige stepper on a white panel,
-the dark themes' slate panels under warm text). Dark-theme accents are lighter than the CTA so
-magenta marks read on dark surfaces (over 5:1 on `--surface`). 2.1.1.1 took Dark and Black a step darker (pranjal). The CTA stays orchid so its white words
-keep 4.6:1.
+the dark themes' slate panels under warm text). 2.1.1.1 took Dark and Black a step darker (pranjal).
+Accent, pill and CTA are kept as separate roles (all ink today) so one can change without touching
+the others. Ink on paper is over 15:1 in every theme. Tints of the accent (text selection, Owl's
+highlight, the clip band) are ink at 16–35%, a grey wash that never fights the page.
 
-The Look up pill (`--pill`), the reader bars (`--reader-bar`, the page colour), the library and Clip
+A book's reading progress is a 4 px ink bar on a paper track (`bg-bg/70`) along the cover's foot,
+so it reads on any cover. The reader bars (`--reader-bar`, the page colour), the library and Clip
 Mode bars (`--chrome`) and the scrubber keep their own roles.
 
 ## Controls
@@ -48,7 +54,7 @@ Mode bars (`--chrome`) and the scrubber keep their own roles.
 | Primary button      | Ink: `bg-fg text-bg`, `rounded-xl`, 15 semibold. One per sheet                         |
 | Secondary button    | `bg-fill`, same size as primary                                                        |
 | Destructive button  | `bg-fill text-danger`, semibold (iOS alert style, not a red slab)                      |
-| Ask button (Update) | `bg-cta text-cta-fg`, the only filled magenta button                                   |
+| Ask button (Update) | `bg-cta text-cta-fg`, ink like the primary button, set apart by being a pill           |
 | Close (×) button    | `bg-fill rounded-full p-2`                                                             |
 | Search field        | `bg-fill rounded-full`, no border, no focus ring                                       |
 
@@ -80,4 +86,5 @@ text. Sizes: 17 semibold (sheet titles), 15 (rows and buttons), 14 (controls, se
 
 1. A new colour is a new role in all four themes, added to this table in the same commit.
 2. Controls never get a ring; only floating surfaces and swatches do.
-3. Magenta means "selected" or "asks for action". If it's neither, it's ink.
+3. There is no brand colour. "Selected" and "asks for action" are ink at full strength; everything
+   else is ink at lower strength. A new colour needs pranjal's say-so (2.1.2.6).

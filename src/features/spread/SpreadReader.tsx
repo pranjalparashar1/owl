@@ -730,6 +730,37 @@ const SpreadReader = memo(
       };
     }, [go]);
 
+    // 2.1.2.7: a long press selects the whole word. iOS stops a word at the soft hyphens Spread puts
+    // in for justified lines (2.1.2.1), so a press selected one syllable ("ver" of conversations).
+    // The first selection after a press is widened to the word around it; handle drags are iOS's.
+    useEffect(() => {
+      const el = viewRef.current;
+      if (!el) return;
+      let armedAt = -Infinity;
+      const arm = () => void (armedAt = performance.now());
+      let raf = 0;
+      const onSel = () => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => paintSelection(el));
+        // a press's selection comes while the finger is down (~0.5 s); iOS can swallow the pointerup
+        if (performance.now() - armedAt > 1500) return;
+        const sel = document.getSelection();
+        if (!sel || sel.isCollapsed || sel.rangeCount !== 1) return;
+        armedAt = -Infinity;
+        const r = sel.getRangeAt(0);
+        const w = wordAround(r);
+        if (w && el.contains(w.a)) sel.setBaseAndExtent(w.a, w.s, w.b, w.e);
+      };
+      el.addEventListener('pointerdown', arm, { passive: true });
+      document.addEventListener('selectionchange', onSel);
+      return () => {
+        cancelAnimationFrame(raf);
+        el.removeEventListener('pointerdown', arm);
+        document.removeEventListener('selectionchange', onSel);
+        for (const h of el.querySelectorAll('.sp-hl')) h.remove();
+      };
+    }, []);
+
     // keyboard
     useEffect(() => {
       const onKey = (e: KeyboardEvent) => {
@@ -843,6 +874,59 @@ const SpreadReader = memo(
   }),
 );
 export default SpreadReader;
+
+/**
+ * 2.1.2.7: Spread draws its own selection highlight. iOS painted none on some pages (the Look up
+ * pill showed, so the selection was there): its highlight misplaces text in the later columns
+ * of a CSS-columns section, which is every book page after a section's first. The range's own
+ * rects are right, so each line gets a bar under the text, inside its section (it moves with it).
+ */
+function paintSelection(view: HTMLElement) {
+  for (const h of view.querySelectorAll('.sp-hl')) h.remove();
+  const sel = document.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  if (!view.contains(range.commonAncestorContainer)) return;
+  const secs = [...view.querySelectorAll<HTMLElement>('.sp-sec')].map((el) => ({ el, r: el.getBoundingClientRect() }));
+  for (const x of range.getClientRects()) {
+    if (x.width < 0.5 || x.height < 0.5) continue;
+    const cx = x.left + x.width / 2;
+    const cy = x.top + x.height / 2;
+    const sec = secs.find(({ r }) => cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom);
+    if (!sec) continue;
+    const bar = document.createElement('div');
+    bar.className = 'sp-hl';
+    Object.assign(bar.style, {
+      left: `${x.left - sec.r.left}px`,
+      top: `${x.top - sec.r.top}px`,
+      width: `${x.width}px`,
+      height: `${x.height}px`,
+    });
+    sec.el.insertBefore(bar, sec.el.firstChild); // under the text
+  }
+}
+
+/** A word's letters and the soft hyphens inside it; an apostrophe only between letters (Musk’s). */
+const IN_WORD = /[\p{L}\p{N}\u00ad]/u;
+const inWord = (t: string, i: number) =>
+  IN_WORD.test(t[i] ?? '') || (/['’]/.test(t[i] ?? '') && IN_WORD.test(t[i - 1] ?? '') && IN_WORD.test(t[i + 1] ?? ''));
+/** The whole word a selection sits in (2.1.2.7), or null when it isn't part of one word, or already is it. */
+export function wordAround(r: Range): { a: Text; s: number; b: Text; e: number } | null {
+  const a = r.startContainer;
+  const b = r.endContainer;
+  if (a.nodeType !== 3 || b.nodeType !== 3) return null;
+  if (/\s/.test(r.toString())) return null; // more than one word: the reader chose that
+  const ta = (a as Text).data;
+  const tb = (b as Text).data;
+  let s = r.startOffset;
+  let e = r.endOffset;
+  while (s > 0 && inWord(ta, s - 1)) s--;
+  while (e < tb.length && inWord(tb, e)) e++;
+  // a soft hyphen at either end isn't part of the selection
+  while (e > s && a === b && ta[e - 1] === '\u00ad') e--;
+  if (s === r.startOffset && e === r.endOffset) return null;
+  return { a: a as Text, s, b: b as Text, e };
+}
 
 const hasSelection = () => {
   const s = document.getSelection();

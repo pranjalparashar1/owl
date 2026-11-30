@@ -158,7 +158,11 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     whole book's words once in the background (`vocab.ts`, saved per book in Cache Storage, sent
     to the render workers) and lays the pages out again at the same spot: the joined word in the
     book means a break; both halves and never joined means a compound; same at a page break.
-    Under 3000 words (a short paper) the page's guess still decides.
+    Under 3000 words (a short paper) the page's guess still decides. Selection in Spread (2.1.2.7): iOS
+    ends a word at a soft hyphen, so a long press selected one syllable; the first selection after
+    a press is widened to the whole word (`wordAround`). iOS painted no highlight on some pages
+    (likely the later columns of a CSS-columns section) though the selection existed, so Spread
+    hides `::selection` and paints its own bars from the range's rects (`paintSelection`).
 33. **Chrome is the theme's ink and paper plus one magenta** (2.1.1, pranjal: "the settings panel
     doesn't match the theme"). 2.1 had three accent hues (amber in Light and Sepia, iOS blue in
     Dark and Black, magenta for Update), opaque beige controls on a white panel, and slate panels

@@ -118,7 +118,11 @@ export function scanInfo(px: Uint8ClampedArray, w: number, h: number): ScanInfo 
 export function stripsOf(info: ScanInfo, scale: number, maxH: number): Array<[number, number]> {
   const out: Array<[number, number]> = [];
   let at = info.y0;
-  const limit = maxH / scale; // tallest strip, in page fractions
+  // tallest strip, in page fractions. 2.1.2.3: never under 1/50 of the page. A column narrower
+  // than its margins (a window a few px wide) gave a zero or negative limit, and this loop never
+  // ended: the whole app froze.
+  const raw = maxH / scale;
+  const limit = raw > 0.02 ? raw : 0.02; // NaN too
   while (info.y1 - at > limit) {
     const cut = info.cuts.filter((c) => c > at + limit * 0.5 && c <= at + limit).pop();
     const next = cut ?? at + limit;

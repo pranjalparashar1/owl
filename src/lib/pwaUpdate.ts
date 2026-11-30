@@ -33,7 +33,13 @@ export function initPwaUpdates() {
       if (!reg) return;
       const check = () => reg.update().catch(() => {});
       setInterval(check, 60 * 60 * 1000);
-      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check());
+      // 2.1.2.3: a few seconds after coming back, not in the same moment iOS resumes the app
+      // (WebKit's resume and a service-worker update racing is one known way a Home Screen app hangs)
+      let soon = 0;
+      document.addEventListener('visibilitychange', () => {
+        window.clearTimeout(soon);
+        if (document.visibilityState === 'visible') soon = window.setTimeout(check, 4000);
+      });
     },
   });
 }

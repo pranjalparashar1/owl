@@ -178,6 +178,17 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     page can still scroll under it. 2.1.2's audit found 10 targets under 44 pt and the ⋯ button
     overlapping its book card; `tests/e2e/dev-2.1.2.spec.ts` lists them and fails on a new one.
 
+35. **Links out of a Home Screen app go to Safari, not the in-app sheet** (2.1.2.3, pranjal: "comes
+    back to Owl, Owl freezes completely" after Read this section on Wikipedia). On iOS a
+    `target=_blank` link in a standalone web app opens Safari's in-app sheet over it, and coming
+    back from that sheet is a known way to leave the app hung (WebKit 256280, 259492; Apple forums
+    658613, 687531), so `externalLink()` (src/lib/external.ts) gives iOS 17+ Home Screen apps an
+    `x-safari-https://` link instead: Owl is just backgrounded, like any app switch. Safari tabs
+    and other browsers keep `_blank`. The update check on return now waits 4 s rather than
+    racing the resume. Found on the way: a Spread scan in a column narrower than its margins
+    gave `stripsOf` a zero or negative strip height and looped forever; strips are now at least
+    1/50 of the page. Emulated Chrome can't show the in-app sheet: only the iPhone proves it.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

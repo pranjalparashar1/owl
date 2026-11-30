@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { LookupResult, MarkedText } from '../types';
 import { googleUrl, osmEmbedUrl, osmPageUrl } from '../services/wikipedia';
+import { externalLink } from '../lib/external';
 import { ChevronRight, CloudOffIcon, ExternalIcon, MapIcon, RefreshIcon, SearchIcon } from './icons';
 
 interface Props {
@@ -97,9 +98,7 @@ function WebSearch({ query }: { query: string }) {
     <div className="px-4 pb-5">
       <a
         data-part="Google link"
-        href={googleUrl(query)}
-        target="_blank"
-        rel="noopener noreferrer"
+        {...externalLink(googleUrl(query))}
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-fill px-4 py-3 text-[14px] font-medium active:bg-fill-strong"
       >
         <SearchIcon size={16} className="shrink-0 text-muted" />
@@ -151,9 +150,7 @@ function Section({
         {result.pageUrl ? (
           <a
             data-part="Wikipedia link"
-            href={result.pageUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...externalLink(result.pageUrl)}
             className="inline-flex items-center gap-1 text-[13px] text-muted underline-offset-2 hover:underline"
           >
             Read this section on Wikipedia <ExternalIcon size={13} />
@@ -286,13 +283,7 @@ function Article({
                   <span>
                     {coords.lat.toFixed(3)}, {coords.lon.toFixed(3)}
                   </span>
-                  <a
-                    data-part="Map"
-                    href={osmPageUrl(coords.lat, coords.lon)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline"
-                  >
+                  <a data-part="Map" {...externalLink(osmPageUrl(coords.lat, coords.lon))} className="underline">
                     © OpenStreetMap
                   </a>
                 </div>
@@ -305,9 +296,7 @@ function Article({
           {result.pageUrl ? (
             <a
               data-part="Wikipedia link"
-              href={result.pageUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...externalLink(result.pageUrl)}
               className="inline-flex items-center gap-1 text-[13px] text-muted underline-offset-2 hover:underline"
             >
               Read full article on Wikipedia <ExternalIcon size={13} />

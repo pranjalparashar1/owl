@@ -129,9 +129,44 @@ function sliceRuns(runs: Run[], c0: number, c1: number): Run[] {
   return out;
 }
 
-function appendRuns(host: HTMLElement, runs: Run[]) {
+/** 2.1.2.1: puts soft hyphens into words (see setHyphenator); the identity until one is set. */
+let hyphenate: (s: string) => string = (s) => s;
+/** Sets how text gets its soft hyphens (null: none, leave it to CSS). */
+export function setHyphenator(h: ((s: string) => string) | null) {
+  hyphenate = h ?? ((s) => s);
+}
+/** Soft hyphens aren't characters of the book: a Pos counts without them. */
+const SHY = /\u00ad/g;
+const plainLen = (s: string) => s.length - (s.match(SHY)?.length ?? 0);
+/** The index in `s` (which has soft hyphens) of its `n`-th character not counting them. */
+function rawIndex(s: string, n: number): number {
+  let k = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s.charCodeAt(i) === 0xad) continue;
+    if (k++ === n) return i;
+  }
+  return s.length;
+}
+
+function appendRuns(host: HTMLElement, runs: Run[], page: number, font: number, hy: boolean) {
   for (const r of runs) {
-    let node: Node = document.createTextNode(r.t);
+    if (r.img) {
+      // a picture in the line, drawn later like a figure (see SpreadReader)
+      const [x0, y0, x1, y1, em] = r.img;
+      const fig = document.createElement('figure');
+      fig.className = 'sp-fig sp-inl';
+      const h = Math.max(0.6, Math.min(1.6, em)) * font;
+      const pw = (x1 - x0) / Math.max(1e-6, y1 - y0);
+      fig.style.height = `${Math.round(h)}px`;
+      fig.style.width = `${Math.round(h * pw * aspect(page))}px`;
+      fig.dataset.rect = [x0, y0, x1, y1].join(',');
+      fig.dataset.pg = String(page);
+      host.appendChild(fig);
+      const rest = r.t.replace('\ufffc', '');
+      if (rest) host.appendChild(document.createTextNode(rest));
+      continue;
+    }
+    let node: Node = document.createTextNode(hy ? hyphenate(r.t) : r.t);
     if (r.sup) node = wrap('sup', node);
     if (r.b) node = wrap('b', node);
     if (r.i) node = wrap('i', node);
@@ -143,6 +178,9 @@ const wrap = (tag: string, n: Node) => {
   e.appendChild(n);
   return e;
 };
+/** Page width over height, for an inline picture's shape (set by typeset). */
+let aspects = new Map<number, number>();
+const aspect = (page: number) => aspects.get(page) ?? 0.66;
 const mark = (el: HTMLElement, p: Pos) => {
   el.dataset.p = String(p.page);
   el.dataset.b = String(p.b);
@@ -164,6 +202,7 @@ export function typeset(
 ): void {
   const pieces = assemble(flows, chapterStarts);
   const byPage = new Map(flows.map((f) => [f.page, f]));
+  aspects = new Map(flows.map((f) => [f.page, (f.width ?? 2) / (f.height ?? 3)]));
   const frag = document.createDocumentFragment();
   let prevKind: string | null = null;
   const before = (p: Part, c: number) => cmpPos({ page: p.page, b: p.b, c }, start) < 0;
@@ -218,9 +257,19 @@ export function typeset(
     // text: the parts that fall inside [start, end)
     const tb = block0 as TextBlock;
     let el: HTMLElement;
-    if (piece.k === 'h') {
+    // 2.1.2.1: italic under a chapter's title is its subtitle (centred, not bold)
+    const sub: boolean = piece.k === 'h' && prevKind === 'h1' && tb.runs.every((r) => r.i || !r.t.trim());
+    if (tb.num) {
+      el = document.createElement('p');
+      el.className = `sp-num${tb.rule ? ' sp-rule' : ''}`;
+    } else if (sub) {
+      el = document.createElement('p');
+      el.className = 'sp-sub';
+    } else if (piece.k === 'h') {
       el = document.createElement(tb.level === 1 ? 'h2' : tb.level === 2 ? 'h3' : 'h4');
       el.className = `sp-h${tb.center ? ' sp-center' : ''}`;
+      // an italic heading is set in the italic, not made bold too
+      if (tb.runs.every((r) => (r.i && !r.b) || !r.t.trim())) el.classList.add('sp-it');
     } else {
       el = document.createElement('p');
       el.className = piece.k === 'cap' ? 'sp-cap' : piece.k === 'note' ? 'sp-note' : 'sp-p';
@@ -251,7 +300,7 @@ export function typeset(
       const sg = document.createElement('span');
       sg.className = 'sg';
       mark(sg, { page: part.page, b: part.b, c: c0 });
-      appendRuns(sg, runs);
+      appendRuns(sg, runs, part.page, g.font, piece.k === 'p' && !tb.center && !sub && !tb.num);
       el.appendChild(sg);
       lastText = runs[runs.length - 1].t;
       any = true;
@@ -263,9 +312,18 @@ export function typeset(
       const first = prevKind === null && !tb.indent;
       if (tb.center || sliced || first || (prevKind !== 'p' && prevKind !== 'cap' && prevKind !== 'note')) el.classList.add('ni');
     }
-    if (piece.k === 'h' && tb.level === 1 && prevKind !== null) el.classList.add('sp-break');
+    // a chapter starts on a new page: at its number, when it has one
+    if ((tb.num || (piece.k === 'h' && tb.level === 1 && prevKind !== 'num')) && prevKind !== null) el.classList.add('sp-break');
     frag.appendChild(el);
-    prevKind = tb.center && piece.k === 'p' ? 'center' : piece.k;
+    prevKind = tb.num
+      ? 'num'
+      : sub
+        ? 'sub'
+        : piece.k === 'h' && tb.level === 1
+          ? 'h1'
+          : tb.center && piece.k === 'p'
+            ? 'center'
+            : piece.k;
   }
   const endMark = document.createElement('span');
   endMark.className = 'sp-end';
@@ -309,8 +367,9 @@ function caretIn(el: HTMLElement, off: number): { node: Text; i: number } | null
   let n = walker.nextNode() as Text | null;
   let last: Text | null = null;
   while (n) {
-    if (off < n.data.length) return { node: n, i: off };
-    off -= n.data.length;
+    const len = plainLen(n.data);
+    if (off < len) return { node: n, i: rawIndex(n.data, off) };
+    off -= len;
     last = n;
     n = walker.nextNode() as Text | null;
   }
@@ -381,7 +440,7 @@ export function posAtColumn(host: HTMLElement, col: number, pitch: number): Pos 
       const nr = [...rg.getClientRects()];
       if (!nr.some((r) => r.left >= left && r.left < right)) {
         if (nr.length && nr[nr.length - 1].left >= right) return { ...at, c: at.c + off };
-        off += n.data.length;
+        off += plainLen(n.data);
         continue;
       }
       // binary search for the first character whose box is in this column
@@ -395,7 +454,7 @@ export function posAtColumn(host: HTMLElement, col: number, pitch: number): Pos 
         if (r && r.left >= left) hi = mid;
         else lo = mid + 1;
       }
-      return { ...at, c: at.c + off + lo };
+      return { ...at, c: at.c + off + plainLen(n.data.slice(0, lo)) };
     }
     return at;
   }

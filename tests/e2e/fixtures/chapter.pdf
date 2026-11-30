@@ -1,0 +1,72 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 560] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> /XObject << /Im1 9 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 1391 >>
+stream
+BT /F1 16 Tf 172.00 480.00 Td (12) Tj ET
+0 0 0 RG 0.6 w 166 470 m 194 470 l S
+BT /F1 22 Tf 120.72 440.00 Td (Rain and Sun) Tj ET
+BT /F2 14 Tf 132.35 416.00 Td (Lisbon, fall 2019) Tj ET
+BT /F3 13 Tf 36 380 Td (\001e plan) Tj ET
+BT /F1 11 Tf 36.00 362.00 Td (The crew had argued about the route for most of the week) Tj ET
+BT /F1 11 Tf 36.00 348.00 Td (and nobody wanted to give way. When the forecast changed) Tj ET
+BT /F1 11 Tf 36.00 334.00 Td (on Thursday morning, the captain sent a short message to) Tj ET
+BT /F1 11 Tf 36.00 320.00 Td (everyone on the list and asked for a final answer by noon.) Tj ET
+BT /F1 11 Tf 36.00 306.00 Td (Most replied within the hour. Some wrote long notes about) Tj ET
+BT /F1 11 Tf 36.00 292.00 Td (tides and harbour fees, and one simply sent a photograph) Tj ET
+BT /F1 11 Tf 36.00 278.00 Td (of the sky over the river, which settled nothing at all.) Tj ET
+BT /F1 11 Tf 50.00 264.00 Td (\223Nobody likes the rain,\224 she said. \223But my sister wrote) Tj ET
+BT /F1 11 Tf 36.00 250.00 Td (back to me, \221Fine by me, see you at the dock.\222) Tj ET
+q 10 0 0 10 239.39 248.50 cm /Im1 Do Q
+q 10 0 0 10 249.89 248.50 cm /Im1 Do Q
+BT /F1 11 Tf 261.39 250.00 Td (.\224) Tj ET
+BT /F1 11 Tf 50.00 236.00 Td (The boats left at dawn the next day, all of them together,) Tj ET
+BT /F1 11 Tf 36.00 222.00 Td (with the wind behind them and the harbour still asleep.) Tj ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [1 /T_h] >> /FirstChar 1 /LastChar 255 /Widths [1000 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 333 420 500 500 833 778 214 333 333 500 675 250 333 250 278 500 500 500 500 500 500 500 500 500 500 333 333 675 675 675 500 920 611 611 667 722 611 611 722 722 333 444 667 556 833 667 722 611 722 611 500 556 722 611 833 611 556 556 389 278 389 422 500 333 500 500 444 500 444 278 500 500 278 278 444 278 722 500 500 500 500 389 389 278 500 444 667 444 444 389 400 275 400 541 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250 250] /ToUnicode 8 0 R >>
+endobj
+8 0 obj
+<< /Length 225 >>
+stream
+/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <01> <E002> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end
+endstream
+endobj
+9 0 obj
+<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length 25 >>
+stream
+ffd23cffd23c3c2814ffd23c>
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000287 00000 n 
+0000001730 00000 n 
+0000001829 00000 n 
+0000001929 00000 n 
+0000003162 00000 n 
+0000003438 00000 n 
+trailer << /Size 10 /Root 1 0 R >>
+startxref
+3630
+%%EOF

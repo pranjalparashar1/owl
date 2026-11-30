@@ -35,7 +35,8 @@ const words = (page: Page) =>
           rg.setStart(t, m.index);
           rg.setEnd(t, m.index + 1);
           const r = rg.getClientRects()[0];
-          if (r && r.left >= 0 && r.left < innerWidth && r.left >= sec.left && r.right <= sec.right + 1) out.push(m[0]);
+          if (r && r.left >= 0 && r.left < innerWidth && r.left >= sec.left && r.right <= sec.right + 1)
+            out.push(m[0].replace(/\u00ad/g, '')); // 2.1.2.1: soft hyphens
         }
       }
     }
@@ -139,4 +140,42 @@ test('2.1.0.2: a quick swipe lands on the next page, never stuck partway', async
     expect(at).toBe(want);
     expect(want).toBeLessThan(0);
   }
+});
+
+test('2.1.2.1: a chapter opening keeps its number, rule, subtitle, Th heading and inline picture', async ({ page }) => {
+  await openInSpread(page, 'chapter.pdf');
+  const got = await page.evaluate(() => {
+    const flow = document.querySelector('.sp-flow')!;
+    const t = (sel: string) => flow.querySelector(sel)?.textContent?.replace(/\u00ad/g, '') ?? null;
+    const sub = flow.querySelector<HTMLElement>('.sp-sub');
+    const h = [...flow.querySelectorAll<HTMLElement>('.sp-h')].map((e) => e.textContent);
+    const p = [...flow.querySelectorAll<HTMLElement>('p.sp-p')].map((e) => e.textContent!.replace(/\u00ad/g, ''));
+    return {
+      num: t('.sp-num'),
+      rule: !!flow.querySelector('.sp-num.sp-rule'),
+      sub: t('.sp-sub'),
+      subAlign: sub ? getComputedStyle(sub).textAlign : null,
+      subItalic: sub ? getComputedStyle(sub.querySelector('i') ?? sub).fontStyle : null,
+      h,
+      p,
+      inl: flow.querySelectorAll('figure.sp-inl').length,
+      inlDrawn: flow.querySelectorAll('figure.sp-inl canvas').length,
+      shy: p.length > 0 && [...flow.querySelectorAll('p.sp-p')].some((e) => e.textContent!.includes('\u00ad')),
+    };
+  });
+  expect(got.num).toBe('12');
+  expect(got.rule).toBe(true);
+  expect(got.sub).toBe('Lisbon, fall 2019');
+  expect(got.subAlign).toBe('center');
+  expect(got.subItalic).toBe('italic');
+  expect(got.h).toContain('Rain and Sun');
+  // the Th glyph gave no text: "e plan" before
+  expect(got.h, JSON.stringify(got)).toContain('The plan');
+  // the emoji stays in the line and the closing quote stays with its paragraph
+  expect(got.inl, JSON.stringify(got)).toBe(1); // the two touch: one picture of both
+  expect(got.p.some((s) => /dock\.’\ufffc?\s*\.”$/.test(s.replace(/\ufffc/g, '')))).toBe(true);
+  expect(got.p.some((s) => /^\.”/.test(s))).toBe(false);
+  // English body text gets soft hyphens, so justified lines needn't open wide gaps
+  expect(got.shy).toBe(true);
+  await expect.poll(() => page.locator('figure.sp-inl canvas').count()).toBe(1);
 });

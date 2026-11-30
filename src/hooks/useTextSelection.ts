@@ -23,7 +23,7 @@ function emit(next: SelectionState) {
 
 function readSelection() {
   const sel = document.getSelection();
-  const raw = sel && !sel.isCollapsed ? sel.toString() : '';
+  const raw = sel && !sel.isCollapsed ? sel.toString().replace(/\u00ad/g, '') : ''; // Spread's soft hyphens
   const text = raw.replace(/\s+/g, ' ').trim();
   window.clearTimeout(hideTimer);
   if (text && text.length <= MAX_CHARS) emit({ text, any: true });

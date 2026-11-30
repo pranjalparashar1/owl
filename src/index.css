@@ -974,8 +974,53 @@ body:has(.reader-shell) {
   margin: 2.2em 0 1.6em;
   letter-spacing: -0.01em;
 }
-.sp-flow h2.sp-break {
-  break-before: column; /* a chapter starts on a new page */
+.sp-flow .sp-break {
+  break-before: column; /* a chapter starts on a new page (at its number, when it has one) */
+}
+/* 2.1.2.1: .sp-h came after .sp-center at the same specificity, so a centred h3/h4 (a subtitle)
+   sat on the left */
+.sp-flow .sp-h.sp-center {
+  text-align: center;
+}
+.sp-flow .sp-h.sp-it {
+  font-weight: var(--book-weight, 370); /* an italic heading is the italic, not bold as well */
+}
+/* a chapter's number over its title, with the PDF's short rule under it when it has one */
+.sp-flow .sp-num {
+  margin: 2.2em 0 0;
+  padding-top: 1.2em; /* a chapter opens lower on its page, even as the section's first line */
+  text-indent: 0;
+  text-align: center;
+  font-size: 1.15em;
+  line-height: 1.3;
+  font-variant-numeric: lining-nums;
+  break-after: avoid;
+  break-inside: avoid;
+}
+.sp-flow .sp-num.sp-rule::after {
+  content: '';
+  display: block;
+  width: 2.5em;
+  margin: 0.35em auto 0;
+  border-top: 1px solid currentColor;
+  opacity: 0.6;
+}
+.sp-flow .sp-num + h2.sp-h {
+  margin-top: 0.9em;
+}
+/* a chapter's subtitle: centred italic under the title */
+.sp-flow .sp-sub {
+  margin: -0.9em 0 1.8em;
+  text-indent: 0;
+  text-align: center;
+  font-size: 1.1em;
+  line-height: 1.35;
+  -webkit-hyphens: manual;
+  hyphens: manual;
+  text-wrap: balance;
+  break-before: avoid;
+  break-after: avoid;
+  break-inside: avoid;
 }
 .sp-flow h3.sp-h {
   font-size: 1.15em;
@@ -1011,6 +1056,13 @@ body:has(.reader-shell) {
 }
 .sp-fig.sp-scan {
   margin: 0 auto;
+}
+/* 2.1.2.1: a picture in the line (an emoji): sits on the baseline like a letter */
+.sp-fig.sp-inl {
+  display: inline-block;
+  margin: 0 0.05em;
+  vertical-align: -0.18em;
+  background: none;
 }
 .sp-img {
   display: block;

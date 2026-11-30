@@ -142,7 +142,15 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     text object is not a new word (2.1.1.1, "re flected"): some ebooks restart the text (BT, Tm)
     mid-word at a ligature, so `holesOf` tracks where the text is and breaks words only where
     the baseline moves or the text jumps (0.15 em). Spread has no pinch since 2.1.1.1 (pranjal);
-    the text size stepper sets the size.
+    the text size stepper sets the size. 2.1.2.1 (pranjal's Classic vs Spread screenshots): display fonts
+    have a Th ligature too, wider than any f-ligature, so a heading read "e deal"; holes up to 6
+    f-widths at a word start are tried as Th against a word list. A big number over a title is
+    the chapter's number, not a page number. Same-specificity CSS: `.sp-h` came after
+    `.sp-center`, so centred subtitles sat left. iOS left justified Spread unhyphenated with wide
+    gaps, so English text gets soft hyphens from TeX patterns (`hyphen`, lazy, en only) and a Pos
+    counts characters without them (`plainLen`). An emoji is a tiny image in the line: too small
+    for a figure, dropped, and its gap split the line into a new paragraph; `inlinePictures`
+    turns it into a U+FFFC run drawn inline.
 33. **Chrome is the theme's ink and paper plus one magenta** (2.1.1, pranjal: "the settings panel
     doesn't match the theme"). 2.1 had three accent hues (amber in Light and Sepia, iOS blue in
     Dark and Black, magenta for Update), opaque beige controls on a white panel, and slate panels

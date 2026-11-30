@@ -31,6 +31,7 @@ import {
   columnOfPos,
   posAtColumn,
   posFromY,
+  setHyphenator,
   typeset,
   yFromPos,
   type Geometry,
@@ -47,6 +48,17 @@ const loadBookFont = () =>
     ),
     new Promise((r) => setTimeout(r, 3000)),
   ]);
+/** 2.1.2.1: English text gets its soft hyphens from TeX's patterns (iOS left justified lines
+ * unhyphenated, with wide gaps between words); other languages are left to CSS. */
+const loadHyphens = async (lang: string) => {
+  if (lang !== 'en') return setHyphenator(null);
+  try {
+    const { hyphenateSync } = await import('hyphen/en-us');
+    setHyphenator((s) => hyphenateSync(s, { minWordLength: 6 }));
+  } catch {
+    setHyphenator(null);
+  }
+};
 
 /** Kiron's "slide in" curve; a page turn takes this long. */
 const TURN_MS = 340;
@@ -100,7 +112,10 @@ const SpreadReader = memo(
           const meta = await d.getMetadata().catch(() => null);
           const l = (meta?.info as { Language?: string } | undefined)?.Language;
           if (cancelled) return;
-          if (l && /^[a-z]{2}/i.test(l)) setLang(l.slice(0, 2).toLowerCase());
+          const lg = l && /^[a-z]{2}/i.test(l) ? l.slice(0, 2).toLowerCase() : 'en';
+          await loadHyphens(lg);
+          if (cancelled) return;
+          setLang(lg);
           setOutline(o);
           setDoc(d);
         },
@@ -319,7 +334,7 @@ const SpreadReader = memo(
         await Promise.all(
           figs.map(async (fig) => {
             if (!into && fig.dataset.theme === th) return;
-            const n = +fig.dataset.p!;
+            const n = +(fig.dataset.p ?? fig.dataset.pg)!;
             const [x0, y0, x1] = fig.dataset.rect!.split(',').map(Number);
             const flow = flowsDone.current.get(n);
             const pw = flow?.width ?? 600;

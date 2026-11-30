@@ -19,6 +19,9 @@ export interface Run {
   b?: 1;
   /** superscript (footnote marks) */
   sup?: 1;
+  /** 2.1.2.1: a picture set in the line (an emoji), its text one U+FFFC: the region of the page
+   * as fractions, and its height in ems of the line's text */
+  img?: [number, number, number, number, number];
 }
 
 export interface TextBlock {
@@ -37,6 +40,10 @@ export interface TextBlock {
   open?: boolean;
   /** text size relative to the page's body text */
   rel?: number;
+  /** 2.1.2.1: a chapter's number, set above its title */
+  num?: 1;
+  /** a short rule is drawn under it */
+  rule?: 1;
 }
 export interface FigureBlock {
   k: 'fig';
@@ -85,6 +92,8 @@ export interface Frag {
   i?: boolean;
   b?: boolean;
   math?: boolean;
+  /** an inline picture (see Run.img) */
+  img?: Run['img'];
 }
 export interface Rect {
   x0: number;
@@ -487,11 +496,65 @@ function figures(input: PageInput, lines: Line[], body: number): Rect[] {
 const NUMBERISH = /^(page\s+)?[\divxlc]+(\s*(of|\/)\s*\d+)?$/i;
 const TERMINAL = /[.!?:;"”’»)\]]$|[.!?]['"”’]?$/;
 
+/**
+ * 2.1.2.1: pictures set in a line of text (an emoji in a quoted text message). Too small to be a
+ * figure, they were dropped, and the gap they left split the line, so the text after them
+ * started a new paragraph. A small cluster of marks, about a line high, on the baseline of text
+ * beside it, becomes a fragment of that line.
+ */
+export function inlinePictures(input: PageInput): { frags: Frag[]; rest: Rect[] } {
+  const { width: W, height: H, items, marks } = input;
+  const sizes = items.filter((f) => f.str.trim()).map((f) => f.size);
+  const sz = median(sizes);
+  if (!sz || !marks.length) return { frags: [], rest: marks };
+  const small = (r: Rect) => r.y1 - r.y0 > sz * 0.4 && r.y1 - r.y0 < sz * 1.9 && r.x1 - r.x0 < sz * 2;
+  // clusters of small marks that touch (an emoji may be drawn as many paths)
+  const groups: Array<{ r: Rect; of: Rect[] }> = [];
+  for (const m of marks) {
+    if (!small(m)) continue;
+    const g = groups.find((o) => overlaps(o.r, m, sz * 0.15));
+    if (g) {
+      g.r = union(g.r, m);
+      g.of.push(m);
+    } else groups.push({ r: m, of: [m] });
+  }
+  const frags: Frag[] = [];
+  const used = new Set<Rect>();
+  for (const { r, of } of groups) {
+    const h = r.y1 - r.y0;
+    if (h < sz * 0.5 || h > sz * 1.9 || r.x1 - r.x0 > sz * 8) continue;
+    // text on the same line, just before or just after it
+    const mate = items.find(
+      (f) =>
+        f.str.trim() &&
+        Math.abs(f.size - sz) < sz * 0.4 &&
+        f.base > r.y0 + h * 0.4 &&
+        f.base < r.y1 + f.size * 0.45 &&
+        (Math.abs(f.x1 - r.x0) < f.size * 1.5 || Math.abs(r.x1 - f.x0) < f.size * 1.5),
+    );
+    if (!mate) continue;
+    // nothing big drawn around it (it's not a corner of a figure)
+    if (marks.some((m) => !of.includes(m) && !small(m) && overlaps(m, r, sz * 0.3) && m.y1 - m.y0 > 2)) continue;
+    of.forEach((m) => used.add(m));
+    frags.push({
+      str: '\ufffc',
+      x0: r.x0,
+      x1: r.x1,
+      base: mate.base,
+      size: mate.size,
+      img: [clamp01(r.x0 / W), clamp01(r.y0 / H), clamp01(r.x1 / W), clamp01(r.y1 / H), Math.round((h / mate.size) * 100) / 100],
+    });
+  }
+  return { frags, rest: used.size ? marks.filter((m) => !used.has(m)) : marks };
+}
+
 /** The whole analysis: lines, figures, columns, reading order, then blocks. */
 export function analyse(input: PageInput): PageFlow {
   const { page, width: W, height: H } = input;
   const chars = input.items.reduce((s, f) => s + f.str.trim().length, 0);
   if (chars < 40 && (input.imageCover > 0.3 || chars < 8)) return { page, blocks: [], scanned: true };
+  const pics = inlinePictures(input);
+  if (pics.frags.length) input = { ...input, items: [...input.items, ...pics.frags], marks: pics.rest };
   const lines = buildLines(input.items);
   if (!lines.length) return { page, blocks: [], scanned: true };
 
@@ -513,6 +576,10 @@ export function analyse(input: PageInput): PageFlow {
     if (!inBand) return false;
     const apart = !other || Math.abs(other.base - l.base) > lead * 1.5;
     if (!apart) return false;
+    // 2.1.2.1: a chapter's number over its title isn't a page number: it's larger than the
+    // text, or a title follows it
+    if (atTop && /^\d{1,3}$|^[IVXLC]{1,7}$/.test(l.text) && (l.size > body * 1.1 || (other && other.size > body * 1.3)))
+      return false;
     if (NUMBERISH.test(l.text) || /^\d+\s*[|·•–—-]|[|·•–—-]\s*\d+$/.test(l.text)) return true;
     if (l.size > body * 1.1) return false; // a title
     if (l.size < body * 0.95 || l.text.length < 60) {
@@ -685,6 +752,7 @@ export function analyse(input: PageInput): PageFlow {
   }
   end();
   markCaptionsAndNotes(blocks, H);
+  markChapterNumber(blocks, input, body);
   return { page, blocks, edges, body, width: W, height: H };
 }
 
@@ -704,6 +772,16 @@ function toBlock(lines: Line[], body: number, m: { left: number; right: number; 
   const push = (t: string, f: Frag | null, sup = false) => {
     if (!t) return;
     const last = runs[runs.length - 1];
+    if (f?.img) {
+      runs.push({ t: '\ufffc', img: f.img });
+      if (t.startsWith(' ') && last) last.t += ' ';
+      return;
+    }
+    if (last?.img) {
+      // punctuation after the picture stays against it
+      runs.push({ t: /^\s+[.,;:!?”’)\]]/.test(t) ? t.trimStart() : t });
+      return;
+    }
     const i = f?.i ? 1 : undefined;
     const b = f?.b ? 1 : undefined;
     const s = sup ? 1 : undefined;
@@ -759,6 +837,30 @@ function toBlock(lines: Line[], body: number, m: { left: number; right: number; 
   if (first.x0 > m.left + first.size * 0.6 && first.x0 < m.left + first.size * 8) block.indent = true;
   if ((lastFull && lines.length > 0) || !TERMINAL.test(last.text)) block.open = true;
   return block;
+}
+
+/** 2.1.2.1: a lone number over a title is the chapter's number (with the rule under it, if one is drawn). */
+function markChapterNumber(blocks: Block[], input: PageInput, body: number) {
+  const i = blocks.findIndex((b) => b.k !== 'fig');
+  const b = blocks[i] as TextBlock | undefined;
+  const next = blocks[i + 1];
+  if (!b || !next || next.k !== 'h' || (next.level ?? 3) > 2) return;
+  const t = b.runs
+    .map((r) => r.t)
+    .join('')
+    .trim();
+  if (!/^(\d{1,3}|[IVXLC]{1,7})$/.test(t)) return;
+  b.k = 'h';
+  b.num = 1;
+  b.center = true;
+  delete b.level;
+  const { width: W, height: H } = input;
+  const y0 = b.y1 * H;
+  const y1 = next.y0 * H;
+  const rule = input.marks.some(
+    (m) => m.y1 - m.y0 < 3 && m.x1 - m.x0 > body * 0.8 && m.x1 - m.x0 < W * 0.5 && m.y0 > y0 - 2 && m.y1 < y1 + 2,
+  );
+  if (rule) b.rule = 1;
 }
 
 /** Small text next to a figure (or starting "Figure 2") is a caption; small text at the foot is a note. */

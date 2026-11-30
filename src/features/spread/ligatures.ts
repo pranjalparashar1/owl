@@ -38,6 +38,9 @@ const WORDS: Record<string, string> = {
   ffi: 'office officer official officially efficient efficiency sufficient sufficiently difficult difficulty difficulties affiliate affiliated affiliation traffic trafficking coffin suffix effigy affinity affidavit affix inefficient insufficient',
   ffl: 'affluent affluence baffle baffled shuffle shuffled scuffle raffle waffle muffle muffled ruffle ruffled snuffle sniffle affliction afflict afflicted effluent',
   f: 'of if off for from after before itself himself herself myself yourself',
+  // 2.1.2.1: display fonts join a capital T and h (Th) at the start of a word, and some ebooks
+  // give that glyph no text: "The deal" read "e deal"
+  Th: 'the this that these those there their theirs they them themselves then than thus though thought thoughts three through throughout threw thrown throw third thirty thousand thing things think thinking theory therapy theme thank thanks thanksgiving thursday thomas theater theatre threat threats thin thick thief thumb thunder thrill thrive throne thread',
 };
 const SETS = Object.fromEntries(Object.entries(WORDS).map(([k, v]) => [k, new Set(v.split(' '))]));
 const SUFFIX = /(s|es|ed|d|ing|ly|er|ers|est|ness|ment|ments|ion|ions|al|ally|ity|ies|ied|y)$/;
@@ -50,6 +53,7 @@ export function guessLigature(before: string, after: string, letters: number): s
   const n = a[0] ?? '';
   const n2 = a[1] ?? '';
   const start = !/[a-zà-ÿ]/.test(p);
+  if (letters === 4) return 'Th';
   if (letters === 1) return 'f';
   if (!/[a-z]/.test(n)) return start ? 'fi' : 'ff'; // staff, off
   if (letters === 3 || (letters !== 2 && !start && n === 'c' && /[aou]$|^e$|\be$/.test(before.toLowerCase())))
@@ -73,6 +77,8 @@ export function guessLigature(before: string, after: string, letters: number): s
 function score(lig: string, L: string, R: string, letters: number): number {
   const w = (L + lig + R).toLowerCase();
   if (!R && !L) return 0;
+  // Th starts a word, before a lowercase letter
+  if (lig === 'Th') return !L && /^[a-z]/.test(R) ? (SETS.Th.has(w) ? 4 : SETS.Th.has(w.replace(SUFFIX, '')) ? 2 : 0) : 0;
   if (SETS[lig]?.has(w)) return 3;
   const stem = w.replace(SUFFIX, '');
   if (stem.length > lig.length && (SETS[lig]?.has(stem) || SETS[lig]?.has(stem + 'e'))) return 2;
@@ -94,7 +100,10 @@ export function fixLigatures(s: string): string {
     const after = s.slice(i + 1).replace(UNKNOWN, '');
     if (LETTER.test(after[0] ?? '') && LETTER.test(out.slice(-1) || ' '))
       out += guessLigature(out.match(/[a-zà-ÿ]*$/i)![0], after, 0);
-    else if (LETTER.test(after[0] ?? '') && /(^|\s)$/.test(out)) out += guessLigature('', after, 0);
+    else if (LETTER.test(after[0] ?? '') && /(^|\s)$/.test(out)) {
+      const word = after.match(/^[a-zà-ÿ]*/i)![0].toLowerCase();
+      out += SETS.Th.has('th' + word) ? 'Th' : guessLigature('', after, 0);
+    }
   }
   return out;
 }
@@ -136,7 +145,8 @@ const NEXT_LINE = new Set([43, 46, 47]); // T* and the two quote operators
 const SET_FONT = 37;
 const ANNOT_BEGIN = 80;
 const ANNOT_END = 81;
-const CANDIDATES: Record<number, string[]> = { 1: ['f'], 2: ['fi', 'fl', 'ff', 'ft'], 3: ['ffi', 'ffl'] };
+// 4: wider than three f's, a Th in a display font (an italic f is narrow next to it)
+const CANDIDATES: Record<number, string[]> = { 1: ['f'], 2: ['fi', 'fl', 'ff', 'ft', 'Th'], 3: ['ffi', 'ffl', 'Th'], 4: ['Th'] };
 
 /** What each glyph turned out to be, across the pages read so far (a book uses one font a lot). */
 const tally = new Map<string, Map<string, number>>();
@@ -223,7 +233,7 @@ function holesOf(ops: OpList): { keys: string; holes: Hole[] } {
       const fw = fW.get(font);
       // its size in letters: next to the font's f when there is one, else in thousandths of an em
       const r = fw ? w / fw : w / 333;
-      const letters = named ? named.length : r < 0.6 || r > 3.4 ? 0 : r < 1.3 ? 1 : r < 2.15 ? 2 : 3;
+      const letters = named ? named.length : r < 0.6 || r > 6 ? 0 : r < 1.3 ? 1 : r < 2.15 ? 2 : r <= 3.4 ? 3 : 4;
       // a space is a space, a hyphen a hyphen, unless it's as wide as a ligature (or named one)
       const real = g.isSpace || (!named && (ws || /^[\u00ad\u2010\u2011]$/.test(u) || u === '-') && letters < 2);
       if (real || !letters) {

@@ -126,7 +126,13 @@ interface Hole {
 }
 
 const SHOW_TEXT = new Set([44, 45, 46, 47]);
-const NEW_LINE = new Set([31, 40, 41, 42, 43, 46, 47]);
+const BEGIN_TEXT = 31;
+const SET_LEADING = 36; // TL
+const CHAR_SPACING = 33; // Tc
+const WORD_SPACING = 34; // Tw
+const MOVE_TEXT = new Set([40, 41]); // Td, TD: [tx, ty]
+const SET_MATRIX = 42; // Tm: [a, b, c, d, e, f]
+const NEXT_LINE = new Set([43, 46, 47]); // T* and the two quote operators
 const SET_FONT = 37;
 const ANNOT_BEGIN = 80;
 const ANNOT_END = 81;
@@ -155,17 +161,53 @@ function holesOf(ops: OpList): { keys: string; holes: Hole[] } {
   let ctx = ''; // the text with spaces and line starts, for the letters around a hole
   const holes: Array<Hole & { ctxAt: number }> = [];
   let annot = 0;
+  // 2.1.1.1: where the text is, to tell a new line or word from text that carries straight on.
+  // Some ebooks start a new text object (BT, Tm) mid-word at a ligature. Read as a break,
+  // "re|flected" got its letters on the far side and a space between: "re flected".
+  let [x, y, lineX, sx, sy, size, leading, tc, tw] = [0, 0, 0, 1, 1, 0, 0, 0, 0];
+  let end: [number, number] | null = null; // where the last text shown ended
+  let broke = false;
   font = '';
   for (let i = 0; i < fnArray.length; i++) {
     const fn = fnArray[i];
     if (fn === ANNOT_BEGIN) annot++;
     else if (fn === ANNOT_END) annot = Math.max(0, annot - 1);
     if (annot) continue;
-    if (fn === SET_FONT) font = String((argsArray[i] as unknown[])?.[0] ?? '');
-    if (NEW_LINE.has(fn) && !/\n$/.test(ctx)) ctx += '\n';
+    // pdf.js 5 packs Tm's six numbers into one typed array
+    const raw = argsArray[i] as ArrayLike<unknown> | null;
+    const a = (raw && raw.length === 1 && typeof raw[0] === 'object' ? raw[0] : raw) as ArrayLike<number> | null;
+    const n = (k: number, or = 0) => Number(a?.[k]) || or;
+    if (fn === SET_FONT) {
+      font = String((argsArray[i] as unknown[])?.[0] ?? '');
+      size = Math.abs(n(1));
+    } else if (fn === CHAR_SPACING) tc = n(0);
+    else if (fn === WORD_SPACING) tw = n(0);
+    else if (fn === BEGIN_TEXT) [x, y, lineX, sx, sy] = [0, 0, 0, 1, 1];
+    else if (fn === SET_LEADING) leading = n(0);
+    else if (MOVE_TEXT.has(fn)) {
+      lineX += n(0) * sx;
+      y += n(1) * sy;
+      x = lineX;
+      if (fn === 41) leading = -n(1);
+    } else if (fn === SET_MATRIX) [sx, sy, x, y, lineX] = [n(0, 1), n(3, 1), n(4), n(5), n(4)];
+    else if (NEXT_LINE.has(fn)) {
+      y -= leading * sy;
+      x = lineX;
+      if (!leading) broke = true;
+    }
     if (!SHOW_TEXT.has(fn)) continue;
+    const em = size * Math.abs(sx) || 1;
+    if (ctx && !/\s$/.test(ctx)) {
+      if (broke || (end && Math.abs(y - end[1]) > em * 0.3)) ctx += '\n';
+      else if (end && Math.abs(x - end[0]) > em * 0.15) ctx += ' ';
+    }
+    broke = false;
     const gs = (argsArray[i] as unknown[])?.[0];
     if (!Array.isArray(gs)) continue;
+    for (const g of gs as Array<Glyph | number | null>)
+      if (typeof g === 'number') x -= (g / 1000) * em;
+      else if (g) x += ((g.width ?? 0) / 1000) * em + (tc + (g.isSpace ? tw : 0)) * sx;
+    end = [x, y];
     for (const g of gs as Array<Glyph | number | null>) {
       if (!g || typeof g !== 'object') continue;
       const u = g.unicode ?? '';

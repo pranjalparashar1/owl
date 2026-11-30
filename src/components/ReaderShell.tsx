@@ -251,7 +251,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     onError: setError,
     startAt,
     textSize: TEXT_SIZES[settings.textSize],
-    onTextSize,
   };
 
   const pageCount = location?.pageCount ?? 0;

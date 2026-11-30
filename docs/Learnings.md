@@ -138,7 +138,11 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     shows the same single page, centred. Text from a PDF lies (2.1.0.1): some ebook PDFs map a
     ligature glyph (fi, fl, ffi) to a control or private-use code, which shows as nothing
     ("nancially"), so the letters come back from the glyph's name or its width in the operator
-    list (`ligaturesFrom`); a line-end hyphen after self-, well- etc. is a real one and stays.
+    list (`ligaturesFrom`); a line-end hyphen after self-, well- etc. is a real one and stays. A new
+    text object is not a new word (2.1.1.1, "re flected"): some ebooks restart the text (BT, Tm)
+    mid-word at a ligature, so `holesOf` tracks where the text is and breaks words only where
+    the baseline moves or the text jumps (0.15 em). Spread has no pinch since 2.1.1.1 (pranjal);
+    the text size stepper sets the size.
 33. **Chrome is the theme's ink and paper plus one magenta** (2.1.1, pranjal: "the settings panel
     doesn't match the theme"). 2.1 had three accent hues (amber in Light and Sepia, iOS blue in
     Dark and Black, magenta for Update), opaque beige controls on a white panel, and slate panels

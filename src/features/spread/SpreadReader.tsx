@@ -8,7 +8,7 @@
  *
  * Turning (Kiron's feel): tap the outer third of either side, or swipe; the page follows the
  * finger (one transform per frame) and lands on Kiron's slide curve. The middle shows the
- * reader bars. A pinch steps the text size.
+ * reader bars. No pinch (2.1.1.1): the stepper sets the text size.
  *
  * Text comes from the render workers (extract.ts), so building a page never stalls the main
  * thread on pdf.js; figures and scans are crops drawn there with the theme baked in.
@@ -526,27 +526,19 @@ const SpreadReader = memo(
     const next = useCallback(() => go(screen.current + 1), [go]);
     const prev = useCallback(() => go(screen.current - 1), [go]);
 
-    // pointers: swipe, tap zones, pinch
+    // pointers: swipe and tap zones (no pinch since 2.1.1.1)
     useEffect(() => {
       const el = viewRef.current!;
       const pts = new Map<number, { x: number; y: number }>();
       let start: { x: number; y: number; t: number } | null = null;
       let mode: 'none' | 'drag' | 'pinch' | 'scroll' = 'none';
-      let dist0 = 0;
-      let ratio = 1;
       let dx = 0;
       let raf = 0;
       let hist: Array<{ x: number; t: number }> = [];
       const write = () => {
         raf = 0;
         const t = trackRef.current;
-        if (!t || (mode !== 'pinch' && (mode !== 'drag' || !start))) return;
-        if (mode === 'pinch') {
-          t.style.transition = 'none';
-          t.style.transformOrigin = `${screen.current * geo.current.vw + geo.current.vw / 2}px 50%`;
-          t.style.transform = `translate3d(${-screen.current * geo.current.vw}px,0,0) scale(${Math.min(1.3, Math.max(0.77, ratio))})`;
-          return;
-        }
+        if (!t || mode !== 'drag' || !start) return;
         // past the first or last page the page resists, like iOS's rubber band
         const edge = (dx > 0 && !secAt(screen.current - 1)?.wrap) || (dx < 0 && !secAt(screen.current + 1)?.wrap);
         const d = edge ? Math.sign(dx) * Math.pow(Math.abs(dx), 0.7) : dx;
@@ -555,14 +547,14 @@ const SpreadReader = memo(
       const down = (e: PointerEvent) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (pts.size === 2) {
-          const [a, b] = [...pts.values()];
-          dist0 = Math.hypot(a.x - b.x, a.y - b.y);
-          ratio = 1;
+        if (pts.size >= 2) {
+          // 2.1.1.1 (pranjal): no pinch in Spread; two fingers only put a half-done swipe back.
+          // Text size is the stepper's job.
+          if (mode === 'drag') setTrack(screen.current * geo.current.vw, true);
           mode = 'pinch';
+          start = null;
           return;
         }
-        if (pts.size > 2) return;
         if (animating.current) {
           // a touch mid-turn lands the turn at once and starts from there
           setTrack(screen.current * geo.current.vw, false);
@@ -575,12 +567,6 @@ const SpreadReader = memo(
       const move = (e: PointerEvent) => {
         if (!pts.has(e.pointerId)) return;
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (mode === 'pinch' && pts.size === 2) {
-          const [a, b] = [...pts.values()];
-          ratio = Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, dist0);
-          if (!raf) raf = requestAnimationFrame(write);
-          return;
-        }
         if (!start || pts.size !== 1) return;
         const mx = e.clientX - start.x;
         const my = e.clientY - start.y;
@@ -606,11 +592,6 @@ const SpreadReader = memo(
         }
         if (mode === 'pinch') {
           if (pts.size) return; // wait for the last finger
-          const t = trackRef.current;
-          if (t) t.style.transformOrigin = '';
-          setTrack(screen.current * geo.current.vw, true);
-          const step = ratio > 1.12 ? 1 : ratio < 0.89 ? -1 : 0;
-          if (step) propsRef.current.onTextSize?.(step);
           mode = 'none';
           start = null;
           return;
@@ -645,7 +626,11 @@ const SpreadReader = memo(
       el.addEventListener('pointermove', move, { passive: true });
       el.addEventListener('pointerup', up, { passive: true });
       el.addEventListener('pointercancel', up, { passive: true });
+      // iOS's own page zoom: touch-action: none should stop it; WebKit's gesture events make sure
+      const noZoom = (e: Event) => e.preventDefault();
+      el.addEventListener('gesturestart', noZoom);
       return () => {
+        el.removeEventListener('gesturestart', noZoom);
         el.removeEventListener('pointerdown', down);
         el.removeEventListener('pointermove', move);
         el.removeEventListener('pointerup', up);

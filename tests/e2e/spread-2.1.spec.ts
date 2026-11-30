@@ -113,6 +113,8 @@ test('2.1.0.1: letters lost to ligatures come back, and a compound keeps its hyp
   expect(text).toContain('self-serving man, fled the office.');
   // 2.1.0.2: an ft glyph pdf.js reads as a space
   expect(text).toContain('He left after an hour, as he often did.');
+  // 2.1.1.1: text re-placed mid-word before a ligature stays one word ("re flected" before)
+  expect(text).toContain('It reflected the light.');
 });
 
 test('2.1.0.2: a quick swipe lands on the next page, never stuck partway', async ({ page }) => {

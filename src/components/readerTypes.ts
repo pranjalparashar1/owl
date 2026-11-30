@@ -44,6 +44,4 @@ export interface ReaderProps {
   startAt?: BookPoint | null;
   /** Spread mode's text size, CSS px. */
   textSize?: number;
-  /** Spread mode: a pinch asks for the next text size up (1) or down (-1). */
-  onTextSize?: (step: 1 | -1) => void;
 }

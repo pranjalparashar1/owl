@@ -96,12 +96,13 @@
 :root[data-theme='dark'],
 :root[data-theme='black'] {
   /* 2.1.1: surfaces are warm greys (the ink's own hue), not slate: --surface is set per theme */
-  --fill: rgb(243 237 227 / 0.08);
-  --fill-strong: rgb(243 237 227 / 0.16);
-  --thumb: rgb(243 237 227 / 0.2);
+  /* 2.1.1.1 (pranjal): a step darker, panel and controls alike */
+  --fill: rgb(243 237 227 / 0.07);
+  --fill-strong: rgb(243 237 227 / 0.13);
+  --thumb: rgb(243 237 227 / 0.16);
   --fg: #f3ede3;
   --muted: #a39d93;
-  --line: rgb(243 237 227 / 0.13);
+  --line: rgb(243 237 227 / 0.11);
   /* 2.1.1: magenta for what's selected (was iOS blue), lighter than the CTA so marks read 5:1 on
      the surface; dark words on it */
   --accent: #e16bb0;
@@ -122,7 +123,7 @@
 }
 :root[data-theme='dark'] {
   --bg: #121212;
-  --surface: #242322;
+  --surface: #1c1b1a;
   --chrome: #161616;
   --reader-bg: #121212;
   --reader-ink: #e9e3d9;
@@ -131,7 +132,7 @@
 /* AMOLED: true black wherever there's no content, so OLED pixels switch off. */
 :root[data-theme='black'] {
   --bg: #000000;
-  --surface: #1c1b1a;
+  --surface: #141312;
   --chrome: #000000;
   --reader-bg: #000000;
   --reader-ink: #e6dccd; /* the Black swatch's ink: warm, a step down from white, for long reading */

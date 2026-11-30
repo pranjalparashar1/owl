@@ -1816,7 +1816,12 @@ const PdfReader = memo(
         className={`relative h-full w-full pdf-theme-${theme}${fitting ? ' fit-text' : ''}`}
         style={{ background: 'var(--reader-bg)' }}
       >
-        <div ref={scrollerRef} onClick={onClick} className={`pdf-scroller pdf-scrolled${atDefault ? '' : ' pdf-zoomed'}`}>
+        <div
+          data-part="Page column"
+          ref={scrollerRef}
+          onClick={onClick}
+          className={`pdf-scroller pdf-scrolled${atDefault ? '' : ' pdf-zoomed'}`}
+        >
           <div
             ref={trackRef}
             className={`pdf-track${wide ? ' pdf-wide' : ''}`}

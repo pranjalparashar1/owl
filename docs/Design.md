@@ -13,19 +13,21 @@ magenta (what's selected or asks for action). Nothing else: no amber, no iOS blu
 Each theme sets these in `src/index.css`. Components use only these names (Tailwind `bg-fill`,
 `text-accent`, …), never a literal colour, never `dark:`.
 
-| Role            | What it's for                                                             | Light     | Sepia     | Dark      | Black     |
-| --------------- | ------------------------------------------------------------------------- | --------- | --------- | --------- | --------- |
-| `--bg`          | Library background                                                        | `#faf7f2` | `#efe5cf` | `#121212` | `#000000` |
-| `--surface`     | Anything that floats: settings panel, menus, sheets, drawers, dialogs     | `#ffffff` | `#f8f0dd` | `#1c1b1a` | `#141312` |
-| `--fg`          | Ink: text, bar icons (`--tint`), primary buttons                          | `#1c1917` | `#3b2d1c` | `#f3ede3` | `#f3ede3` |
-| `--muted`       | Secondary text, section labels, inactive segments                         | `#78716c` | `#86704f` | `#a39d93` | `#a39d93` |
-| `--fill`        | Every control's resting background: rows, steppers, segment tracks, chips | ink 6%    | ink 7%    | ink 7%    | ink 8%    |
-| `--fill-strong` | Pressed controls, the drawer grabber, skeletons                           | ink 12%   | ink 15%   | ink 13%   | ink 13%   |
-| `--thumb`       | The selected segment, sitting on a `--fill` track                         | `#ffffff` | `#fffaf0` | ink 16%   | ink 16%   |
-| `--line`        | Hairlines only: bar borders, popover edges, separators                    | ink 10%   | ink 14%   | ink 11%   | ink 11%   |
-| `--accent`      | What's selected: swatch ring, checks, progress, selection and clip tints  | `#a3317f` | `#94306f` | `#e16bb0` | `#e16bb0` |
-| `--cta`         | The filled magenta button (Update) and the clip knobs, with `--cta-fg`    | `#a3317f` | `#94306f` | `#c0459b` | `#c0459b` |
-| `--danger`      | Delete and error text                                                     | `#d70015` | `#b3261e` | `#ff6961` | `#ff6961` |
+| Role            | What it's for                                                               | Light     | Sepia     | Dark      | Black     |
+| --------------- | --------------------------------------------------------------------------- | --------- | --------- | --------- | --------- |
+| `--bg`          | Library background                                                          | `#faf7f2` | `#efe5cf` | `#121212` | `#000000` |
+| `--surface`     | Anything that floats: settings panel, menus, sheets, drawers, dialogs       | `#ffffff` | `#f8f0dd` | `#1c1b1a` | `#141312` |
+| `--fg`          | Ink: text, bar icons (`--tint`), primary buttons                            | `#1c1917` | `#3b2d1c` | `#f3ede3` | `#f3ede3` |
+| `--muted`       | Secondary text, section labels, inactive segments                           | `#78716c` | `#86704f` | `#a39d93` | `#a39d93` |
+| `--fill`        | Every control's resting background: rows, steppers, segment tracks, chips   | ink 6%    | ink 7%    | ink 7%    | ink 8%    |
+| `--fill-strong` | Pressed controls, the drawer grabber, skeletons                             | ink 12%   | ink 15%   | ink 13%   | ink 13%   |
+| `--thumb`       | The selected segment, sitting on a `--fill` track                           | `#ffffff` | `#fffaf0` | ink 16%   | ink 16%   |
+| `--line`        | Hairlines only: bar borders, popover edges, separators                      | ink 10%   | ink 14%   | ink 11%   | ink 11%   |
+| `--accent`      | What's selected: swatch ring, checks, progress, selection and clip tints    | `#a3317f` | `#94306f` | `#e16bb0` | `#e16bb0` |
+| `--cta`         | The filled magenta button (Update) and the clip knobs, with `--cta-fg`      | `#a3317f` | `#94306f` | `#c0459b` | `#c0459b` |
+| `--danger`      | Delete and error text                                                       | `#d70015` | `#b3261e` | `#ff6961` | `#ff6961` |
+| `--dev-hit`     | Developer mode only: a hitbox in Borders, the scanned part (2.1.2)          | `#ffd60a` | `#ffd60a` | `#ffd60a` | `#ffd60a` |
+| `--dev-bad`     | Developer mode only: a target under 44 pt, overlapping targets, slow frames | `#ff453a` | `#ff453a` | `#ff453a` | `#ff453a` |
 
 "Ink n%" is `--fg` at that alpha. Fills are translucent on purpose: a control takes its colour from
 whatever it sits on, so it can never clash with the surface (2.1's beige stepper on a white panel,

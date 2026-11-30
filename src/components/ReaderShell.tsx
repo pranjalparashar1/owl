@@ -342,6 +342,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 
       {/* top bar */}
       <header
+        data-part="Top bar"
         className={`${barBase} pt-safe-bar top-0 border-b`}
         style={{
           transform: barsShown ? 'none' : 'translateY(-100%)',
@@ -353,6 +354,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       >
         <div className="px-safe relative flex h-12 items-center justify-between">
           <button
+            data-part="Back button"
             onClick={onBack}
             className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-tint active:opacity-50"
             aria-label="Back to Library"
@@ -361,6 +363,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
           </button>
           {outline.length ? (
             <button
+              data-part="Chapter title"
               onClick={() => setChaptersOpen((o) => !o)}
               aria-haspopup="menu"
               aria-expanded={chaptersOpen}
@@ -377,6 +380,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             </button>
           ) : (
             <div
+              data-part="Chapter title"
               className="absolute left-1/2 min-w-0 -translate-x-1/2 truncate px-2 text-[16px] font-semibold"
               style={{ maxWidth: TITLE_MAX }}
             >
@@ -389,6 +393,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             {/* 2.1: Clip works on Classic's page layout; Spread gets it later */}
             {!spread && (
               <button
+                data-part="Clip button"
                 onPointerDown={(e) => e.preventDefault()}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() =>
@@ -403,6 +408,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               </button>
             )}
             <button
+              data-part="Settings button"
               onClick={() => setSettingsOpen((o) => !o)}
               aria-label="Reading settings"
               aria-expanded={settingsOpen}
@@ -419,6 +425,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 
       {/* bottom bar */}
       <footer
+        data-part="Bottom bar"
         className={`${barBase} pb-safe bottom-0 border-t`}
         style={{
           transform: barsShown ? 'none' : 'translateY(100%)',
@@ -449,6 +456,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               </div>
             </div>
             <input
+              data-part="Scrubber"
               type="range"
               className="scrubber min-w-0 flex-1"
               min={1}
@@ -464,7 +472,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               aria-valuetext={`Page ${scrubValue} of ${pageCount}`}
             />
           </div>
-          <div className="mt-1 truncate text-[12px] text-muted">{scrubLabel}</div>
+          <div data-part="Page label" className="mt-1 truncate text-[12px] text-muted">
+            {scrubLabel}
+          </div>
         </div>
       </footer>
 

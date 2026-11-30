@@ -1,11 +1,11 @@
 {
   "name": "owlreader",
   "private": true,
-  "version": "2.1.1-1",
+  "version": "2.1.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/check-parts.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

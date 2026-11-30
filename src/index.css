@@ -7,6 +7,8 @@
   --color-fill-strong: var(--fill-strong);
   --color-thumb: var(--thumb);
   --color-danger: var(--danger);
+  --color-dev-hit: var(--dev-hit);
+  --color-dev-bad: var(--dev-bad);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-line: var(--line);
@@ -27,6 +29,9 @@
 
 :root {
   --shadow-float: 0 12px 40px -8px rgb(0 0 0 / 0.45);
+  /* 2.1.2 developer mode's overlay, the same in every theme: a hitbox, and one that's wrong */
+  --dev-hit: #ffd60a;
+  --dev-bad: #ff453a;
 }
 :root,
 :root[data-theme='light'] {
@@ -1019,4 +1024,20 @@ body:has(.reader-shell) {
 .sp-probe {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 2.1.2 developer mode: reads the live safe-area insets (CSS, so a test can rewrite env()) */
+.dev-insets {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/* Labels on: taps name parts, so nothing selects or calls out */
+html.owl-scanning,
+html.owl-scanning * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
 }

@@ -40,6 +40,7 @@ export default function UpdatePill() {
           <span className="mr-2">New version</span>
           <span className="relative flex items-center">
             <button
+              data-part="Update pill"
               onClick={() => {
                 setScreen(screenNow());
                 setPhase('done');
@@ -52,6 +53,7 @@ export default function UpdatePill() {
             {phase === 'done' && <UpdateTick />}
           </span>
           <button
+            data-part="Update pill"
             onClick={dismissUpdate}
             disabled={phase !== 'ask'}
             className={`rounded-full p-1.5 text-muted${phase === 'done' ? ' opacity-0' : ''}`}

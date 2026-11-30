@@ -47,10 +47,18 @@ export function ErrorScreen({
       <h1 className="font-serif text-[21px] font-semibold">{title}</h1>
       <p className="max-w-xs text-[15px] leading-relaxed text-muted">{message}</p>
       <div className="mt-3 flex gap-2">
-        <button onClick={() => location.reload()} className="rounded-full bg-fill px-5 py-2.5 text-[15px] font-semibold">
+        <button
+          data-part="Error screen"
+          onClick={() => location.reload()}
+          className="rounded-full bg-fill px-5 py-2.5 text-[15px] font-semibold"
+        >
           Reload
         </button>
-        <button onClick={onBack} className="rounded-full bg-fg px-5 py-2.5 text-[15px] font-semibold text-bg">
+        <button
+          data-part="Error screen"
+          onClick={onBack}
+          className="rounded-full bg-fg px-5 py-2.5 text-[15px] font-semibold text-bg"
+        >
           Back to Library
         </button>
       </div>

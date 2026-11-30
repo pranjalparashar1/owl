@@ -66,6 +66,7 @@ function pressProps(action: () => void) {
 export function LookupPill({ text, onLookup }: { text: string; onLookup: (text: string) => void }) {
   return (
     <button
+      data-part="Look up pill"
       key={text}
       type="button"
       className={`${PILL} max-w-[86vw] gap-2 pr-5 pl-4`}

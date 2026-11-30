@@ -30,7 +30,7 @@ export default function ChapterMenu({ items, page, onPick, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-40">
-      <div className="absolute inset-0" onClick={onClose} />
+      <div data-part="Scrim" className="absolute inset-0" onClick={onClose} />
       <div
         ref={ref}
         role="menu"
@@ -45,6 +45,7 @@ export default function ChapterMenu({ items, page, onPick, onClose }: Props) {
       >
         {items.map((c, i) => (
           <button
+            data-part="Chapter menu"
             key={`${i}-${c.page}`}
             role="menuitem"
             aria-current={i === current}

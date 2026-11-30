@@ -54,7 +54,7 @@ export default function SettingsPanel(props: Props) {
   return (
     // inert while closed: the panel stays mounted for its animation, but must not take focus
     <div className={`fixed inset-0 z-40 ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open} inert={!open}>
-      <div className="absolute inset-0" onClick={onClose} />
+      <div data-part="Scrim" className="absolute inset-0" onClick={onClose} />
       <section
         ref={panelRef}
         role="dialog"
@@ -74,6 +74,7 @@ export default function SettingsPanel(props: Props) {
       >
         {onClips && (
           <button
+            data-part="Clips row"
             onClick={onClips}
             className="mb-1 flex h-11 w-full items-center gap-2.5 rounded-xl bg-fill px-3.5 text-left text-[15px] font-medium active:bg-fill-strong"
           >
@@ -89,6 +90,7 @@ export default function SettingsPanel(props: Props) {
             <div className="seg grid-cols-2" role="radiogroup" aria-label="Reading mode">
               {(['classic', 'spread'] as const).map((m) => (
                 <button
+                  data-part="Reading switch"
                   key={m}
                   role="radio"
                   aria-checked={settings.readingMode === m}
@@ -106,6 +108,7 @@ export default function SettingsPanel(props: Props) {
         <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Theme">
           {THEMES.map((t) => (
             <button
+              data-part="Theme swatches"
               key={t.id}
               role="radio"
               aria-checked={(pendingTheme ?? settings.theme) === t.id}
@@ -125,6 +128,7 @@ export default function SettingsPanel(props: Props) {
           <>
             <Label>Text size</Label>
             <Stepper
+              part="Text size stepper"
               value={`${sizePct}%`}
               onValue={() => onTextSize(0)}
               valueLabel={`Text size ${sizePct}%. Default size`}
@@ -142,6 +146,7 @@ export default function SettingsPanel(props: Props) {
           <>
             <Label>Zoom</Label>
             <Stepper
+              part="Zoom stepper"
               value={`${Math.round(zoom * 100)}%`}
               onValue={() => onZoom(0)}
               valueLabel={`Zoom ${Math.round(zoom * 100)}%. Default zoom`}
@@ -163,6 +168,7 @@ function Label({ children }: { children: React.ReactNode }) {
 }
 
 function Stepper(props: {
+  part: 'Zoom stepper' | 'Text size stepper';
   value: string;
   onValue?: () => void;
   valueLabel?: string;
@@ -175,8 +181,9 @@ function Stepper(props: {
 }) {
   const btn = 'flex h-9 items-center justify-center rounded-lg text-fg active:bg-fill-strong';
   return (
-    <div className="seg grid-cols-[1fr_1.4fr_1fr] items-center">
+    <div data-part={props.part} className="seg grid-cols-[1fr_1.4fr_1fr] items-center">
       <button
+        data-part={props.part}
         className={`${btn} disabled:opacity-30`}
         onClick={props.onMinus}
         disabled={props.minusDisabled}
@@ -185,13 +192,19 @@ function Stepper(props: {
         <MinusIcon size={18} />
       </button>
       {props.onValue ? (
-        <button className={`${btn} text-[14px] font-medium tabular-nums`} onClick={props.onValue} aria-label={props.valueLabel}>
+        <button
+          data-part={props.part}
+          className={`${btn} text-[14px] font-medium tabular-nums`}
+          onClick={props.onValue}
+          aria-label={props.valueLabel}
+        >
           {props.value}
         </button>
       ) : (
         <div className="text-center text-[14px] font-medium text-fg tabular-nums">{props.value}</div>
       )}
       <button
+        data-part={props.part}
         className={`${btn} disabled:opacity-30`}
         onClick={props.onPlus}
         disabled={props.plusDisabled}

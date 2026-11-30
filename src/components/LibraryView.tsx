@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { VERSION } from '../lib/pwaUpdate';
+import { countTap, devOn, loadDev, setDev } from '../features/dev/flag';
 import type { BookRecord, ReaderTheme } from '../types';
 import type { Settings } from '../lib/settings';
 import { deleteBook, listBooks } from '../db/libraryDb';
@@ -62,6 +63,7 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
   return (
     <div className="group relative">
       <button
+        data-part="Book card"
         className="no-callout block w-full text-left"
         onPointerDown={start}
         onPointerUp={cancel}
@@ -95,6 +97,7 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
         </div>
       </button>
       <button
+        data-part="Book options button"
         onClick={onMenu}
         className="absolute right-0 bottom-0 -mr-1.5 rounded-full p-1.5 text-muted active:bg-fill"
         aria-label={`Options for ${book.title}`}
@@ -115,10 +118,12 @@ function ConfirmDelete({ book, onCancel, onConfirm }: { book: BookRecord; onCanc
   useFocusTrap(ref, true);
   return (
     <div
+      data-part="Scrim"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center animate-fade-in"
       onClick={onCancel}
     >
       <div
+        data-part="Delete dialog"
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -131,10 +136,15 @@ function ConfirmDelete({ book, onCancel, onConfirm }: { book: BookRecord; onCanc
         </h2>
         <p className="mt-1 text-[14px] text-muted tabular-nums">{formatSize(book.fileSize || 0)}</p>
         <div className="mt-5 flex gap-2">
-          <button onClick={onCancel} className="flex-1 rounded-xl bg-fill py-3 text-[15px] font-medium active:bg-fill-strong">
+          <button
+            data-part="Delete dialog"
+            onClick={onCancel}
+            className="flex-1 rounded-xl bg-fill py-3 text-[15px] font-medium active:bg-fill-strong"
+          >
             Cancel
           </button>
           <button
+            data-part="Delete dialog"
             onClick={onConfirm}
             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-fill py-3 text-[15px] font-semibold text-danger active:bg-fill-strong"
           >
@@ -175,6 +185,25 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BookRecord | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // 2.1.2: 7 taps on the version label turn on developer mode; the only hint is at 3 to go
+  const taps = useRef({ n: 0, t: 0 });
+  const [devHint, setDevHint] = useState<string | null>(null);
+  const hintTimer = useRef<number | undefined>(undefined);
+  const hint = (text: string) => {
+    setDevHint(text);
+    window.clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => setDevHint(null), 1600);
+  };
+  const onVersionTap = () => {
+    if (devOn()) return;
+    const left = countTap(taps.current, performance.now());
+    if (left === 3) hint('3 taps to go');
+    if (left === 0) {
+      setDev(true);
+      hint('Developer mode on');
+      void loadDev();
+    }
+  };
 
   const refresh = () =>
     listBooks()
@@ -210,7 +239,10 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
   }
 
   const importButton = (
-    <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-fg px-4 text-[14px] leading-none font-semibold text-bg active:opacity-80">
+    <label
+      data-part="Import PDF button"
+      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-fg px-4 text-[14px] leading-none font-semibold text-bg active:opacity-80"
+    >
       <PlusIcon size={16} strokeWidth={2.7} /> Import PDF
       <input ref={inputRef} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} />
     </label>
@@ -228,6 +260,7 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
           </div>
           <div className="flex items-center gap-1">
             <button
+              data-part="Library settings"
               onClick={(e) => toggleSettings(e.currentTarget)}
               aria-label="Settings"
               aria-expanded={settingsOpen}
@@ -280,7 +313,14 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
           </>
         )}
         {/* which version is running; plain text since 2.0.4.13 */}
-        <p className="mx-auto mt-12 px-3 py-2 text-center text-[12px] text-muted tabular-nums">Owl {VERSION}</p>
+        {/* 2.1.2: tap it 7 times for developer mode; 44 pt tall so the taps land */}
+        <p
+          data-part="Version label"
+          onClick={onVersionTap}
+          className="no-callout mx-auto mt-10 w-fit px-4 py-3.5 text-center text-[12px] leading-4 text-muted tabular-nums select-none"
+        >
+          Owl {VERSION}
+        </p>
       </main>
 
       <SettingsPanel
@@ -293,6 +333,21 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
         top={panelAt?.top}
         originRight={panelAt?.originRight}
       />
+      {devHint && (
+        <div
+          role="status"
+          className="pointer-events-none fixed inset-x-0 z-[70] flex justify-center"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}
+        >
+          <div
+            key={devHint}
+            data-part="Dev hint"
+            className="animate-pill-in rounded-full bg-fg px-4 py-2 text-[14px] font-medium text-bg"
+          >
+            {devHint}
+          </div>
+        </div>
+      )}
       {pendingDelete && <ConfirmDelete book={pendingDelete} onCancel={() => setPendingDelete(null)} onConfirm={confirmDelete} />}
     </div>
   );

@@ -256,11 +256,13 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
   return (
     <div className="fixed inset-0 z-50" aria-hidden={!open} inert={!open}>
       <div
+        data-part="Scrim"
         className="absolute inset-0 bg-black transition-opacity"
         style={{ opacity: shown ? (landscape ? 0.18 : 0.3) : 0, transitionDuration: `${ANIM_MS}ms` }}
         onClick={onClose}
       />
       <section
+        data-part="Lookup drawer"
         role="dialog"
         aria-modal="true"
         aria-label="Lookup"
@@ -278,6 +280,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
         <div ref={headerRef} className="shrink-0 touch-none">
           {!landscape && (
             <button
+              data-part="Drawer grabber"
               type="button"
               onClick={() => setDetent((d) => (d === 'half' ? 'full' : 'half'))}
               className="flex w-full justify-center pt-2 pb-1"
@@ -289,6 +292,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
           <div className={`flex items-center gap-2 px-3 ${landscape ? 'pt-3' : 'pt-1'} pb-2`}>
             {stack.length > 1 && (
               <button
+                data-part="Lookup back button"
                 onClick={() => {
                   runId.current++;
                   setStack((s) => s.slice(0, -1));
@@ -302,6 +306,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
             <form onSubmit={submit} className="relative min-w-0 flex-1" role="search">
               <SearchIcon size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg/70" />
               <input
+                data-part="Search bar"
                 ref={inputRef}
                 type="search"
                 value={input}
@@ -316,6 +321,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
               />
               {input && (
                 <button
+                  data-part="Search bar"
                   type="button"
                   onClick={() => {
                     setInput('');
@@ -329,6 +335,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
               )}
             </form>
             <button
+              data-part="Lookup close button"
               onClick={onClose}
               className="rounded-full bg-fill p-2 text-fg active:bg-fill-strong"
               aria-label="Close lookup"
@@ -340,6 +347,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pb-2" role="group" aria-label="Add context">
               {chips.map((c) => (
                 <button
+                  data-part="Context chips"
                   key={c}
                   type="button"
                   onClick={() => addChip(c)}
@@ -361,6 +369,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
               <p className="text-[15px] font-medium">{current.message}</p>
               {current.detail && <p className="mt-1 text-[13px] text-muted">{current.detail}</p>}
               <button
+                data-part="Retry button"
                 onClick={() => run(current.query, { exactTitle: current.exactTitle, retry: true })}
                 className="mt-4 rounded-full bg-fg px-4 py-2 text-[14px] font-semibold text-bg"
               >

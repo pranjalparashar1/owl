@@ -242,10 +242,12 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
 
   return (
     <div
+      data-part="Scrim"
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center sm:p-4 animate-fade-in"
       onClick={onClose}
     >
       <div
+        data-part="Export sheet"
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -258,12 +260,17 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
             Export {label}
           </h2>
           {onAdjust && (
-            <button onClick={onAdjust} className="rounded-full px-3 py-1.5 text-[14px] font-medium active:bg-fill">
+            <button
+              data-part="Export header"
+              onClick={onAdjust}
+              className="rounded-full px-3 py-1.5 text-[14px] font-medium active:bg-fill"
+            >
               Adjust
             </button>
           )}
           {onSave && (
             <button
+              data-part="Export header"
               disabled={saved}
               onClick={async () => {
                 await onSave(range);
@@ -274,7 +281,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
               {saved ? 'Saved' : 'Save'}
             </button>
           )}
-          <button onClick={onClose} className="rounded-full bg-fill p-2" aria-label="Close export">
+          <button data-part="Export header" onClick={onClose} className="rounded-full bg-fill p-2" aria-label="Close export">
             <CloseIcon size={18} />
           </button>
         </div>
@@ -288,6 +295,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
               ] as const
             ).map(([id, name]) => (
               <button
+                data-part="Export options"
                 key={id}
                 role="radio"
                 aria-checked={format === id}
@@ -309,6 +317,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                   ] as const
                 ).map(([id, name]) => (
                   <button
+                    data-part="Export options"
                     key={id}
                     role="radio"
                     aria-checked={style === id}
@@ -322,6 +331,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
               <div className="seg grid-cols-4" role="radiogroup" aria-label="Image theme">
                 {(['light', 'sepia', 'dark', 'black'] as const).map((t) => (
                   <button
+                    data-part="Export options"
                     key={t}
                     role="radio"
                     aria-checked={imgTheme === t}
@@ -336,6 +346,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
               <div className="seg grid-cols-3" role="radiogroup" aria-label="Size">
                 {RATIOS.map(([id, name]) => (
                   <button
+                    data-part="Export options"
                     key={id}
                     role="radio"
                     aria-checked={ratio === id}
@@ -370,6 +381,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                     className={`relative shrink-0 snap-center overflow-y-auto ${slides.length > 1 ? 'w-[82%]' : 'w-full'} max-h-[46dvh]`}
                   >
                     <img
+                      data-part="Export preview"
                       src={u}
                       alt={slides.length > 1 ? `Clip preview ${i + 1} of ${slides.length}` : 'Clip preview'}
                       className="block h-auto w-full"
@@ -403,6 +415,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
           <div className="mt-3 flex gap-2">
             {format === 'markdown' && (
               <button
+                data-part="Export actions"
                 onClick={copy}
                 disabled={busy || !result}
                 className="flex-1 rounded-xl bg-fg py-3 text-[15px] font-semibold text-bg disabled:opacity-50"
@@ -412,6 +425,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
             )}
             {share && format !== 'markdown' && (
               <button
+                data-part="Export actions"
                 disabled={busy}
                 onClick={() => shareFile(files, `${book.title}, ${label}`)}
                 className="flex-1 rounded-xl bg-fg py-3 text-[15px] font-semibold text-bg disabled:opacity-50"
@@ -421,6 +435,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
             )}
             {files.length > 1 ? (
               <button
+                data-part="Export actions"
                 onClick={downloadAll}
                 disabled={busy}
                 className={`flex-1 rounded-xl py-3 text-[15px] font-semibold disabled:opacity-50 ${share ? 'bg-fill' : 'bg-fg text-bg'}`}
@@ -429,6 +444,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
               </button>
             ) : (
               <a
+                data-part="Export actions"
                 href={result && !busy ? result.urls[0] : undefined}
                 download={files[0]?.name}
                 aria-disabled={busy || !result}

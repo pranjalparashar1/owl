@@ -73,10 +73,12 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
 
   return (
     <div
+      data-part="Scrim"
       className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4 animate-fade-in"
       onClick={onClose}
     >
       <div
+        data-part="Clips sheet"
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -90,6 +92,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
           </h2>
           {(clips?.length ?? 0) > 1 && (
             <button
+              data-part="Clips header"
               onClick={() => {
                 setSelecting((v) => !v);
                 setPicked([]);
@@ -100,7 +103,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
               {selecting ? 'Done' : 'Select'}
             </button>
           )}
-          <button onClick={onClose} className="rounded-full bg-fill p-2" aria-label="Close clips">
+          <button data-part="Clips header" onClick={onClose} className="rounded-full bg-fill p-2" aria-label="Close clips">
             <CloseIcon size={18} />
           </button>
         </div>
@@ -111,6 +114,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
               <li key={c.id} className="flex items-stretch gap-1 rounded-xl bg-fill">
                 {selecting ? (
                   <button
+                    data-part="Clip row"
                     role="checkbox"
                     aria-checked={picked.includes(c.id)}
                     onClick={() => toggle(c.id)}
@@ -133,6 +137,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
                 ) : (
                   <>
                     <button
+                      data-part="Clip row"
                       onClick={() => onGo(c)}
                       className="min-w-0 flex-1 px-3.5 py-2.5 text-left"
                       aria-label={`Go to clip ${c.title}`}
@@ -147,6 +152,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
                     </button>
                     <div className="flex flex-col justify-center gap-1 pr-2">
                       <button
+                        data-part="Clip row"
                         onClick={() => onExport(clipRange(c))}
                         className="rounded-full px-2.5 py-1 text-[13px] font-medium active:bg-fill-strong"
                         aria-label={`Export clip ${c.title}`}
@@ -154,6 +160,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
                         Export
                       </button>
                       <button
+                        data-part="Clip row"
                         onClick={async () => {
                           await deleteClip(c.id);
                           setClips((cs) => cs?.filter((x) => x.id !== c.id) ?? null);
@@ -181,6 +188,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
               <div className="flex gap-2">
                 {canShareFile(dossier.file) && (
                   <button
+                    data-part="Mini-PDF actions"
                     onClick={() => shareFile(dossier.file, `${book.title}: ${picked.length} clips`)}
                     className="flex-1 rounded-xl bg-fg py-3 text-[15px] font-semibold text-bg"
                   >
@@ -188,6 +196,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
                   </button>
                 )}
                 <a
+                  data-part="Mini-PDF actions"
                   href={dossier.url}
                   download={dossier.file.name}
                   className={`flex flex-1 items-center justify-center rounded-xl py-3 text-[15px] font-semibold ${
@@ -199,6 +208,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
               </div>
             ) : (
               <button
+                data-part="Mini-PDF actions"
                 onClick={combine}
                 disabled={picked.length < 2 || busy || !doc}
                 className="w-full rounded-xl bg-fg py-3 text-[15px] font-semibold text-bg disabled:opacity-50"

@@ -157,6 +157,14 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     is set in Literata (bundled, variable weight 370, 340 in dark themes), loaded before any
     layout. A drag frame still queued when the finger lifts must be dropped, or it lands after
     the turn starts and pins the page mid-turn.
+34. **Every tappable part has a name, checked by the build** (2.1.2). `scripts/check-parts.mjs`
+    runs first in `npm run build`: a `<button>`, link, input, role'd element or tap handler
+    without `data-part`, or a `data-part` that isn't a plain name in `docs/Glossary.md`, fails
+    the deploy. Developer mode (7 taps on the version label) reads the same names off the live
+    DOM; it's a lazy chunk behind `localStorage['owl.dev']`, so with it off Owl adds no listeners.
+    Its scanner stops taps with capture listeners on `window` (passive for touch, rule 2), so a
+    page can still scroll under it. 2.1.2's audit found 10 targets under 44 pt and the ⋯ button
+    overlapping its book card; `tests/e2e/dev-2.1.2.spec.ts` lists them and fails on a new one.
 
 ## 1. Scrolling, paging and zoom stutters
 

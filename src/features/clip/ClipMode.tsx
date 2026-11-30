@@ -220,6 +220,7 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
     >
       <div className="clip-line" />
       <button
+        data-part="Clip handles"
         type="button"
         className="clip-knob"
         aria-label={which === 'start' ? 'Clip start' : 'Clip end'}
@@ -257,7 +258,12 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
         className="pb-safe fixed inset-x-0 bottom-0 z-[38] border-t border-line bg-chrome"
       >
         <div className="px-safe flex items-center gap-2 py-2.5">
-          <button type="button" onClick={onCancel} className="rounded-full px-3 py-2 text-[15px] active:bg-fill">
+          <button
+            data-part="Clip toolbar"
+            type="button"
+            onClick={onCancel}
+            className="rounded-full px-3 py-2 text-[15px] active:bg-fill"
+          >
             Cancel
           </button>
           <div className="min-w-0 flex-1 text-center">
@@ -266,6 +272,7 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
             </div>
           </div>
           <button
+            data-part="Clip toolbar"
             type="button"
             disabled={!range || saved}
             onClick={async () => {
@@ -279,6 +286,7 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
             {saved ? 'Saved' : 'Save'}
           </button>
           <button
+            data-part="Clip toolbar"
             type="button"
             disabled={!range}
             onClick={() => range && onExport(range)}

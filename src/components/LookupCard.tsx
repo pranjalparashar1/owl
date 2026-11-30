@@ -66,6 +66,7 @@ function Candidates({
         {result.candidates?.map((c) => (
           <li key={c.title}>
             <button
+              data-part="Choices list"
               onClick={() => onPick(c.title)}
               className="flex w-full items-center gap-3 rounded-xl bg-fill px-4 py-3 text-left active:bg-fill-strong"
             >
@@ -95,6 +96,7 @@ function WebSearch({ query }: { query: string }) {
   return (
     <div className="px-4 pb-5">
       <a
+        data-part="Google link"
         href={googleUrl(query)}
         target="_blank"
         rel="noopener noreferrer"
@@ -148,6 +150,7 @@ function Section({
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3">
         {result.pageUrl ? (
           <a
+            data-part="Wikipedia link"
             href={result.pageUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -167,6 +170,7 @@ function Section({
             {result.candidates.map((c) => (
               <li key={`${c.title}§${c.section ?? ''}`}>
                 <button
+                  data-part="Choices list"
                   onClick={() => onPick(c.title)}
                   className="flex w-full items-center gap-3 rounded-xl bg-fill px-4 py-2.5 text-left active:bg-fill-strong"
                 >
@@ -188,6 +192,7 @@ function Section({
 function RefreshButton({ onClick }: { onClick: () => void }) {
   return (
     <button
+      data-part="Refresh button"
       onClick={onClick}
       className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted underline-offset-2 active:bg-fill hover:underline"
       aria-label="Refresh from Wikipedia"
@@ -257,6 +262,7 @@ function Article({
         {coords && (
           <div className="mt-4">
             <button
+              data-part="Map"
               onClick={() => {
                 if (!showMap) onMapOpen?.();
                 setShowMap((v) => !v);
@@ -280,7 +286,13 @@ function Article({
                   <span>
                     {coords.lat.toFixed(3)}, {coords.lon.toFixed(3)}
                   </span>
-                  <a href={osmPageUrl(coords.lat, coords.lon)} target="_blank" rel="noopener noreferrer" className="underline">
+                  <a
+                    data-part="Map"
+                    href={osmPageUrl(coords.lat, coords.lon)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline"
+                  >
                     © OpenStreetMap
                   </a>
                 </div>
@@ -292,6 +304,7 @@ function Article({
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-3">
           {result.pageUrl ? (
             <a
+              data-part="Wikipedia link"
               href={result.pageUrl}
               target="_blank"
               rel="noopener noreferrer"

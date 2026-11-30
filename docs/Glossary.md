@@ -6,17 +6,20 @@ at the end).
 
 ## Library (the first screen)
 
-| Plain name        | What it is                                                     | In code                                                 |
-| ----------------- | -------------------------------------------------------------- | ------------------------------------------------------- |
-| Library           | The screen listing your books                                  | `LibraryView` (`src/components/LibraryView.tsx`)        |
-| Library header    | The bar at the top with the owl, "Owl", ⚙ and Import PDF       | `<header>`, `.library-header` in `LibraryView`          |
-| Library settings  | ⚙ in the library header; opens the settings panel, theme only  | "Settings" button, `settingsOpen` in `LibraryView`      |
-| Owl mark          | The owl logo                                                   | `OwlMark` (`icons.tsx`)                                 |
-| Import PDF button | Adds a PDF to the shelf                                        | `importButton` in `LibraryView`                         |
-| Book card         | One book: cover, title, progress, ⋯ button                     | `BookCard`, `Cover` in `LibraryView`                    |
-| Delete dialog     | "Delete this book?" after ⋯ or a long press                    | `ConfirmDelete` in `LibraryView`                        |
-| Empty shelf       | "Your shelf is empty" when there are no books                  | in `LibraryView`                                        |
-| Version label     | "Owl 2.0.4" at the end of the library (scroll down); text only | `<p>` in `LibraryView`, `VERSION` in `lib/pwaUpdate.ts` |
+| Plain name          | What it is                                                                             | In code                                                 |
+| ------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Library             | The screen listing your books                                                          | `LibraryView` (`src/components/LibraryView.tsx`)        |
+| Library header      | The bar at the top with the owl, "Owl", ⚙ and Import PDF                               | `<header>`, `.library-header` in `LibraryView`          |
+| Library settings    | ⚙ in the library header; opens the settings panel, theme only                          | "Settings" button, `settingsOpen` in `LibraryView`      |
+| Owl mark            | The owl logo                                                                           | `OwlMark` (`icons.tsx`)                                 |
+| Import PDF button   | Adds a PDF to the shelf                                                                | `importButton` in `LibraryView`                         |
+| Book card           | One book: cover, title, progress, ⋯ button                                             | `BookCard`, `Cover` in `LibraryView`                    |
+| Book options button | ⋯ under a book card; opens the delete dialog                                           | `onMenu` button in `BookCard`                           |
+| Delete dialog       | "Delete this book?" after ⋯ or a long press                                            | `ConfirmDelete` in `LibraryView`                        |
+| Empty shelf         | "Your shelf is empty" when there are no books                                          | in `LibraryView`                                        |
+| Scrim               | The layer behind a panel, menu or sheet; a tap on it closes what's open                | `data-part="Scrim"`, the `onClick={onClose}` layer      |
+| Error screen        | "Couldn't open this book" with Reload and Back to Library                              | `ErrorScreen` (`ErrorBoundary.tsx`)                     |
+| Version label       | "Owl 2.1.2" at the end of the library (scroll down). Tap it 7 times for developer mode | `<p>` in `LibraryView`, `VERSION` in `lib/pwaUpdate.ts` |
 
 ## Updating
 
@@ -80,32 +83,61 @@ at the end).
 
 ## Look up
 
-| Plain name      | What it is                                          | In code                                                   |
-| --------------- | --------------------------------------------------- | --------------------------------------------------------- |
-| Look up pill    | The pill that appears over selected words           | `LookupPill`, `SelectionActions` (`SelectionActions.tsx`) |
-| Lookup drawer   | The sheet that slides up with the result            | `LookupDrawer` (`LookupDrawer.tsx`)                       |
-| Search bar      | The search field at the top of the drawer           | `.lookup-search`, "Search Wikipedia"                      |
-| Context chips   | Names from the page you can add to the search       | "Add context" group in `LookupDrawer`                     |
-| Lookup skeleton | The grey placeholder while a lookup loads           | `LookupSkeleton` in `LookupDrawer`                        |
-| Lookup card     | The result inside the drawer                        | `LookupCard` (`LookupCard.tsx`)                           |
-| Photo           | The picture at the top of the card                  | `Hero` in `LookupCard`                                    |
-| Choices list    | "Did you mean…" when a name has several meanings    | `Candidates` in `LookupCard`                              |
-| Section snippet | A section of a broader article that covers the name | `Section` in `LookupCard`                                 |
-| Map             | The map under the summary, for places               | in `Article` (`LookupCard`)                               |
-| Google link     | "Search … on Google" at the bottom                  | `WebSearch` in `LookupCard`                               |
-| Refresh button  | Fetches the article from Wikipedia again            | `RefreshButton` in `LookupCard`                           |
+| Plain name          | What it is                                                      | In code                                                   |
+| ------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
+| Look up pill        | The pill that appears over selected words                       | `LookupPill`, `SelectionActions` (`SelectionActions.tsx`) |
+| Lookup drawer       | The sheet that slides up with the result                        | `LookupDrawer` (`LookupDrawer.tsx`)                       |
+| Search bar          | The search field at the top of the drawer                       | `.lookup-search`, "Search Wikipedia"                      |
+| Drawer grabber      | The short bar at the top of the drawer; tap to expand or shrink | "Expand lookup" button in `LookupDrawer`                  |
+| Lookup back button  | ‹ back to the previous result                                   | "Back to results" in `LookupDrawer`                       |
+| Lookup close button | × that closes the drawer                                        | "Close lookup" in `LookupDrawer`                          |
+| Retry button        | "Retry" after a lookup fails                                    | in `LookupDrawer`                                         |
+| Context chips       | Names from the page you can add to the search                   | "Add context" group in `LookupDrawer`                     |
+| Lookup skeleton     | The grey placeholder while a lookup loads                       | `LookupSkeleton` in `LookupDrawer`                        |
+| Lookup card         | The result inside the drawer                                    | `LookupCard` (`LookupCard.tsx`)                           |
+| Photo               | The picture at the top of the card                              | `Hero` in `LookupCard`                                    |
+| Choices list        | "Did you mean…" when a name has several meanings                | `Candidates` in `LookupCard`                              |
+| Section snippet     | A section of a broader article that covers the name             | `Section` in `LookupCard`                                 |
+| Map                 | The map under the summary, for places                           | in `Article` (`LookupCard`)                               |
+| Google link         | "Search … on Google" at the bottom                              | `WebSearch` in `LookupCard`                               |
+| Wikipedia link      | "Read full article on Wikipedia" (or this section)              | `pageUrl` links in `LookupCard`                           |
+| Refresh button      | Fetches the article from Wikipedia again                        | `RefreshButton` in `LookupCard`                           |
 
 ## Clips
 
-| Plain name     | What it is                                                       | In code                                         |
-| -------------- | ---------------------------------------------------------------- | ----------------------------------------------- |
-| Clip Mode      | The screen for marking a passage: tinted range, handles, toolbar | `ClipMode` (`src/features/clip/ClipMode.tsx`)   |
-| Clip handles   | The two knobs at the start and end of the passage                | `.clip-handle`, `.clip-knob`                    |
-| Clip tint      | The colour over the clipped lines                                | `.clip-tint`, `.clip-tag`                       |
-| Clip toolbar   | The bar at the bottom of Clip Mode (Cancel, Save, Export…)       | "Clip toolbar" in `ClipMode`                    |
-| Export sheet   | Turns a clip into an image, PDF or Markdown                      | `ExportSheet` (`features/clip/ExportSheet.tsx`) |
-| Export options | Format, Size, Style, Image theme                                 | the segmented controls in `ExportSheet`         |
-| Clips sheet    | Your saved clips for this book                                   | `ClipsSheet` (`features/clip/ClipsSheet.tsx`)   |
+| Plain name       | What it is                                                       | In code                                         |
+| ---------------- | ---------------------------------------------------------------- | ----------------------------------------------- |
+| Clip Mode        | The screen for marking a passage: tinted range, handles, toolbar | `ClipMode` (`src/features/clip/ClipMode.tsx`)   |
+| Clip handles     | The two knobs at the start and end of the passage                | `.clip-handle`, `.clip-knob`                    |
+| Clip tint        | The colour over the clipped lines                                | `.clip-tint`, `.clip-tag`                       |
+| Clip toolbar     | The bar at the bottom of Clip Mode (Cancel, Save, Export…)       | "Clip toolbar" in `ClipMode`                    |
+| Export sheet     | Turns a clip into an image, PDF or Markdown                      | `ExportSheet` (`features/clip/ExportSheet.tsx`) |
+| Export options   | Format, Size, Style, Image theme                                 | the segmented controls in `ExportSheet`         |
+| Export header    | Adjust, Save and × at the top of the export sheet                | in `ExportSheet`                                |
+| Export preview   | The picture of the clip as it will export; tap to see it larger  | "Clip preview" in `ExportSheet`                 |
+| Export actions   | Copy, Share and Download at the bottom of the export sheet       | in `ExportSheet`                                |
+| Clips sheet      | Your saved clips for this book                                   | `ClipsSheet` (`features/clip/ClipsSheet.tsx`)   |
+| Clips header     | Select and × at the top of the Clips sheet                       | in `ClipsSheet`                                 |
+| Clip row         | One saved clip: go to it, Export, delete (or pick it in Select)  | `clips.map` rows in `ClipsSheet`                |
+| Mini-PDF actions | Combine, Share and Download for picked clips                     | `combine`, `dossier` in `ClipsSheet`            |
+
+## Developer mode (2.1.2)
+
+Tap the version label 7 times (a hint shows at "3 taps to go"). The flag is `owl.dev` in
+`localStorage`; with it off, none of this loads (`src/features/dev/`, a lazy chunk).
+
+| Plain name     | What it is                                                                                    | In code                                                       |
+| -------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Dev hint       | The "3 taps to go" and "Developer mode on" pill while you tap the version label               | `devHint` in `LibraryView`                                    |
+| Owl dev button | The floating owl on every screen in developer mode; drag it up or down, or to the other side  | `OwlButton`, `#owl-dev` (`features/dev/DevMode.tsx`)          |
+| Dev menu       | What the owl opens: Borders, Labels, Frames, the state readout and Exit                       | `DevMenu` in `DevMode.tsx`                                    |
+| Borders        | Yellow hitboxes of every part; red when under 44 pt or overlapping another target             | `drawBorders` (`features/dev/borders.ts`)                     |
+| Unusable area  | Carbon grey: the safe-area insets iOS keeps (status bar, home indicator, island), live values | `drawUnusable` in `borders.ts`, `insets()` (`dev/measure.ts`) |
+| Edge blur band | Hatched strip under the status bar, to 1.45 × the top inset, where iOS blurs (Learnings 28)   | `drawUnusable` in `borders.ts`                                |
+| Labels         | Taps become a scanner: a tap names the part under it instead of pressing it                   | `useScanner` (`features/dev/scanner.ts`)                      |
+| Scan card      | The card a scan shows: plain name, what it is, code name, size in pt, colour roles            | `ScanCard` in `DevMode.tsx`                                   |
+| Frame meter    | fps and the slowest frame of the last second, main thread, with a strip of recent frames      | `FrameMeter` in `DevMode.tsx`                                 |
+| State readout  | Version, theme, mode, zoom, page, screen, safe area and service worker, in the dev menu       | `readState` (`dev/measure.ts`)                                |
 
 ## Colour roles
 

@@ -154,7 +154,7 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     read "Twitterdeal"); hyphenation patterns can't tell, so the page's own words decide: the
     joined word set whole elsewhere means a break, the pair set mid-line or a name the page sets
     whole (Twitter, then deal) means a compound (`pageWords`). That missed the real book (the page
-    never set "Twitter" alone), so 2.1.2.3 (pranjal chose it: any PDF, any language) reads the
+    never set "Twitter" alone), so 2.1.2.5 (pranjal chose it: any PDF, any language) reads the
     whole book's words once in the background (`vocab.ts`, saved per book in Cache Storage, sent
     to the render workers) and lays the pages out again at the same spot: the joined word in the
     book means a break; both halves and never joined means a compound; same at a page break.

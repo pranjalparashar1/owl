@@ -1069,16 +1069,6 @@ body:has(.reader-shell) {
   width: 100%;
   height: 100%;
 }
-/* 2.1.2.7: Spread draws its own selection (see paintSelection): iOS's was missing on most pages */
-.sp-flow ::selection {
-  background: transparent;
-}
-.sp-hl {
-  position: absolute;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--accent) 35%, transparent); /* Classic's selection colour */
-  border-radius: 2px;
-}
 .sp-end {
   display: block;
   height: 1px;

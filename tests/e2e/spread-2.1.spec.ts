@@ -195,40 +195,31 @@ test('2.1.2.3: the book’s own words keep a compound’s hyphen and join a brok
   expect(t).not.toMatch(/Kestreldeal|har-bour|lan-terns/);
 });
 
-test('2.1.2.7: a long press that selects part of a word is widened to the whole word', async ({ page }) => {
+test('2.1.2.8: touching a word takes its soft hyphens out, so a long press selects all of it', async ({ page }) => {
   await openInSpread(page, 'chapter.pdf');
   const got = await page.evaluate(async () => {
-    const view = document.querySelector<HTMLElement>('.sp-view')!;
     // the text node holding "photograph", soft-hyphenated (pho-to-graph)
     const w = document.createTreeWalker(document.querySelector('.sp-flow')!, NodeFilter.SHOW_TEXT);
     let node: Text | null = null;
     for (let t = w.nextNode() as Text | null; t; t = w.nextNode() as Text | null)
-      if (t.data.replace(/­/g, '').includes('photograph')) node = t;
+      if (t.data.replace(/\u00ad/g, '').includes('photograph')) node = t;
     if (!node) return 'no node';
-    const plain = node.data;
-    const at = plain.search(/p­?h­?o­?t­?o/);
-    const shy = plain.slice(at, at + 14).includes('­');
-    view.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200, clientY: 300 }));
-    // iOS's press: one syllable ("to")
-    const i = plain.indexOf('to', at);
-    document.getSelection()!.setBaseAndExtent(node, i, node, i + 2);
-    await new Promise((r) => setTimeout(r, 100));
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    // Spread's own highlight sits on the selected word (iOS's was missing on later pages)
-    const rr = document.getSelection()!.getRangeAt(0).getClientRects()[0];
-    const hl = [...document.querySelectorAll('.sp-hl')].map((h) => h.getBoundingClientRect());
-    const on = hl.some((h) => Math.abs(h.left - rr.left) < 1 && Math.abs(h.top - rr.top) < 1 && Math.abs(h.width - rr.width) < 1);
-    return {
-      shy,
-      sel: document
-        .getSelection()!
-        .toString()
-        .replace(/\u00ad/g, ''),
-      on,
-    };
+    const at = node.data.search(/p\u00ad?h\u00ad?o\u00ad?t\u00ad?o/);
+    const before = node.data.slice(at, at + 13);
+    const r = document.createRange();
+    r.setStart(node, at + 1);
+    r.setEnd(node, at + 2);
+    const box = r.getClientRects()[0];
+    const view = document.querySelector<HTMLElement>('.sp-view')!;
+    view.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        isPrimary: true,
+        clientX: box.left + 1,
+        clientY: box.top + box.height / 2,
+      }),
+    );
+    return { shy: before.includes('\u00ad'), after: node.data.slice(at, at + 10) };
   });
-  expect(got).toEqual({ shy: true, sel: 'photograph', on: true });
-  // put away with the selection
-  await page.evaluate(() => document.getSelection()!.removeAllRanges());
-  await expect(page.locator('.sp-hl')).toHaveCount(0);
+  expect(got).toEqual({ shy: true, after: 'photograph' });
 });

@@ -10,6 +10,7 @@
 import type { PDFPageProxy } from '../../lib/pdfjs';
 import type { ScanInfo } from './scan';
 import { repairText } from './ligatures';
+import { bookKeepsHyphen } from './vocab';
 
 export interface Run {
   t: string;
@@ -231,32 +232,36 @@ export interface PageWords {
   /** capitalised words set whole on the page, as written ("Twitter") */
   names: Set<string>;
 }
-const WORD = /[a-zà-ÿ]+(?:['’][a-zà-ÿ]+)*/gi;
+const WORD = /\p{L}+(?:['’]\p{L}+)*/gu;
 export function pageWords(texts: string[]): PageWords {
   const out: PageWords = { whole: new Set(), pairs: new Set(), names: new Set() };
   for (const t0 of texts) {
-    const t = t0.replace(/[a-zà-ÿ]+[-\u00ad]$/i, ''); // the broken word at the line end
-    for (const m of t.matchAll(/([a-zà-ÿ]+)-([a-zà-ÿ]+)/gi)) out.pairs.add(`${m[1]}-${m[2]}`.toLowerCase());
+    const t = t0.replace(/\p{L}+[-\u00ad]$/u, ''); // the broken word at the line end
+    for (const m of t.matchAll(/(\p{L}+)-(\p{L}+)/gu)) out.pairs.add(`${m[1]}-${m[2]}`.toLowerCase());
     for (const m of t.matchAll(WORD)) {
       out.whole.add(m[0].toLowerCase());
-      if (/^[A-ZÀ-Þ][a-zà-ÿ]/.test(m[0])) out.names.add(m[0]);
+      if (/^\p{Lu}\p{Ll}/u.test(m[0])) out.names.add(m[0]);
     }
   }
   return out;
 }
 
-/** Whether a line ending in `left` (with its hyphen) joined to `right` keeps the hyphen. */
+/** Whether a line ending in `left` (with its hyphen) joined to `right` keeps the hyphen. Any
+ * script with letters (2.1.2.3); the book's own words decide first, then the page's, then the
+ * prefix list (self-, well-). */
 export function keepsHyphen(left: string, right: string, page?: PageWords): boolean {
-  if (!/[a-zà-ÿ]-$/i.test(left) || !/^[a-zà-ÿ]/i.test(right)) return /-$/.test(left);
-  if (/^[A-ZÀ-Þ]/.test(right)) return true;
+  if (!/\p{L}-$/u.test(left) || !/^\p{L}/u.test(right)) return /-$/.test(left);
+  if (/^\p{Lu}/u.test(right)) return true;
+  const a = left.slice(0, -1).match(/\p{L}+$/u)![0];
+  const b = right.match(/^\p{L}+/u)![0];
+  const fromBook = bookKeepsHyphen(a, b);
+  if (fromBook !== null) return fromBook;
   if (page) {
-    const a = left.slice(0, -1).match(/[a-zà-ÿ]+$/i)![0];
-    const b = right.match(/^[a-zà-ÿ]+/i)![0];
     // the page sets the word whole elsewhere: a break; with its hyphen mid-line: a compound
     if (page.whole.has((a + b).toLowerCase())) return false;
     if (page.pairs.has(`${a}-${b}`.toLowerCase())) return true;
     // a name the page sets whole, then a word: Twitter-|deal, Tesla-|like (but Ange-|les)
-    if (/^[A-ZÀ-Þ]/.test(a) && a.length >= 3 && b.length >= 3 && page.names.has(a) && !NOT_COMPOUND.test(b)) return true;
+    if (/^\p{Lu}/u.test(a) && a.length >= 3 && b.length >= 3 && page.names.has(a) && !NOT_COMPOUND.test(b)) return true;
   }
   return COMPOUND.test(left.slice(0, -1)) && !NOT_COMPOUND.test(right);
 }
@@ -844,9 +849,9 @@ function toBlock(
       if (!last) return;
       last.t = last.t.trimEnd();
       const next = lines[li + 1].text;
-      if (/[a-zà-ÿ]\u00ad$/i.test(last.t) || (/[a-zà-ÿ]-$/i.test(last.t) && !keepsHyphen(last.t, next, words)))
+      if (/\p{L}\u00ad$/u.test(last.t) || (/\p{L}-$/u.test(last.t) && !keepsHyphen(last.t, next, words)))
         last.t = last.t.slice(0, -1);
-      else if (!/[—–/]$/.test(last.t) && !/[a-zà-ÿ]-$/i.test(last.t)) last.t += ' '; // self-|serving, Jean-|Paul
+      else if (!/[—–/]$/.test(last.t) && !/\p{L}-$/u.test(last.t)) last.t += ' '; // self-|serving, Jean-|Paul
     }
   });
   if (runs.length) runs[runs.length - 1].t = runs[runs.length - 1].t.trimEnd();

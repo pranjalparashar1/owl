@@ -292,10 +292,11 @@ export function typeset(
       if (any) {
         const first = runs[0].t;
         const last = el.lastChild as HTMLElement | null;
-        if (/[a-zà-ÿ]-$/i.test(lastText) && /^[a-zà-ÿ]/.test(first) && !keepsHyphen(lastText, first) && last?.lastChild) {
+        // 2.1.2.3: the book's own words decide here too (keepsHyphen), in any script
+        if (/\p{L}-$/u.test(lastText) && /^\p{Ll}/u.test(first) && !keepsHyphen(lastText, first) && last?.lastChild) {
           const t = lastNode(last);
           if (t) t.data = t.data.replace(/-$/, '');
-        } else if (!/\s$/.test(lastText) && !/[a-zà-ÿ]-$/i.test(lastText)) el.appendChild(document.createTextNode(' '));
+        } else if (!/\s$/.test(lastText) && !/\p{L}-$/u.test(lastText)) el.appendChild(document.createTextNode(' '));
       }
       const sg = document.createElement('span');
       sg.className = 'sg';

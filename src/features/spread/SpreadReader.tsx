@@ -25,6 +25,7 @@ import type { OutlineItem, ReaderHandle, ReaderProps } from '../../components/re
 import type { ReaderTheme } from '../../types';
 import type { PageFlow, TextBlock } from './extract';
 import { flowOf } from './flowPage';
+import { addPage, setBookWords, type BookWords } from './vocab';
 import {
   atColumnTop,
   cmpPos,
@@ -38,6 +39,44 @@ import {
   type Geometry,
   type Pos,
 } from './book';
+
+/** 2.1.2.3: the book's words (see vocab.ts), read once in the background and kept per book in
+ * Cache Storage (not IndexedDB: no schema change). */
+const WORDS_CACHE = 'owl-spread-words-v1';
+const wordsKey = (id: string) => `${location.origin}/__owl/words/${encodeURIComponent(id)}`;
+async function savedWords(id: string): Promise<BookWords | null> {
+  try {
+    const r = await (await caches.open(WORDS_CACHE)).match(wordsKey(id));
+    return r ? ((await r.json()) as BookWords) : null;
+  } catch {
+    return null;
+  }
+}
+async function saveWords(id: string, w: BookWords) {
+  try {
+    await (await caches.open(WORDS_CACHE)).put(wordsKey(id), new Response(JSON.stringify(w)));
+  } catch {
+    /* no Cache Storage: read again next time */
+  }
+}
+async function readWords(d: PDFDocumentProxy, alive: () => boolean): Promise<BookWords | null> {
+  const acc: BookWords = { words: {}, pairs: {}, total: 0 };
+  let broke = false;
+  for (let n = 1; n <= d.numPages; n++) {
+    if (!alive()) return null;
+    try {
+      const page = await d.getPage(n);
+      const tc = await page.getTextContent();
+      broke = addPage(acc, tc.items.filter((it) => 'str' in it) as Parameters<typeof addPage>[1], broke);
+      page.cleanup();
+    } catch {
+      broke = false;
+    }
+    // a breath every few pages, so turning stays smooth while it reads
+    if (n % 8 === 0) await new Promise((r) => setTimeout(r, 16));
+  }
+  return acc;
+}
 
 /** PDF pages per section (fewer at a chapter's end). Small, so a book opens fast. */
 const CHUNK = 6;
@@ -162,6 +201,30 @@ const SpreadReader = memo(
     // ---- page flows, cached; from the worker when there is one
     const flows = useRef(new Map<number, Promise<PageFlow | null>>());
     const flowsDone = useRef(new Map<number, PageFlow>());
+    // 2.1.2.3: the book's words; when they arrive, pages are read again and laid out at the same spot
+    const [wordsGen, setWordsGen] = useState(0);
+    useEffect(() => {
+      if (!doc) return;
+      let alive = true;
+      const id = propsRef.current.book.id;
+      void (async () => {
+        let w = await savedWords(id);
+        if (!w) {
+          w = await readWords(doc, () => alive);
+          if (w) void saveWords(id, w);
+        }
+        if (!alive || !w) return;
+        setBookWords(w);
+        if (pool && !pool.broken) pool.broadcast({ type: 'words', words: w });
+        flows.current.clear();
+        setWordsGen((g) => g + 1);
+      })();
+      return () => {
+        alive = false;
+        setBookWords(null);
+        pool?.broadcast({ type: 'words', words: null });
+      };
+    }, [doc, pool]);
     const getFlow = useCallback(
       (n: number): Promise<PageFlow | null> => {
         if (!doc || n < 1 || n > doc.numPages) return Promise.resolve(null);
@@ -179,7 +242,8 @@ const SpreadReader = memo(
         }
         return f;
       },
-      [doc, pool],
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- wordsGen: flows read again with the book's words
+      [doc, pool, wordsGen],
     );
 
     // ---- chunks: CHUNK pages, restarting at each chapter

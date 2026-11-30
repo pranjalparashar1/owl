@@ -13,6 +13,7 @@ import { pageImageMatrices, toCanvasSpace } from '../lib/pageImages';
 import type { PDFPageProxy } from '../lib/pdfjs';
 import { flowOf } from '../features/spread/flowPage';
 import type { PageFlow } from '../features/spread/extract';
+import { setBookWords, type BookWords } from '../features/spread/vocab';
 import type { ReaderTheme } from '../types';
 
 (globalThis as unknown as { pdfjsWorker: unknown }).pdfjsWorker = pdfWorker;
@@ -70,7 +71,12 @@ export type RenderRequest = {
 /** 2.1: a page's text rebuilt as book blocks for Spread mode (see features/spread). */
 export type FlowRequest = { type: 'flow'; id: number; page: number };
 export type WorkerIn =
-  { type: 'open'; data: ArrayBuffer; sizesFrom?: number } | RenderRequest | FlowRequest | { type: 'cancel'; id: number };
+  | { type: 'open'; data: ArrayBuffer; sizesFrom?: number }
+  | RenderRequest
+  | FlowRequest
+  | { type: 'cancel'; id: number }
+  /** 2.1.2.3: the book's words, for Spread's line-end hyphens (see features/spread/vocab) */
+  | { type: 'words'; words: BookWords | null };
 export type WorkerOut =
   | { type: 'opened'; pages: number }
   /** Page sizes at scale 1, nearest `sizesFrom` first, in batches: [page, w, h, page, w, h…]. */
@@ -151,6 +157,7 @@ self.onmessage = async (e: MessageEvent<WorkerIn>) => {
     tasks.get(m.id)?.cancel();
     return;
   }
+  if (m.type === 'words') return void setBookWords(m.words);
   if (m.type === 'flow') {
     try {
       if (!doc) throw new Error('no document');

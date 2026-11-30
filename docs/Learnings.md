@@ -153,8 +153,12 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     turns it into a U+FFFC run drawn inline. A line-end hyphen can be a compound's (2.1.2.2, "Twitter-|deal"
     read "Twitterdeal"); hyphenation patterns can't tell, so the page's own words decide: the
     joined word set whole elsewhere means a break, the pair set mid-line or a name the page sets
-    whole (Twitter, then deal) means a compound (`pageWords`). Joins across a page break still use
-    the prefix list only.
+    whole (Twitter, then deal) means a compound (`pageWords`). That missed the real book (the page
+    never set "Twitter" alone), so 2.1.2.3 (pranjal chose it: any PDF, any language) reads the
+    whole book's words once in the background (`vocab.ts`, saved per book in Cache Storage, sent
+    to the render workers) and lays the pages out again at the same spot: the joined word in the
+    book means a break; both halves and never joined means a compound; same at a page break.
+    Under 3000 words (a short paper) the page's guess still decides.
 33. **Chrome is the theme's ink and paper plus one magenta** (2.1.1, pranjal: "the settings panel
     doesn't match the theme"). 2.1 had three accent hues (amber in Light and Sepia, iOS blue in
     Dark and Black, magenta for Update), opaque beige controls on a white panel, and slate panels

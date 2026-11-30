@@ -182,3 +182,15 @@ test('2.1.2.1: a chapter opening keeps its number, rule, subtitle, Th heading an
   expect(got.shy).toBe(true);
   await expect.poll(() => page.locator('figure.sp-inl canvas').count()).toBe(1);
 });
+
+test('2.1.2.3: the book’s own words keep a compound’s hyphen and join a broken word, across pages too', async ({ page }) => {
+  await openInSpread(page, 'vocab.pdf');
+  const text = () =>
+    page.evaluate(() => [...document.querySelectorAll('.sp-flow p')].map((p) => p.textContent!.replace(/­/g, '')).join(' '));
+  // the words arrive in the background, then the pages are laid out again
+  await expect.poll(text, { timeout: 15000 }).toMatch(/the Kestrel-deal \w+.*the harbour \w+/);
+  const t = await text();
+  expect(t).toMatch(/the lanterns \w+/); // across a page break: joined
+  expect(t).toMatch(/the Kestrel-deal \w+.*the Kestrel-deal \w+/); // across a page break: kept
+  expect(t).not.toMatch(/Kestreldeal|har-bour|lan-terns/);
+});

@@ -127,6 +127,11 @@ export class RenderPool {
     });
   }
 
+  /** 2.1.2.3: a message for every worker (the book's words for Spread). */
+  broadcast(m: WorkerIn) {
+    for (const s of this.slots) s.worker.postMessage(m);
+  }
+
   destroy() {
     this.dead = true;
     for (const s of this.slots) {

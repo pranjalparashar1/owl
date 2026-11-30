@@ -189,6 +189,17 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     gave `stripsOf` a zero or negative strip height and looped forever; strips are now at least
     1/50 of the page. Emulated Chrome can't show the in-app sheet: only the iPhone proves it.
 
+36. **Spread forgets a finger whose lift never came; the pill moves off the words** (2.1.2.4,
+    pranjal: after the Look up pill showed in Spread, "the only thing that works is selecting
+    text"). Spread counted fingers in a map keyed by pointer id. When iOS's text selection took a
+    touch over, its pointerup never reached the page, the id stayed, and every later touch
+    counted as a second finger: a "pinch" that never ended, so no swipe or tap turned a page.
+    A primary pointerdown now clears the map (no other finger can be down), and ups are heard on
+    `window`. A tap with a selection up clears it itself instead of trusting iOS to. The pill
+    floats at the screen's foot, so words selected there were covered: it now goes to the top
+    (below the inset blur, rule 28) when the selection reaches its zone. Tests:
+    `pill-2.1.2.4.spec.ts` (the stuck finger fails on 2.1.2.3).
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

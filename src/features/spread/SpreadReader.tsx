@@ -20,6 +20,7 @@ import { isInverted, tintCanvas } from '../../lib/tint';
 import { pageImageMatrices, toCanvasSpace } from '../../lib/pageImages';
 import { readOutline } from '../../lib/outline';
 import { prefersReducedMotion } from '../../hooks/useFocusTrap';
+import { clearTextSelection } from '../../hooks/useTextSelection';
 import type { OutlineItem, ReaderHandle, ReaderProps } from '../../components/readerTypes';
 import type { ReaderTheme } from '../../types';
 import type { PageFlow, TextBlock } from './extract';
@@ -561,6 +562,11 @@ const SpreadReader = memo(
       };
       const down = (e: PointerEvent) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        // 2.1.2.4: a primary pointer means no other finger is down. A finger whose up never
+        // reached us (iOS's text selection takes the touch over, or the word under it is
+        // re-wrapped mid-press) stayed in `pts`, so every later touch counted as a second finger:
+        // a "pinch" that never ended, and no swipe or tap worked again.
+        if (e.isPrimary) pts.clear();
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pts.size >= 2) {
           // 2.1.1.1 (pranjal): no pinch in Spread; two fingers only put a half-done swipe back.
@@ -631,7 +637,12 @@ const SpreadReader = memo(
         if (mode !== 'none') return;
         const moved = Math.hypot(e.clientX - s.x, e.clientY - s.y);
         if (moved > 10 || performance.now() - s.t > 450) return;
-        if (hasSelection()) return; // this tap puts the selection away
+        if (hasSelection()) {
+          // this tap puts the selection away. 2.1.2.4: Owl does it, not iOS: under touch-action
+          // none iOS can leave it up, and while it stays every swipe and tap is ignored
+          clearTextSelection();
+          return;
+        }
         const x = e.clientX / Math.max(1, el.clientWidth);
         if (x < 0.3) go(screen.current - 1);
         else if (x > 0.7) go(screen.current + 1);
@@ -639,8 +650,9 @@ const SpreadReader = memo(
       };
       el.addEventListener('pointerdown', down, { passive: true });
       el.addEventListener('pointermove', move, { passive: true });
-      el.addEventListener('pointerup', up, { passive: true });
-      el.addEventListener('pointercancel', up, { passive: true });
+      // on window: an up over the Look up pill, or on a node that left the page, still counts
+      window.addEventListener('pointerup', up, { passive: true });
+      window.addEventListener('pointercancel', up, { passive: true });
       // iOS's own page zoom: touch-action: none should stop it; WebKit's gesture events make sure
       const noZoom = (e: Event) => e.preventDefault();
       el.addEventListener('gesturestart', noZoom);
@@ -648,8 +660,8 @@ const SpreadReader = memo(
         el.removeEventListener('gesturestart', noZoom);
         el.removeEventListener('pointerdown', down);
         el.removeEventListener('pointermove', move);
-        el.removeEventListener('pointerup', up);
-        el.removeEventListener('pointercancel', up);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
         cancelAnimationFrame(raf);
       };
     }, [go]);

@@ -30,7 +30,7 @@ you expect to touch.
 
 | Agent | Area | Files | Since |
 | ----- | ---- | ----- | ----- |
-| B     | Spread selection highlight (paragraphs cut at page edges) | src/features/spread/book.ts, SpreadReader.tsx, src/index.css, tests/e2e/spread-2.1.spec.ts | 2026-12-01 |
+| –     | –    | –     | –     |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/styles/*`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -48,7 +48,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | Version | Agent | What                                   | Status |
 | ------- | ----- | -------------------------------------- | ------ |
 | 2.1.2.8 | B     | Spread long press keeps the whole word | live   |
-| 2.1.2.9 | B     | Spread highlight on carried-over paragraphs | reserved |
+| 2.1.2.9 | B     | Spread highlight on carried-over paragraphs | live |
 
 ## Messages
 
@@ -72,3 +72,4 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent | Area | Version | Date |
 | ----- | ---- | ------- | ---- |
+| B     | Spread selection highlight (paragraphs cut at page edges) | 2.1.2.9 | 2026-12-01 |

@@ -928,7 +928,8 @@ body:has(.reader-shell) {
   hyphenate-limit-chars: 6 2 3;
   -webkit-hyphenate-limit-before: 2;
   -webkit-hyphenate-limit-after: 3;
-  text-wrap: pretty;
+  /* 2.1.2.9: greedy lines (was pretty), so a paragraph cut at a page edge keeps every line */
+  text-wrap: wrap;
   orphans: 2;
   widows: 2;
   font-kerning: normal;
@@ -945,6 +946,15 @@ body:has(.reader-shell) {
 }
 .sp-flow p.sp-p + p.sp-p {
   margin-top: 0.4em; /* 2.1.0.1: a little air between paragraphs */
+}
+/* 2.1.2.9: a paragraph cut where a page ends (splitAtColumns): the first part's last line is a
+   full line, the rest starts the next page */
+.sp-flow p.sp-split {
+  text-align-last: justify;
+}
+.sp-flow p.sp-cont {
+  margin-top: 0 !important;
+  break-before: column;
 }
 .sp-flow p.ni,
 .sp-flow .sp-center {

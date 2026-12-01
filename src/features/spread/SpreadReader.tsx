@@ -34,6 +34,7 @@ import {
   posAtColumn,
   posFromY,
   setHyphenator,
+  splitAtColumns,
   typeset,
   yFromPos,
   type Geometry,
@@ -360,6 +361,7 @@ const SpreadReader = memo(
         wrap.style.visibility = 'hidden';
         trackRef.current!.appendChild(wrap);
         typeset(flow, fl, chapters.current, start, end, g);
+        splitAtColumns(flow, g.pitch); // 2.1.2.9: iOS highlights a selection only in a paragraph's first column
         const n = columnCount(flow, g.pitch);
         let keep = n;
         let next: Pos = end ?? { page: last + 1, b: 0, c: 0 };

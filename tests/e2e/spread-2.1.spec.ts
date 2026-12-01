@@ -223,3 +223,23 @@ test('2.1.2.8: touching a word takes its soft hyphens out, so a long press selec
   });
   expect(got).toEqual({ shy: true, after: 'photograph' });
 });
+
+test('2.1.2.9: a paragraph running on to the next book page is cut there, every line kept', async ({ page }) => {
+  await openInSpread(page, 'novel.pdf');
+  const got = await page.evaluate(() => {
+    const flow = document.querySelector<HTMLElement>('.sp-flow')!;
+    const h = flow.getBoundingClientRect();
+    const pitch = parseFloat(flow.style.columnWidth) + parseFloat(flow.style.columnGap);
+    const col = (r: DOMRect) => Math.floor((r.left - h.left + 1) / pitch);
+    const spans = [...flow.querySelectorAll('p')].filter((p) => {
+      const rs = [...p.getClientRects()].filter((r) => r.width > 0);
+      return rs.length && col(rs[0]) !== col(rs[rs.length - 1]);
+    }).length;
+    // each continuation starts its page, at the top
+    const cont = [...flow.querySelectorAll<HTMLElement>('p.sp-cont')].map((p) => p.getClientRects()[0].top - h.top);
+    return { spans, cont: cont.length, tops: cont.every((t) => t < 2) };
+  });
+  expect(got.spans).toBe(0);
+  expect(got.cont).toBeGreaterThan(0);
+  expect(got.tops).toBe(true);
+});

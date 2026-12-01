@@ -163,7 +163,14 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     (2.1.2.7) didn't hold: iOS put its syllable back on release ("mo" of moment). 2.1.2.8 takes
     the soft hyphens out of the touched word on pointerdown (`unhyphenateAt`), before iOS picks a
     word, unless that word is broken across lines. Spread's own highlight bars (2.1.2.7) were
-    dropped at pranjal's request: iOS's native selection highlight is the one to keep.
+    dropped at pranjal's request: iOS's native selection highlight is the one to keep. Why iOS showed
+    no highlight on parts of a page (2.1.2.9, from pranjal's screen recording): it highlights
+    nothing in the part of a paragraph that runs on from an earlier CSS column; words in the
+    paragraph that started on that page highlighted fine. Spread now cuts such a paragraph into
+    two elements at the page edge (`splitAtColumns`), with greedy lines (`text-wrap: wrap`, not
+    pretty) so the cut keeps every line, the first part's last line justified, and a word
+    hyphenated across the edge moved whole. Soft hyphens have empty but placed boxes: search by
+    position, not width, or a binary search over characters lands a column late.
 33. **Chrome is the theme's ink and paper plus one magenta** (2.1.1, pranjal: "the settings panel
     doesn't match the theme"). 2.1 had three accent hues (amber in Light and Sepia, iOS blue in
     Dark and Black, magenta for Update), opaque beige controls on a white panel, and slate panels

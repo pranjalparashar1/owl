@@ -343,6 +343,96 @@ function bodyPts(flow: PageFlow): number {
   return flow.body ?? 11;
 }
 
+// ---------------------------------------------------------------- one paragraph per page
+
+/**
+ * 2.1.2.9: a paragraph that runs from one book page (column) into the next becomes two elements,
+ * cut where the next page starts. iOS draws no selection highlight in the part of a paragraph
+ * that runs on from an earlier column (pranjal's recording: words in a carried-over paragraph
+ * selected, Look up offered, nothing highlighted; words in the next paragraph highlighted).
+ * Lines are broken greedily (.sp-flow text-wrap: wrap), so cutting at a line start keeps every
+ * line where it was. The first part keeps its last line justified (a word hyphenated at the cut
+ * goes whole to the next page); the second starts its page.
+ */
+export function splitAtColumns(host: HTMLElement, pitch: number): void {
+  const h = host.getBoundingClientRect();
+  const colAt = (x: number) => Math.floor((x - h.left + 1) / pitch);
+  const rg = range?.();
+  if (!rg) return;
+  let el = host.firstElementChild as HTMLElement | null;
+  while (el) {
+    const next = el.nextElementSibling as HTMLElement | null;
+    if (el.tagName !== 'P' || el.classList.contains('sp-num') || el.classList.contains('sp-sub')) {
+      el = next;
+      continue;
+    }
+    const rects = [...el.getClientRects()].filter((r) => r.width > 0);
+    if (rects.length < 2 || colAt(rects[rects.length - 1].left) === colAt(rects[0].left)) {
+      el = next;
+      continue;
+    }
+    // the first character laid out past the paragraph's first column
+    const edge = h.left + (colAt(rects[0].left) + 1) * pitch - 1;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let cut: { node: Text; i: number } | null = null;
+    for (let n = walker.nextNode() as Text | null; n && !cut; n = walker.nextNode() as Text | null) {
+      rg.selectNodeContents(n);
+      const nr = [...rg.getClientRects()].filter((r) => r.width > 0);
+      if (!nr.some((r) => r.left >= edge)) continue;
+      let lo = 0;
+      let hi = n.data.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        rg.setStart(n, mid);
+        rg.setEnd(n, mid + 1);
+        // a soft hyphen's box is empty but still placed: count it by where it is, or the search
+        // isn't ordered and can land a page late
+        const r = rg.getClientRects()[0] ?? rg.getBoundingClientRect();
+        if (r.left >= edge) hi = mid;
+        else lo = mid + 1;
+      }
+      cut = { node: n, i: lo };
+    }
+    if (cut) {
+      rg.setStart(el, 0);
+      rg.setEnd(cut.node, cut.i);
+    }
+    if (!cut || !rg.toString().trim()) {
+      el = next;
+      continue;
+    }
+    const sg = (cut.node.parentElement as HTMLElement).closest<HTMLElement>('.sg');
+    let before = 0;
+    if (sg) {
+      const w2 = document.createTreeWalker(sg, NodeFilter.SHOW_TEXT);
+      for (let n = w2.nextNode() as Text | null; n && n !== cut.node; n = w2.nextNode() as Text | null)
+        before += plainLen(n.data);
+      before += plainLen(cut.node.data.slice(0, cut.i));
+    }
+    // a word hyphenated across the page edge moves whole to the next page (its hyphen, drawn on the
+    // cut line, made that line too long and pushed it over)
+    if (cut.node.data[cut.i - 1] === '\u00ad') {
+      let i = cut.i;
+      while (i > 0 && /[\p{L}\p{N}\u00ad'’]/u.test(cut.node.data[i - 1])) i--;
+      if (i > 0) cut.i = i;
+    }
+    rg.setStart(cut.node, cut.i);
+    rg.setEnd(el, el.childNodes.length);
+    const rest = rg.extractContents();
+    // the part of the run that moved keeps its place in the book
+    const moved = rest.querySelector<HTMLElement>('.sg');
+    if (sg && moved && moved.dataset.p === sg.dataset.p && moved.dataset.b === sg.dataset.b && moved.dataset.c === sg.dataset.c)
+      moved.dataset.c = String(+sg.dataset.c! + before);
+    const tail = document.createElement('p');
+    tail.className = el.className;
+    tail.classList.add('ni', 'sp-cont');
+    tail.appendChild(rest);
+    el.classList.add('sp-split');
+    el.after(tail);
+    el = tail; // it may run on into a third page
+  }
+}
+
 // ---------------------------------------------------------------- measuring
 
 /** Every marked element in document order. */

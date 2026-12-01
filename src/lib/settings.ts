@@ -47,6 +47,7 @@ export function useSettings() {
       /* ignore */
     }
     document.documentElement.dataset.theme = settings.theme;
+    document.documentElement.dataset.reading = settings.readingMode; // 2.1.3.16: Spread's own paper
     const meta = document.querySelector('meta[name="theme-color"]');
     meta?.setAttribute('content', THEME_COLOR[settings.theme]);
   }, [settings]);

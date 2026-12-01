@@ -1,14 +1,15 @@
-# Owl design language (2.1.1, neutral accent 2.1.2.6)
+# Owl design language (2.1.1, owl accents 2.1.3.1)
 
 Everything that isn't the page is chrome: the settings panel, library, sheets, drawers, pills and
 reader bars. The page and its ink (`--reader-bg`, `--reader-ink`, `lib/tint.ts`) are the reading
 colours and are out of scope here.
 
 One idea: **chrome is the theme's ink and paper.** Every chrome colour is either the theme's paper
-(a surface), or the theme's ink at some strength (text, fills, lines, and the accent). Nothing else:
-no magenta, no amber, no iOS blue, no slate. 2.1.2.6 (pranjal) replaced 2.1.1's magenta accent with
-the ink itself, so the accent is dark on Light and Sepia and warm white on Dark and Black, always
-the strongest contrast the theme has.
+(a surface), or the theme's ink at some strength (text, fills, lines), plus one accent. No iOS blue,
+no slate. The accent is an owl's colour picked per theme (2.1.3.1, pranjal): barn-owl gold on Light,
+tawny rufous on Sepia, the gold eye of a snowy owl on Dark, tawny amber on Black. It was magenta in
+2.1.1 and the ink in 2.1.2.6. Each is at least 4.5:1 on its theme's paper and surface, so it can carry
+text and thin rings.
 
 ## Colour roles
 
@@ -25,7 +26,7 @@ Each theme sets these in `src/index.css`. Components use only these names (Tailw
 | `--fill-strong` | Pressed controls, the drawer grabber, skeletons                             | ink 12%   | ink 15%   | ink 13%   | ink 13%   |
 | `--thumb`       | The selected segment, sitting on a `--fill` track                           | `#ffffff` | `#fffaf0` | ink 16%   | ink 16%   |
 | `--line`        | Hairlines only: bar borders, popover edges, separators                      | ink 10%   | ink 14%   | ink 11%   | ink 11%   |
-| `--accent`      | What's selected: swatch ring, checks, spinners, selection and clip tints    | `--fg`    | `--fg`    | `--fg`    | `--fg`    |
+| `--accent`      | What's selected: swatch ring, checks, spinners, selection and clip tints    | `#9a5c0c` | `#8f4318` | `#e8b64a` | `#e39552` |
 | `--accent-fg`   | Words on a filled accent (a picked clip)                                    | `--bg`    | `--bg`    | `--bg`    | `--bg`    |
 | `--pill`        | The Look up pill, with `--pill-fg` (`--bg`) words                           | `--fg`    | `--fg`    | `--fg`    | `--fg`    |
 | `--cta`         | The Update button, its tick and the clip knobs, with `--cta-fg` (`--bg`)    | `--fg`    | `--fg`    | `--fg`    | `--fg`    |
@@ -36,9 +37,10 @@ Each theme sets these in `src/index.css`. Components use only these names (Tailw
 "Ink n%" is `--fg` at that alpha. Fills are translucent on purpose: a control takes its colour from
 whatever it sits on, so it can never clash with the surface (2.1's beige stepper on a white panel,
 the dark themes' slate panels under warm text). 2.1.1.1 took Dark and Black a step darker (pranjal).
-Accent, pill and CTA are kept as separate roles (all ink today) so one can change without touching
-the others. Ink on paper is over 15:1 in every theme. Tints of the accent (text selection, Owl's
-highlight, the clip band) are ink at 16–35%, a grey wash that never fights the page.
+Accent, pill and CTA are kept as separate roles (pill and CTA are ink today) so one can change
+without touching the others. Ink on paper is over 15:1 in every theme. The accent is 5.0 (Light), 5.6
+(Sepia), 9.2 (Dark) and 7.7:1 (Black) on surface or paper, whichever is lower. Tints of the accent (text
+selection, Owl's highlight, the clip band) are the accent at 16–35%, a warm wash the ink reads through.
 
 A book's reading progress is a 4 px ink bar on a paper track (`bg-bg/70`) along the cover's foot,
 so it reads on any cover. The reader bars (`--reader-bar`, the page colour), the library and Clip
@@ -86,5 +88,5 @@ text. Sizes: 17 semibold (sheet titles), 15 (rows and buttons), 14 (controls, se
 
 1. A new colour is a new role in all four themes, added to this table in the same commit.
 2. Controls never get a ring; only floating surfaces and swatches do.
-3. There is no brand colour. "Selected" and "asks for action" are ink at full strength; everything
-   else is ink at lower strength. A new colour needs pranjal's say-so (2.1.2.6).
+3. One accent per theme, from an owl: "selected" is the accent, "asks for action" (pill, Update) is
+   ink at full strength, everything else is ink at lower strength. A new colour needs pranjal's say-so.

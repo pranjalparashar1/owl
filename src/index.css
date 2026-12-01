@@ -45,8 +45,9 @@
   --fg: #1c1917;
   --muted: #78716c;
   --line: rgb(28 25 23 / 0.1);
-  /* 2.1.2.6 (pranjal): no magenta. The accent is the theme's ink, words on it its paper */
-  --accent: var(--fg);
+  /* 2.1.3.1 (pranjal): one owl colour per theme (docs/Design.md). Light: barn-owl gold, deepened
+     to 5:1 on paper. Words on a filled accent are its paper */
+  --accent: #9a5c0c;
   --accent-fg: var(--bg);
   --danger: #d70015;
   --chrome: #faf7f2;
@@ -74,7 +75,7 @@
   --fg: #3b2d1c;
   --muted: #86704f;
   --line: rgb(59 45 28 / 0.14);
-  --accent: var(--fg);
+  --accent: #8f4318; /* 2.1.3.1: tawny owl's rufous, 5.6:1 on paper */
   --accent-fg: var(--bg);
   --danger: #b3261e;
   --chrome: #efe5cf;
@@ -109,9 +110,8 @@
   --fg: #f3ede3;
   --muted: #a39d93;
   --line: rgb(243 237 227 / 0.11);
-  /* 2.1.2.6 (pranjal): the accent is the theme's ink (warm white), words on it its paper; it was
-     magenta (2.1.1), and iOS blue before that */
-  --accent: var(--fg);
+  /* 2.1.3.1 (pranjal): an owl's eye, set per theme below (ink 2.1.2.6, magenta 2.1.1, iOS blue
+     before). Words on a filled accent are its paper */
   --accent-fg: var(--bg);
   --danger: #ff6961;
   --tint: #f3ede3;
@@ -133,6 +133,7 @@
   --reader-bg: #121212;
   --reader-ink: #e9e3d9;
   --book-weight: 340; /* light text on dark reads heavier: Spread's text a step lighter */
+  --accent: #e8b64a; /* 2.1.3.1: the golden eye of a snowy or great horned owl */
 }
 /* AMOLED: true black wherever there's no content, so OLED pixels switch off. */
 :root[data-theme='black'] {
@@ -141,6 +142,7 @@
   --chrome: #000000;
   --reader-bg: #000000;
   --reader-ink: #e6dccd; /* the Black swatch's ink: warm, a step down from white, for long reading */
+  --accent: #e39552; /* 2.1.3.1 (pranjal's pick): tawny, the eagle-owl's amber eye */
   --book-weight: 340;
 }
 

@@ -38,6 +38,7 @@ the files you expect to touch, and the branch you work on.
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
 | Bourne | Spread figures and captions (diagnosis only, nothing shipping yet) | src/features/spread/extract.ts, book.ts | claude/project-thread-ckhzft | 2026-12-01 |
+| Bond | Scrubber: chapter ticks, fine scrub, back chip | src/components/ReaderShell.tsx, src/components/Scrubber.tsx (new), src/index.css (.scrub-*) | claude/project-thread-0h2fg3 | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -59,6 +60,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3   | Bond   | Update pill folds into the tick                                 | live   |
 | 2.1.3.1 | Bourne | Owl-inspired accent colour per theme (was reserved as 2.1.2.10) | live   |
 | 2.1.3.2 | Bourne | Owl colour on pill, Update, buttons, progress                   | live   |
+| 2.1.3.3 | Bond   | Scrubber: chapter ticks, fine scrub, back chip                  | reserved |
 
 ## Messages
 

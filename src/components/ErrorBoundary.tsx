@@ -57,7 +57,7 @@ export function ErrorScreen({
         <button
           data-part="Error screen"
           onClick={onBack}
-          className="rounded-full bg-fg px-5 py-2.5 text-[15px] font-semibold text-bg"
+          className="rounded-full bg-cta px-5 py-2.5 text-[15px] font-semibold text-cta-fg"
         >
           Back to Library
         </button>

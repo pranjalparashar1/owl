@@ -19,13 +19,12 @@ const rgb = (c: string) =>
     .slice(0, 3)
     .map(Number);
 
-/** 2.0.3.6: ink pills on the light pages. 2.1.2.6 dropped magenta: the dark pages' pill is their
- * ink too (light on dark). */
+/** 2.0.3.6: ink pills. 2.1.3.2 (pranjal): the pill is the theme's owl colour (docs/Design.md). */
 const PILL: Record<string, string> = {
-  Light: 'rgb(28, 25, 23)',
-  Sepia: 'rgb(59, 45, 28)',
-  Dark: 'rgb(243, 237, 227)',
-  Black: 'rgb(243, 237, 227)',
+  Light: 'rgb(154, 92, 12)',
+  Sepia: 'rgb(143, 67, 24)',
+  Dark: 'rgb(232, 182, 74)',
+  Black: 'rgb(227, 149, 82)',
 };
 
 for (const theme of ['Light', 'Sepia', 'Dark', 'Black']) {

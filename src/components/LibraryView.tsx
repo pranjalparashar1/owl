@@ -84,7 +84,7 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
           <Cover book={book} />
           {pct > 0 && (
             <div className="absolute inset-x-0 bottom-0 h-1 bg-bg/70">
-              <div className="h-full bg-fg" style={{ width: `${pct}%` }} />
+              <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
             </div>
           )}
         </div>
@@ -241,7 +241,7 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
   const importButton = (
     <label
       data-part="Import PDF button"
-      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-fg px-4 text-[14px] leading-none font-semibold text-bg active:opacity-80"
+      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-cta px-4 text-[14px] leading-none font-semibold text-cta-fg active:opacity-80"
     >
       <PlusIcon size={16} strokeWidth={2.7} /> Import PDF
       <input ref={inputRef} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} />

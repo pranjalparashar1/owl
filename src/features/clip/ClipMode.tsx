@@ -290,7 +290,7 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
             type="button"
             disabled={!range}
             onClick={() => range && onExport(range)}
-            className="rounded-full bg-fg px-4 py-2 text-[15px] font-semibold text-bg disabled:opacity-50"
+            className="rounded-full bg-cta px-4 py-2 text-[15px] font-semibold text-cta-fg disabled:opacity-50"
           >
             Export…
           </button>

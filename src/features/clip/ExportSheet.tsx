@@ -418,7 +418,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 data-part="Export actions"
                 onClick={copy}
                 disabled={busy || !result}
-                className="flex-1 rounded-xl bg-fg py-3 text-[15px] font-semibold text-bg disabled:opacity-50"
+                className="flex-1 rounded-xl bg-cta py-3 text-[15px] font-semibold text-cta-fg disabled:opacity-50"
               >
                 {copied ? 'Copied' : 'Copy as Markdown'}
               </button>
@@ -428,7 +428,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 data-part="Export actions"
                 disabled={busy}
                 onClick={() => shareFile(files, `${book.title}, ${label}`)}
-                className="flex-1 rounded-xl bg-fg py-3 text-[15px] font-semibold text-bg disabled:opacity-50"
+                className="flex-1 rounded-xl bg-cta py-3 text-[15px] font-semibold text-cta-fg disabled:opacity-50"
               >
                 {files.length > 1 ? `Share ${files.length} images…` : 'Share…'}
               </button>
@@ -438,7 +438,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 data-part="Export actions"
                 onClick={downloadAll}
                 disabled={busy}
-                className={`flex-1 rounded-xl py-3 text-[15px] font-semibold disabled:opacity-50 ${share ? 'bg-fill' : 'bg-fg text-bg'}`}
+                className={`flex-1 rounded-xl py-3 text-[15px] font-semibold disabled:opacity-50 ${share ? 'bg-fill' : 'bg-cta text-cta-fg'}`}
               >
                 Download all
               </button>
@@ -449,7 +449,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 download={files[0]?.name}
                 aria-disabled={busy || !result}
                 className={`flex flex-1 items-center justify-center rounded-xl py-3 text-[15px] font-semibold ${
-                  share || format === 'markdown' ? 'bg-fill' : 'bg-fg text-bg'
+                  share || format === 'markdown' ? 'bg-fill' : 'bg-cta text-cta-fg'
                 } ${busy || !result ? 'pointer-events-none opacity-50' : ''}`}
               >
                 Download

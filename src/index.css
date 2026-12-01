@@ -57,11 +57,13 @@
      strip iOS leaves under the home indicator (body), so a bar never meets another shade */
   --reader-bar: var(--reader-bg);
   --tint: var(--fg); /* 2.1.1: bar icons are ink in every theme */
-  --pill: var(--fg);
-  --pill-fg: var(--bg);
-  --cta: var(--fg); /* the one button that asks (Update) and its tick: ink, like the pill */
-  --cta-fg: var(--bg);
-  --scrub-fill: var(--fg);
+  /* 2.1.3.2 (pranjal): what asks for action (Look up, Update, primary buttons, clip knobs) and the
+     reading progress (scrubber, a book's bar) are the theme's owl colour, words on them its paper */
+  --pill: var(--accent);
+  --pill-fg: var(--accent-fg);
+  --cta: var(--accent);
+  --cta-fg: var(--accent-fg);
+  --scrub-fill: var(--accent);
   --scrub-rest: rgb(28 25 23 / 0.14);
   --scrub-knob: #ffffff;
   color-scheme: light;
@@ -82,11 +84,11 @@
   --reader-bg: #f4ecd8;
   --reader-ink: #433422;
   --tint: var(--fg);
-  --pill: var(--fg);
-  --pill-fg: var(--bg);
-  --cta: var(--fg);
-  --cta-fg: var(--bg);
-  --scrub-fill: var(--fg);
+  --pill: var(--accent);
+  --pill-fg: var(--accent-fg);
+  --cta: var(--accent);
+  --cta-fg: var(--accent-fg);
+  --scrub-fill: var(--accent);
   --scrub-rest: rgb(59 45 28 / 0.16);
   --scrub-knob: #fffaf0;
   color-scheme: light;
@@ -115,13 +117,13 @@
   --accent-fg: var(--bg);
   --danger: #ff6961;
   --tint: #f3ede3;
-  /* 2.1.2.6 (pranjal): the Look up pill and the Update button are ink with paper words in every
-     theme (they were magenta orchid here from 2.0.3.6) */
-  --pill: var(--fg);
-  --pill-fg: var(--bg);
-  --cta: var(--fg);
-  --cta-fg: var(--bg);
-  --scrub-fill: #f3ede3;
+  /* 2.1.3.2 (pranjal): the Look up pill, Update, primary buttons and the scrubber's fill are the
+     owl colour (ink in 2.1.2.6, magenta orchid from 2.0.3.6) */
+  --pill: var(--accent);
+  --pill-fg: var(--accent-fg);
+  --cta: var(--accent);
+  --cta-fg: var(--accent-fg);
+  --scrub-fill: var(--accent);
   --scrub-rest: rgb(243 237 227 / 0.2);
   --scrub-knob: #fbf7f0;
   color-scheme: dark;

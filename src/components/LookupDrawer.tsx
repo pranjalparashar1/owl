@@ -371,7 +371,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
               <button
                 data-part="Retry button"
                 onClick={() => run(current.query, { exactTitle: current.exactTitle, retry: true })}
-                className="mt-4 rounded-full bg-fg px-4 py-2 text-[14px] font-semibold text-bg"
+                className="mt-4 rounded-full bg-cta px-4 py-2 text-[14px] font-semibold text-cta-fg"
               >
                 Retry
               </button>

@@ -190,7 +190,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
                   <button
                     data-part="Mini-PDF actions"
                     onClick={() => shareFile(dossier.file, `${book.title}: ${picked.length} clips`)}
-                    className="flex-1 rounded-xl bg-fg py-3 text-[15px] font-semibold text-bg"
+                    className="flex-1 rounded-xl bg-cta py-3 text-[15px] font-semibold text-cta-fg"
                   >
                     Share…
                   </button>
@@ -200,7 +200,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
                   href={dossier.url}
                   download={dossier.file.name}
                   className={`flex flex-1 items-center justify-center rounded-xl py-3 text-[15px] font-semibold ${
-                    canShareFile(dossier.file) ? 'bg-fill' : 'bg-fg text-bg'
+                    canShareFile(dossier.file) ? 'bg-fill' : 'bg-cta text-cta-fg'
                   }`}
                 >
                   Download PDF
@@ -211,7 +211,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
                 data-part="Mini-PDF actions"
                 onClick={combine}
                 disabled={picked.length < 2 || busy || !doc}
-                className="w-full rounded-xl bg-fg py-3 text-[15px] font-semibold text-bg disabled:opacity-50"
+                className="w-full rounded-xl bg-cta py-3 text-[15px] font-semibold text-cta-fg disabled:opacity-50"
               >
                 {busy ? 'Combining…' : picked.length < 2 ? 'Pick 2 or more clips' : `Combine ${picked.length} into Mini-PDF`}
               </button>

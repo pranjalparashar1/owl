@@ -141,7 +141,7 @@ test('Black: the bar icons are white and the scrubber knob stands out, not amber
     return [s.getPropertyValue('--scrub-knob'), s.getPropertyValue('--scrub-fill')].map((v) => v.trim());
   });
   expect(scrub[0]).toBe('#fbf7f0');
-  expect(scrub[1]).toBe('#f3ede3');
+  expect(scrub[1]).toBe('#e39552'); // 2.1.3.2: the owl colour (tawny), not 2.0.2's amber-on-ink
 });
 
 for (const theme of ['Light', 'Sepia', 'Dark', 'Black']) {

@@ -35,9 +35,8 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                    | Files                          | Branch                       | Since      |
-| ------ | ----------------------- | ------------------------------ | ---------------------------- | ---------- |
-| Bourne | Spread stamp-only pages | src/features/spread/extract.ts | claude/project-thread-ckhzft | 2026-12-01 |
+| Agent | Area | Files | Branch | Since |
+| ----- | ---- | ----- | ------ | ----- |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before

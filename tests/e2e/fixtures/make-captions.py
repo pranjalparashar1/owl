@@ -3,6 +3,7 @@
 (56% of the page's width, as in the book; only a little smaller than the text, so size alone can't tell it's a caption) and little else.
 "OceanofPDF.com" (white, invisible) sits under the last line of pages 3, 7 and 11 only (2.1.3.7:
 the real book stamps it at some section ends, too few pages for a running-head rule). Pages 3, 5, 8, 10 and 11 open sections with an italic subheading at text size.
+A last page holds only a visible stamp (2.1.3.14), as the real book's section ends do.
 Usage: python3 tests/e2e/fixtures/make-captions.py  (needs reportlab and Pillow)"""
 from pathlib import Path
 import random
@@ -100,5 +101,9 @@ for n in range(1, 13):
             stamp(c, max(y, 44))
             stamp(c, max(y, 44) - 40 if y > 90 else 560, 30)
     c.showPage()
+# 2.1.3.14: a page that holds only the stamp (the real book ends sections with one); visible here
+c.setFont('Times-Italic', SIZE)
+c.drawCentredString(W / 2, 600, 'OceanofPDF.com')
+c.showPage()
 c.save()
 print('wrote', OUT)

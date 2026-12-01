@@ -601,8 +601,12 @@ export function analyse(input: PageInput): PageFlow {
   // 2.1.3.13: a web address goes at any size: pranjal's book also sets "OceanofPDF.com" huge (and
   // unseen in Classic), which the title guard let through as a heading once its small copy went
   const stamped = (t: string, size: number) => bb > 0 && (size <= bb * 1.15 || isUrl(t)) && isRepeat(t);
+  const all = buildLines(input.items);
   const lines = buildLines(input.items.filter((f) => !stamped(f.str, f.size))).filter((l) => !stamped(l.text, l.size));
-  if (!lines.length) return { page, blocks: [], scanned: true };
+  // 2.1.3.14: a page that held only the stamp is empty, not a scan. pranjal's book ends sections
+  // with a page of nothing but "OceanofPDF.com"; with its text gone it went to the scan path and
+  // came back as a picture of the stamp, page-wide (huge, with the PDF's link underline)
+  if (!lines.length) return all.length ? { page, blocks: [] } : { page, blocks: [], scanned: true };
 
   // body text size: the size most characters are set in. 2.1.3.6: a page with little text (a
   // figure page) takes the book's: there its captions were the most characters, so they passed

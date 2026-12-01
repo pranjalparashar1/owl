@@ -251,6 +251,8 @@ test('2.1.3.6: captions stay small and centred with their pictures, watermarks g
   const all = () => page.evaluate(() => document.querySelector('.sp-view')!.textContent!.replace(/­/g, ''));
   // the book's sizes and repeated lines arrive in the background, then the pages are laid out again
   await expect.poll(async () => (await all()).includes('OceanofPDF'), { timeout: 15000 }).toBe(false);
+  // 2.1.3.14: a page of nothing but the stamp is empty, not a picture of the stamp
+  expect(await page.locator('figure.sp-scan').count()).toBe(0);
   const caps = () =>
     page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('.sp-cap')].map((e) => {

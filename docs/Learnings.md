@@ -226,7 +226,10 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     paragraph's last words can repeat too: the novel fixture's did). A web address alone on its line goes
     if the book sets it on 2+ pages, anywhere (2.1.3.7: the real book stamps OceanofPDF.com only at
     some section ends, under the 30%). At any size (2.1.3.13: it also sets a huge unseen copy, which
-    the title guard kept as a heading once the small one went). A line centred under or over a picture
+    the title guard kept as a heading once the small one went). The real cause, found on
+    the real file: its section ends have a page of nothing but the stamp; with the text gone the
+    page took the scan path and came back as a page-wide picture of the stamp. A page whose text
+    was all stamps is now empty (2.1.3.14). Test filters on the real PDF before shipping. A line centred under or over a picture
     is a caption even at text size, and a line hugging a picture at the page's foot isn't a
     footer. A short italic line before a paragraph is a subheading. WebKit's columns ignore
     `break-after: avoid`, so `keepTogether` measures: a heading or picture left at a page's foot

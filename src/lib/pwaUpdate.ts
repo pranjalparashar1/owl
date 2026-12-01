@@ -4,16 +4,18 @@ import { registerSW } from 'virtual:pwa-register';
 /**
  * Service-worker updates wait for the reader's OK instead of reloading under them: when a new
  * version has installed, `useUpdateAvailable()` turns true and `applyUpdate()` activates it
- * and reloads. Checks run on start, every hour, and whenever the app comes back to the
- * foreground (iOS Home Screen apps are resumed, not relaunched, so a stale worker could
- * otherwise linger for days).
+ * and reloads. Checks run on start, every few minutes while the app is on screen, when a book
+ * opens or closes, and a few seconds after the app comes back to the foreground (iOS Home Screen
+ * apps are resumed, not relaunched, so a stale worker could otherwise linger for days).
  */
 let available = false;
 const listeners = new Set<() => void>();
 let update: ((reload?: boolean) => Promise<void>) | null = null;
-/** 2.0.3.8: the pill shown on request (tap the version under the library), to see the update
- * animation without waiting for a release. Its Update reloads the same version. */
-let preview = false;
+/** 2.1.3.10: was hourly, so a release landing while someone kept reading (never leaving the app)
+ * stayed hidden for up to an hour. A check fetches only sw.js (a few KB) when nothing changed. */
+const CHECK_EVERY_MS = 5 * 60 * 1000;
+/** Book opens and closes check too, but not more than once a minute. */
+const MIN_GAP_MS = 60 * 1000;
 
 function announce() {
   available = true;
@@ -25,14 +27,18 @@ export function initPwaUpdates() {
   if (navigator.webdriver) window.addEventListener('owl:test-update', announce);
   update = registerSW({
     immediate: true,
-    onNeedRefresh() {
-      preview = false; // a real update: Update must activate it
-      announce();
-    },
+    onNeedRefresh: announce,
     onRegisteredSW(_url, reg) {
       if (!reg) return;
-      const check = () => reg.update().catch(() => {});
-      setInterval(check, 60 * 60 * 1000);
+      let last = Date.now();
+      const check = () => {
+        // hidden: iOS may freeze the app mid-fetch; the return-to-foreground check covers it
+        if (available || document.visibilityState !== 'visible' || Date.now() - last < MIN_GAP_MS) return;
+        last = Date.now();
+        reg.update().catch(() => {});
+      };
+      setInterval(check, CHECK_EVERY_MS);
+      window.addEventListener('hashchange', check);
       // 2.1.2.3: a few seconds after coming back, not in the same moment iOS resumes the app
       // (WebKit's resume and a service-worker update racing is one known way a Home Screen app hangs)
       let soon = 0;
@@ -50,10 +56,6 @@ const FLAG = 'owl.updating';
 /** The version as people say it: package.json's "2.0.3-8" is Owl 2.0.3.8. */
 export const VERSION = __APP_VERSION__.replace('-', '.');
 
-export function previewUpdate() {
-  preview = true;
-  announce();
-}
 export type UpdateScreen = 'library' | 'reader';
 
 export function applyUpdate(screen: UpdateScreen) {
@@ -63,7 +65,7 @@ export function applyUpdate(screen: UpdateScreen) {
   } catch {
     /* storage unavailable: the update still runs, just without the arrival screen */
   }
-  if (preview || !update) return location.reload();
+  if (!update) return location.reload();
   // the worker reloads the page once it takes over; if it never does, reload anyway
   window.setTimeout(() => location.reload(), 3000);
   return update(true);
@@ -86,7 +88,6 @@ export function takeUpdateArrival(): UpdateScreen | null {
 
 export function dismissUpdate() {
   available = false;
-  preview = false;
   listeners.forEach((l) => l());
 }
 

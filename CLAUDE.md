@@ -1,6 +1,6 @@
 # Owl
 
-Two Claude agents (B and L) work on this repo at once. **Before any change, read
+Two Claude agents (Bond and Bourne) work on this repo at once. **Before any change, read
 [docs/AGENTS.md](docs/AGENTS.md)**: claim your area, reserve your version, rebase before you push.
 
 Then, for the work itself: [README.md](README.md) (run, test, ship), [docs/Learnings.md](docs/Learnings.md)

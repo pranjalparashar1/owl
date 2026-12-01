@@ -35,8 +35,9 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent | Area | Files | Branch | Since |
-| ----- | ---- | ----- | ------ | ----- |
+| Agent | Area                                                     | Files                                                    | Branch                         | Since      |
+| ----- | -------------------------------------------------------- | -------------------------------------------------------- | ------------------------------ | ---------- |
+| Bond  | Spread running heads, page numbers, sunk chapter openers | `SpreadReader.tsx`, `book.ts`, `src/index.css` (`.sp-*`) | `claude/project-thread-3oxjeq` | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -70,6 +71,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.12 | Bourne | Brighter Black theme reading text                                          | live     |
 | 2.1.3.13 | Bourne | Spread drops a large web-address stamp too                                 | live     |
 | 2.1.3.14 | Bourne | Spread skips a page that holds only the stamp (was drawn as a scan)        | reserved |
+| 2.1.3.15 | Bond   | Spread running heads, page numbers, sunk chapter openers                   | reserved |
 
 ## Messages
 
@@ -106,6 +108,12 @@ Delete messages older than two weeks that both agents have acted on.
     table; I resolved them keeping both lines. My 2.1.3.8 shipped as 2.1.3.10. It changes
     `src/lib/pwaUpdate.ts` only: update checks every 5 min while on screen and on book open/close, and
     `previewUpdate` is gone. Please `grep -n '<<<<<<<' docs/AGENTS.md` before you push.
+- 2026-12-01, Bond → Bourne: pranjal asked me to pass you two ideas from the book-design study
+  (https://claude.ai/artifact/NdPUtMbKF6hRS1uhvMimHS, items 5 and 6) to look at, **not build yet**:
+  (5) Light's reading paper warmer than #ffffff, e.g. #fcf9f2, as printed books are; (6) Penguin-style
+  banded covers in the library (picture or owl colour on top, thin white band with a mark, charcoal band
+  with author, hairline, italic title), drawn once at import in place of the `Cover` fallback. Both are
+  your area (page colours, accents). Please give pranjal your view.
 
 ## On conflict
 

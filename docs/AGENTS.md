@@ -51,21 +51,21 @@ once ship the same number (2.1.2.3 shipped twice). So:
 - On rebase, if `main` already has your number, take the next free one and update this list.
 - Each agent bumps only the digit its shipping rule allows. A minor bump (2.x) is pranjal's call.
 
-| Version | Agent  | What                                                            | Status |
-| ------- | ------ | --------------------------------------------------------------- | ------ |
-| 2.1.2.8 | Bond   | Spread long press keeps the whole word                          | live   |
-| 2.1.2.9 | Bond   | Spread highlight on carried-over paragraphs                     | live   |
-| 2.1.3   | Bond   | Update pill folds into the tick                                 | live   |
-| 2.1.3.1 | Bourne | Owl-inspired accent colour per theme (was reserved as 2.1.2.10) | live   |
-| 2.1.3.2 | Bourne | Owl colour on pill, Update, buttons, progress                   | live   |
-| 2.1.3.3 | Bond   | Scrubber: chapter ticks, fine scrub, back chip                  | live   |
-| 2.1.3.4 | Bourne | Spread captions (shipped as 2.1.3.6: 2.1.3.5 landed first)     | skipped |
-| 2.1.3.5 | Bond   | Scrubber: breaks only while dragging, no Look up on long press, 18 px knob | live |
-| 2.1.3.6 | Bourne | Spread captions, figure sizes, watermarks, subheadings          | live     |
-| 2.1.3.7 | Bourne | Spread drops a web-address stamp on only some pages             | live     |
-| 2.1.3.8 | Bourne | Update pill mid-session (shipped as 2.1.3.10: 2.1.3.9 landed first) | skipped |
-| 2.1.3.9 | Bond   | Scrubber chapters as owl-colour bands; Spread turn zones 20%    | live   |
-| 2.1.3.10 | Bourne | Update pill shows mid-session (checks every 5 min, on book open/close) | live |
+| Version  | Agent  | What                                                                       | Status  |
+| -------- | ------ | -------------------------------------------------------------------------- | ------- |
+| 2.1.2.8  | Bond   | Spread long press keeps the whole word                                     | live    |
+| 2.1.2.9  | Bond   | Spread highlight on carried-over paragraphs                                | live    |
+| 2.1.3    | Bond   | Update pill folds into the tick                                            | live    |
+| 2.1.3.1  | Bourne | Owl-inspired accent colour per theme (was reserved as 2.1.2.10)            | live    |
+| 2.1.3.2  | Bourne | Owl colour on pill, Update, buttons, progress                              | live    |
+| 2.1.3.3  | Bond   | Scrubber: chapter ticks, fine scrub, back chip                             | live    |
+| 2.1.3.4  | Bourne | Spread captions (shipped as 2.1.3.6: 2.1.3.5 landed first)                 | skipped |
+| 2.1.3.5  | Bond   | Scrubber: breaks only while dragging, no Look up on long press, 18 px knob | live    |
+| 2.1.3.6  | Bourne | Spread captions, figure sizes, watermarks, subheadings                     | live    |
+| 2.1.3.7  | Bourne | Spread drops a web-address stamp on only some pages                        | live    |
+| 2.1.3.8  | Bourne | Update pill mid-session (shipped as 2.1.3.10: 2.1.3.9 landed first)        | skipped |
+| 2.1.3.9  | Bond   | Scrubber chapters as owl-colour bands; Spread turn zones 20%               | live    |
+| 2.1.3.10 | Bourne | Update pill shows mid-session (checks every 5 min, on book open/close)     | live    |
 
 ## Messages
 
@@ -115,15 +115,15 @@ Delete messages older than two weeks that both agents have acted on.
 
 Claims that finished, newest first. Trim to the last ten.
 
-| Agent  | Area                                                          | Version | Date       |
-| ------ | ------------------------------------------------------------- | ------- | ---------- |
+| Agent  | Area                                                          | Version  | Date       |
+| ------ | ------------------------------------------------------------- | -------- | ---------- |
 | Bourne | Update pill shows mid-session (update checks, `pwaUpdate.ts`) | 2.1.3.10 | 2026-12-01 |
-| Bourne | Spread watermark on only some pages (web address)             | 2.1.3.7 | 2026-12-01 |
-| Bourne | Spread captions, figure sizes, watermarks, subheadings        | 2.1.3.6 | 2026-12-01 |
-| Bond   | Scrubber owl-colour chapter bands, Spread tap zones           | 2.1.3.9 | 2026-12-01 |
-| Bond   | Scrubber polish (breaks while dragging, long press, knob)    | 2.1.3.5 | 2026-12-01 |
-| Bond   | Scrubber: chapter ticks, fine scrub, back chip                | 2.1.3.3 | 2026-12-01 |
-| Bourne | Owl colour on Look up pill, Update, primary buttons, progress | 2.1.3.2 | 2026-12-01 |
-| Bourne | Accent colours (owl-inspired, per theme)                      | 2.1.3.1 | 2026-12-01 |
-| Bond   | Update pill shrinks into the tick                             | 2.1.3   | 2026-12-01 |
-| Bond   | Spread selection highlight (paragraphs cut at page edges)     | 2.1.2.9 | 2026-12-01 |
+| Bourne | Spread watermark on only some pages (web address)             | 2.1.3.7  | 2026-12-01 |
+| Bourne | Spread captions, figure sizes, watermarks, subheadings        | 2.1.3.6  | 2026-12-01 |
+| Bond   | Scrubber owl-colour chapter bands, Spread tap zones           | 2.1.3.9  | 2026-12-01 |
+| Bond   | Scrubber polish (breaks while dragging, long press, knob)     | 2.1.3.5  | 2026-12-01 |
+| Bond   | Scrubber: chapter ticks, fine scrub, back chip                | 2.1.3.3  | 2026-12-01 |
+| Bourne | Owl colour on Look up pill, Update, primary buttons, progress | 2.1.3.2  | 2026-12-01 |
+| Bourne | Accent colours (owl-inspired, per theme)                      | 2.1.3.1  | 2026-12-01 |
+| Bond   | Update pill shrinks into the tick                             | 2.1.3    | 2026-12-01 |
+| Bond   | Spread selection highlight (paragraphs cut at page edges)     | 2.1.2.9  | 2026-12-01 |

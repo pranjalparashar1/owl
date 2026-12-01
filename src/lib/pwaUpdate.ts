@@ -11,7 +11,7 @@ import { registerSW } from 'virtual:pwa-register';
 let available = false;
 const listeners = new Set<() => void>();
 let update: ((reload?: boolean) => Promise<void>) | null = null;
-/** 2.1.3.8: was hourly, so a release landing while someone kept reading (never leaving the app)
+/** 2.1.3.10: was hourly, so a release landing while someone kept reading (never leaving the app)
  * stayed hidden for up to an hour. A check fetches only sw.js (a few KB) when nothing changed. */
 const CHECK_EVERY_MS = 5 * 60 * 1000;
 /** Book opens and closes check too, but not more than once a minute. */

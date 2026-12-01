@@ -34,6 +34,7 @@ import {
   posAtColumn,
   posFromY,
   setHyphenator,
+  keepTogether,
   splitAtColumns,
   typeset,
   yFromPos,
@@ -43,7 +44,7 @@ import {
 
 /** 2.1.2.3: the book's words (see vocab.ts), read once in the background and kept per book in
  * Cache Storage (not IndexedDB: no schema change). */
-const WORDS_CACHE = 'owl-spread-words-v1';
+const WORDS_CACHE = 'owl-spread-words-v2'; // 2.1.3.6: v2 adds text sizes and repeated lines
 const wordsKey = (id: string) => `${location.origin}/__owl/words/${encodeURIComponent(id)}`;
 async function savedWords(id: string): Promise<BookWords | null> {
   try {
@@ -361,6 +362,7 @@ const SpreadReader = memo(
         wrap.style.visibility = 'hidden';
         trackRef.current!.appendChild(wrap);
         typeset(flow, fl, chapters.current, start, end, g);
+        keepTogether(flow, g.pitch); // 2.1.3.6: headings with their text, pictures with their captions
         splitAtColumns(flow, g.pitch); // 2.1.2.9: iOS highlights a selection only in a paragraph's first column
         const n = columnCount(flow, g.pitch);
         let keep = n;

@@ -79,6 +79,7 @@ at the end).
 | Page strip  | Track of sections that slides one book page per turn                                               | `.sp-track`                                                                     |
 | Turn zones  | Outer 30% of the screen on each side: tap to turn back / forward. The middle shows the reader bars | `up` handler in `SpreadReader`                                                  |
 | Figure crop | A figure, table or drawn equation, shown as a picture of that part of the PDF page                 | `figure.sp-fig`, `fig` blocks in `extract.ts`                                   |
+| Caption     | Small centred text under (or over) a figure crop, kept on its book page (2.1.3.6)                  | `.sp-cap`, `cap` blocks in `extract.ts`; `keepTogether` in `book.ts`            |
 | Scan strip  | A slice of a page with no text layer, margins and running heads trimmed                            | `figure.sp-scan`; `scanInfo`, `stripsOf` (`features/spread/scan.ts`)            |
 | Spot        | A place in the book (page, block, character), the same in both modes                               | `Pos` in `book.ts`; saved as `pdfPage` + `pdfY`                                 |
 

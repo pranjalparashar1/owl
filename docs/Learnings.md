@@ -216,6 +216,20 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     (below the inset blur, rule 28) when the selection reaches its zone. Tests:
     `pill-2.1.2.4.spec.ts` (the stuck finger fails on 2.1.2.3).
 
+37. **A page can't tell its own body size; the book can** (2.1.3.6, pranjal's Optimus page: captions
+    set as full-size justified text, the watermark "OceanofPDF.com" run on to a caption, the second
+    picture on the next screen). Spread took the body size from the size most of the page's
+    letters used. A figure page's most letters are its captions, so they passed for body text and
+    the pictures were scaled up to match. The book's words pass (`vocab.ts`) now also counts
+    sizes and short lines; a page with under 600 body letters takes the book's size. A short line
+    on 30% of pages or more (8+ pages) is a stamp and goes, unless it ends a sentence (a
+    paragraph's last words can repeat too: the novel fixture's did). A line centred under or over a picture
+    is a caption even at text size, and a line hugging a picture at the page's foot isn't a
+    footer. A short italic line before a paragraph is a subheading. WebKit's columns ignore
+    `break-after: avoid`, so `keepTogether` measures: a heading or picture left at a page's foot
+    without what follows moves to the next page, and a picture shrinks (to 60% at most) so its
+    caption fits beside it. A picture keeps its width next to the text's (3/4 of the page).
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

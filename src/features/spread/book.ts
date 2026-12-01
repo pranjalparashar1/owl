@@ -208,7 +208,7 @@ export function typeset(
   const before = (p: Part, c: number) => cmpPos({ page: p.page, b: p.b, c }, start) < 0;
   const reached = (p: Part, c: number) => end !== null && cmpPos({ page: p.page, b: p.b, c }, end) >= 0;
 
-  for (const piece of pieces) {
+  for (const [pi, piece] of pieces.entries()) {
     const flow0 = byPage.get(piece.parts[0].page)!;
     if (piece.k === 'scan') {
       const info = flow0.scan;
@@ -241,9 +241,14 @@ export function typeset(
       const fh = (b.y1 - b.y0) * (flow0.height ?? 1);
       // a figure keeps its size relative to the text, like the page had it
       const k = g.font / (bodyPts(flow0) || 11);
-      let w = Math.min(g.colW, fw * k);
+      // 2.1.3.6: and its width next to the text's: a picture half as wide as the page's text stays
+      // narrower than the column (a book's text block is about 3/4 of its page)
+      let w = Math.min(g.colW, fw * k, g.colW * Math.min(1, (b.x1 - b.x0) / TEXT_SHARE));
       let h = (w * fh) / fw;
-      if (h > g.colH) [w, h] = [(g.colH * fw) / fh, g.colH];
+      // 2.1.3.6: room on its page for the caption under it
+      const capped = pieces[pi + 1]?.k === 'cap' || pieces[pi - 1]?.k === 'cap';
+      const maxH = capped ? g.colH - g.font * 5 : g.colH;
+      if (h > maxH) [w, h] = [(maxH * fw) / fh, maxH];
       const fig = document.createElement('figure');
       fig.className = 'sp-fig';
       fig.style.width = `${Math.floor(w)}px`;
@@ -431,6 +436,109 @@ export function splitAtColumns(host: HTMLElement, pitch: number): void {
     el.after(tail);
     el = tail; // it may run on into a third page
   }
+}
+
+// ---------------------------------------------------------------- keep together
+
+/** What must share a page with the element after it: a heading (with two lines of its text), a
+ * picture with the caption under it, a caption with the picture under it. */
+const keepsNext = (el: Element) => {
+  const next = el.nextElementSibling;
+  if (!next) return false;
+  if (el.matches('.sp-h, .sp-num, .sp-sub')) return true;
+  if (el.matches('figure.sp-fig:not(.sp-scan):not(.sp-inl)')) return next.matches('.sp-cap');
+  // a caption over its picture (one under the picture before it belongs to that one)
+  if (el.matches('.sp-cap')) return next.matches('figure.sp-fig') && !el.previousElementSibling?.matches('figure.sp-fig');
+  return false;
+};
+
+/**
+ * 2.1.3.6: a heading left at the foot of a page, apart from its text, or a picture on one page and
+ * its caption on the next (pranjal). CSS asks for it (break-after: avoid), but WebKit's columns
+ * don't keep it, so: lay out, and where a run of kept elements ends a page without what follows,
+ * start the run on the next page. In order, each one measured after the moves before it.
+ */
+export function keepTogether(host: HTMLElement, pitch: number): void {
+  const h = host.getBoundingClientRect();
+  const rg = range?.();
+  if (!rg) return;
+  const colAt = (x: number) => Math.floor((x - h.left + 1) / pitch);
+  let el = host.firstElementChild;
+  while (el) {
+    if (!keepsNext(el)) {
+      el = el.nextElementSibling;
+      continue;
+    }
+    const first = el as HTMLElement;
+    while (el.nextElementSibling && keepsNext(el)) el = el.nextElementSibling;
+    // `el`: the first element after the run; its first two lines (a picture: all of it)
+    let lines: DOMRect[];
+    if (el.tagName === 'FIGURE') lines = [...el.getClientRects()];
+    else {
+      // the rects come in reading order; a new line starts where the top or the page changes
+      rg.selectNodeContents(el);
+      lines = [];
+      let n = 0;
+      let last: DOMRect | null = null;
+      for (const r of rg.getClientRects()) {
+        if (r.width <= 0) continue;
+        if (!last || Math.abs(r.top - last.top) > 2 || colAt(r.left) !== colAt(last.left)) n++;
+        if (n > 2) break;
+        lines.push(r);
+        last = r;
+      }
+    }
+    const fr = first.getClientRects()[0];
+    if (fr && lines.length && !first.classList.contains('sp-break')) {
+      const col = colAt(fr.left);
+      const apart = lines.some((r) => colAt(r.left) !== col);
+      // already at the top of its page (nothing before it there): moving it would leave a blank page
+      const before = first.previousElementSibling?.getClientRects();
+      const atTop = !before?.length || colAt(before[before.length - 1].left) !== col;
+
+      const fig = first.tagName === 'FIGURE';
+      if (apart && !atTop && !(fig && shrinkToFit(first, el as HTMLElement, fr.top, h, colAt))) first.classList.add('sp-kb');
+      // a picture moved whole to the next page with its caption, leaving room on the page before:
+      // a little smaller, both fit there
+      if (fig && !apart && atTop && before?.length) {
+        const pr = before[before.length - 1];
+        if (colAt(pr.left) === col - 1) {
+          // margins between siblings collapse into the larger
+          const gap = Math.max(
+            parseFloat(getComputedStyle(first).marginTop),
+            parseFloat(getComputedStyle(first.previousElementSibling!).marginBottom),
+          );
+          shrinkToFit(first, el as HTMLElement, pr.bottom + gap, h, colAt);
+        }
+      }
+    }
+    el = el.nextElementSibling;
+  }
+}
+
+/** About how much of a page's width its text takes. */
+const TEXT_SHARE = 0.75;
+
+/** Least a picture shrinks to keep its caption on its page, rather than move to the next. */
+const MIN_SHRINK = 0.6;
+
+/** 2.1.3.6: a picture whose caption doesn't fit under it on this page: make it a little smaller
+ * so both fit (pranjal's page 77: two pictures with captions, and only one fitted). */
+function shrinkToFit(fig: HTMLElement, cap: HTMLElement, top: number, h: DOMRect, colAt: (x: number) => number): boolean {
+  const fr = fig.getBoundingClientRect();
+  const cs = getComputedStyle(cap);
+  const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+  const rg = document.createRange();
+  rg.selectNodeContents(cap);
+  const tops = new Set([...rg.getClientRects()].filter((r) => r.width > 0).map((r) => `${colAt(r.left)}:${Math.round(r.top)}`));
+  // the picture's bottom margin and the caption's top one collapse into the larger
+  const capH = tops.size * lh + Math.max(parseFloat(cs.marginTop), parseFloat(getComputedStyle(fig).marginBottom)) + 2;
+  const room = h.top + h.height - top - capH;
+  if (room < fr.height * MIN_SHRINK) return false;
+  const k = Math.min(1, room / fr.height);
+  fig.style.width = `${Math.floor(fr.width * k)}px`;
+  fig.style.height = `${Math.floor(fr.height * k)}px`;
+  return true;
 }
 
 // ---------------------------------------------------------------- measuring

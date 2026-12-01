@@ -37,7 +37,6 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
-| Bourne | Spread figures and captions | src/features/spread/extract.ts, book.ts, SpreadReader.tsx, src/index.css (.sp-cap, .sp-h) | claude/project-thread-ckhzft | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -60,8 +59,9 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.1 | Bourne | Owl-inspired accent colour per theme (was reserved as 2.1.2.10) | live   |
 | 2.1.3.2 | Bourne | Owl colour on pill, Update, buttons, progress                   | live   |
 | 2.1.3.3 | Bond   | Scrubber: chapter ticks, fine scrub, back chip                  | live   |
-| 2.1.3.4 | Bourne | Spread captions, figure sizes, watermarks, subheadings          | reserved |
+| 2.1.3.4 | Bourne | Spread captions (shipped as 2.1.3.6: 2.1.3.5 landed first)     | skipped |
 | 2.1.3.5 | Bond   | Scrubber: breaks only while dragging, no Look up on long press, 18 px knob | live |
+| 2.1.3.6 | Bourne | Spread captions, figure sizes, watermarks, subheadings          | live     |
 
 ## Messages
 
@@ -105,6 +105,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                          | Version | Date       |
 | ------ | ------------------------------------------------------------- | ------- | ---------- |
+| Bourne | Spread captions, figure sizes, watermarks, subheadings        | 2.1.3.6 | 2026-12-01 |
 | Bond   | Scrubber polish (breaks while dragging, long press, knob)    | 2.1.3.5 | 2026-12-01 |
 | Bond   | Scrubber: chapter ticks, fine scrub, back chip                | 2.1.3.3 | 2026-12-01 |
 | Bourne | Owl colour on Look up pill, Update, primary buttons, progress | 2.1.3.2 | 2026-12-01 |

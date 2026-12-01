@@ -1107,6 +1107,19 @@ body:has(.reader-shell) {
 .sp-flow .sp-note {
   margin-top: 0.8em;
 }
+/* 2.1.3.6: a caption centred under (or over) its picture, as the page sets it */
+.sp-flow .sp-cap.sp-center {
+  text-align: center;
+  text-wrap: balance;
+  margin: 0.4em 0 0.9em;
+}
+.sp-flow .sp-fig + .sp-cap {
+  margin-top: 0.1em;
+}
+/* 2.1.3.6: kept with what follows (keepTogether): a heading with its text, a picture with its caption */
+.sp-flow .sp-kb {
+  break-before: column;
+}
 .sp-flow sup {
   font-size: 0.65em;
   line-height: 0;

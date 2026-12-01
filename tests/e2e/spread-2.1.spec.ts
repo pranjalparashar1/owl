@@ -243,3 +243,70 @@ test('2.1.2.9: a paragraph running on to the next book page is cut there, every 
   expect(got.cont).toBeGreaterThan(0);
   expect(got.tops).toBe(true);
 });
+
+test('2.1.3.6: captions stay small and centred with their pictures, watermarks go, subheadings keep their text', async ({
+  page,
+}) => {
+  await openInSpread(page, 'captions.pdf');
+  const all = () => page.evaluate(() => document.querySelector('.sp-view')!.textContent!.replace(/­/g, ''));
+  // the book's sizes and repeated lines arrive in the background, then the pages are laid out again
+  await expect.poll(async () => (await all()).includes('OceanofPDF'), { timeout: 15000 }).toBe(false);
+  const caps = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.sp-cap')].map((e) => {
+        const r = e.getBoundingClientRect();
+        return { t: e.textContent!.replace(/­/g, ''), on: r.left >= 0 && r.right <= innerWidth + 1 };
+      }),
+    );
+  for (let i = 0; i < 30 && !(await caps()).some((c) => c.on && /Optimus’s hand/.test(c.t)); i++) await turn(page, 1);
+  const got = await page.evaluate(() => {
+    const flow = [...document.querySelectorAll<HTMLElement>('.sp-flow')].find((f) => f.querySelector('.sp-cap'))!;
+    const h = flow.getBoundingClientRect();
+    const pitch = parseFloat(flow.style.columnWidth) + parseFloat(flow.style.columnGap);
+    const col = (r: DOMRect) => Math.floor((r.left - h.left + 1) / pitch);
+    const caps = [...flow.querySelectorAll<HTMLElement>('.sp-cap')];
+    const body = flow.querySelector<HTMLElement>('p.sp-p')!;
+    return {
+      caps: caps.map((c) => ({
+        t: c.textContent!.replace(/­/g, ''),
+        centred: getComputedStyle(c).textAlign === 'center',
+        smaller: parseFloat(getComputedStyle(c).fontSize) < parseFloat(getComputedStyle(body).fontSize),
+        withFig:
+          c.previousElementSibling?.tagName === 'FIGURE' &&
+          col(c.previousElementSibling.getClientRects()[0]) === col(c.getClientRects()[0]),
+      })),
+      // the two pictures, smaller than the column: both on one page with their captions
+      figs: [...flow.querySelectorAll<HTMLElement>('figure.sp-fig')].map((f) => col(f.getClientRects()[0])),
+    };
+  });
+  expect(got.caps.map((c) => c.t)).toEqual([
+    'A slide showing components of Optimus’s hand',
+    'The robot making a heart, the logo for AI Day 2',
+  ]);
+  for (const c of got.caps) expect(c, JSON.stringify(got)).toMatchObject({ centred: true, smaller: true, withFig: true });
+  expect(new Set(got.figs).size, JSON.stringify(got)).toBe(1);
+  // every subheading shares its page with its text's first two lines
+  const subs = await page.evaluate(() => {
+    const out: Array<{ t: string; tag: string; ok: boolean }> = [];
+    for (const flow of document.querySelectorAll<HTMLElement>('.sp-flow')) {
+      const h = flow.getBoundingClientRect();
+      const pitch = parseFloat(flow.style.columnWidth) + parseFloat(flow.style.columnGap);
+      const col = (r: DOMRect) => Math.floor((r.left - h.left + 1) / pitch);
+      for (const el of flow.querySelectorAll<HTMLElement>('h4.sp-h')) {
+        const next = el.nextElementSibling!;
+        const rg = document.createRange();
+        rg.selectNodeContents(next);
+        const lines = [...rg.getClientRects()].filter((r) => r.width > 0);
+        const second = lines.find((r) => Math.abs(r.top - lines[0].top) > 2 || col(r) !== col(lines[0])) ?? lines[0];
+        out.push({
+          t: el.textContent!,
+          tag: el.tagName,
+          ok: col(el.getClientRects()[0]) === col(lines[0]) && col(lines[0]) === col(second),
+        });
+      }
+    }
+    return out;
+  });
+  expect(subs.map((s) => s.t)).toEqual(expect.arrayContaining(['Human touch', 'The first grip']));
+  for (const s of subs) expect(s, JSON.stringify(subs)).toMatchObject({ ok: true });
+});

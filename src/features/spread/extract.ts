@@ -10,7 +10,7 @@
 import type { PDFPageProxy } from '../../lib/pdfjs';
 import type { ScanInfo } from './scan';
 import { repairText } from './ligatures';
-import { bookKeepsHyphen } from './vocab';
+import { bookBody, bookKeepsHyphen, isRepeat } from './vocab';
 
 export interface Run {
   t: string;
@@ -530,6 +530,9 @@ function figures(input: PageInput, lines: Line[], body: number): Rect[] {
   return rects;
 }
 
+/** 2.1.3.6: fewer body-size characters than this and a page can't tell its own body size. */
+const SPARSE_CHARS = 600;
+const FIG_LABEL = /^(fig(ure)?|table|tab|chart|plate)\.?\s*[\dIVX]/i;
 const NUMBERISH = /^(page\s+)?[\divxlc]+(\s*(of|\/)\s*\d+)?$/i;
 const TERMINAL = /[.!?:;"”’»)\]]$|[.!?]['"”’]?$/;
 
@@ -592,13 +595,20 @@ export function analyse(input: PageInput): PageFlow {
   if (chars < 40 && (input.imageCover > 0.3 || chars < 8)) return { page, blocks: [], scanned: true };
   const pics = inlinePictures(input);
   if (pics.frags.length) input = { ...input, items: [...input.items, ...pics.frags], marks: pics.rest };
-  const lines = buildLines(input.items);
+  // 2.1.3.6: text the book stamps on page after page (a download site's "OceanofPDF.com") isn't
+  // the page's: it ran on into the caption above it. Never a title (bigger than the text).
+  const bb = bookBody();
+  const stamped = (t: string, size: number) => bb > 0 && size <= bb * 1.15 && isRepeat(t);
+  const lines = buildLines(input.items.filter((f) => !stamped(f.str, f.size))).filter((l) => !stamped(l.text, l.size));
   if (!lines.length) return { page, blocks: [], scanned: true };
 
-  // body text size: the size most characters are set in
+  // body text size: the size most characters are set in. 2.1.3.6: a page with little text (a
+  // figure page) takes the book's: there its captions were the most characters, so they passed
+  // for body text (full size, justified) and the figures were scaled up to match
   const bySize = new Map<number, number>();
   for (const l of lines) bySize.set(Math.round(l.size * 2) / 2, (bySize.get(Math.round(l.size * 2) / 2) ?? 0) + l.text.length);
-  const body = [...bySize.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const [pageBody, pageBodyChars] = [...bySize.entries()].sort((a, b) => b[1] - a[1])[0];
+  const body = bb > 0 && pageBodyChars < SPARSE_CHARS ? bb : pageBody;
 
   // running headers and footers: the outermost line near an edge, set apart from the rest
   const edges: string[] = [];
@@ -618,6 +628,15 @@ export function analyse(input: PageInput): PageFlow {
     if (atTop && /^\d{1,3}$|^[IVXLC]{1,7}$/.test(l.text) && (l.size > body * 1.1 || (other && other.size > body * 1.3)))
       return false;
     if (NUMBERISH.test(l.text) || /^\d+\s*[|·•–—-]|[|·•–—-]\s*\d+$/.test(l.text)) return true;
+    // 2.1.3.6: a caption right under (or over) a picture near the page's edge isn't a footer
+    const hugs = input.marks.some(
+      (r) =>
+        r.x1 - r.x0 > body * 4 &&
+        r.x0 < l.x1 &&
+        r.x1 > l.x0 &&
+        (atTop ? r.y0 > l.bottom && r.y0 - l.bottom < body * 2 : r.y1 < l.top && l.top - r.y1 < body * 2),
+    );
+    if (hugs) return false;
     if (l.size > body * 1.1) return false; // a title
     if (l.size < body * 0.95 || l.text.length < 60) {
       edges.push(edgeKey(l.text));
@@ -731,8 +750,14 @@ export function analyse(input: PageInput): PageFlow {
   const words = pageWords(text.map((l) => l.text));
   const blocks: Block[] = [];
   let cur: { lines: Line[] } | null = null;
+  // 2.1.3.6: each text block's sides, to tell a caption centred under its picture
+  const sides = new Map<Block, [number, number]>();
   const end = () => {
-    if (cur) blocks.push(toBlock(cur.lines, body, mOf(cur.lines[0]), H, words));
+    if (cur) {
+      const b = toBlock(cur.lines, body, mOf(cur.lines[0]), H, words);
+      sides.set(b, [Math.min(...cur.lines.map((l) => l.x0)), Math.max(...cur.lines.map((l) => l.x1))]);
+      blocks.push(b);
+    }
     cur = null;
   };
   let prev: Line | null = null;
@@ -790,7 +815,8 @@ export function analyse(input: PageInput): PageFlow {
     prev = l;
   }
   end();
-  markCaptionsAndNotes(blocks, H);
+  markCaptionsAndNotes(blocks, W, H, body, sides);
+  markSubheadings(blocks, H, body);
   markChapterNumber(blocks, input, body);
   return { page, blocks, edges, body, width: W, height: H };
 }
@@ -908,13 +934,64 @@ function markChapterNumber(blocks: Block[], input: PageInput, body: number) {
   if (rule) b.rule = 1;
 }
 
-/** Small text next to a figure (or starting "Figure 2") is a caption; small text at the foot is a note. */
-function markCaptionsAndNotes(blocks: Block[], H: number) {
+/**
+ * Small text next to a figure (or starting "Figure 2") is a caption; small text at the foot is a
+ * note. 2.1.3.6: so is a short line centred right under or over a picture at the text's own size
+ * (pranjal's book sets its captions only a little smaller than the text): it was set as a
+ * justified paragraph.
+ */
+function markCaptionsAndNotes(blocks: Block[], W: number, H: number, body: number, sides: Map<Block, [number, number]>) {
   blocks.forEach((b, i) => {
-    if (b.k !== 'p' || (b.rel ?? 1) > 0.92) return;
+    if (b.k !== 'p') return;
+    const rel = b.rel ?? 1;
     const txt = b.runs.map((r) => r.t).join('');
-    const nearFig = blocks[i - 1]?.k === 'fig' || blocks[i + 1]?.k === 'fig';
-    if (/^(fig(ure)?|table|tab|chart|plate)\.?\s*[\dIVX]/i.test(txt) || nearFig) b.k = 'cap';
-    else if (b.y0 > 0.55 || b.y0 * H > H * 0.55) b.k = 'note';
+    const prev = blocks[i - 1];
+    const next = blocks[i + 1];
+    const above = prev?.k === 'fig' ? prev : null;
+    const below = next?.k === 'fig' ? next : null;
+    const side = sides.get(b);
+    // centred on the picture, and narrower than it (a paragraph runs its full width)
+    const centredOn = (f: FigureBlock | null) => {
+      if (!f || !side) return false;
+      const fx0 = f.x0 * W;
+      const fx1 = f.x1 * W;
+      return Math.abs((side[0] + side[1]) / 2 - (fx0 + fx1) / 2) < body * 1.5 && side[1] - side[0] < (fx1 - fx0) * 0.92;
+    };
+    const close = (above && (b.y0 - above.y1) * H < body * 2.5) || (below && (below.y0 - b.y1) * H < body * 2.5);
+    if (rel <= 0.92) {
+      if (FIG_LABEL.test(txt) || above || below) {
+        b.k = 'cap';
+        if (centredOn(above) || centredOn(below)) b.center = true;
+      } else if (b.y0 > 0.55) b.k = 'note';
+      return;
+    }
+    if (close && rel <= 1.05 && txt.length <= 200 && (centredOn(above) || centredOn(below) || FIG_LABEL.test(txt))) {
+      b.k = 'cap';
+      b.center = true;
+    }
+  });
+}
+
+/**
+ * 2.1.3.6: a short line set apart in italic, at the text's size, with text after it, is a section's
+ * subheading ("Human touch"). It was a one-line paragraph, so nothing kept it with its text and
+ * it could end a page alone (pranjal). Bold ones were headings already.
+ */
+function markSubheadings(blocks: Block[], H: number, body: number) {
+  blocks.forEach((b, i) => {
+    if (b.k !== 'p' || b.indent || b.center) return;
+    const next = blocks[i + 1];
+    if (!next || next.k !== 'p') return;
+    const txt = b.runs
+      .map((r) => r.t)
+      .join('')
+      .trim();
+    const rel = b.rel ?? 1;
+    if (!txt || txt.length > 70 || TERMINAL.test(txt) || rel < 0.95 || rel > 1.12) return;
+    if (!b.runs.every((r) => r.i || !r.t.trim())) return;
+    if ((b.y1 - b.y0) * H > body * 1.8) return; // one line
+    b.k = 'h';
+    b.level = 3;
+    delete b.open;
   });
 }

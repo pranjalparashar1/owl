@@ -191,8 +191,8 @@ button {
 
 /* The reader scrubber. 2.0.2: a 6 px track and a solid white knob, like iOS's own sliders.
    2.1.3.3: drawn by Owl (was a range input) for fine scrub; chapter starts are 2 px notches cut
-   in the track, page-coloured, like the chapter gaps in Podcasts' scrubber. 2.1.3.5: the notches
-   show only while dragging (many chapters made the resting bar look dashed), and an 18 px knob. */
+   in the track. 2.1.3.5: shown only while dragging, and an 18 px knob. 2.1.3.9: no notches (a
+   broken-looking line); chapters are bands of two owl colours instead (.scrubber-chapters). */
 .scrubber {
   position: relative;
   height: 32px;
@@ -213,18 +213,29 @@ button {
   border-radius: 3px;
   background: linear-gradient(to right, var(--scrub-fill) var(--fill, 0%), var(--scrub-rest) var(--fill, 0%));
 }
-.scrubber-tick {
+.scrubber-chapters {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--reader-bar);
+  inset: 0;
+  border-radius: inherit;
   opacity: 0;
   transition: opacity 0.2s var(--ease-ios);
 }
-.scrubber[data-dragging] .scrubber-tick {
+.scrubber[data-dragging] .scrubber-chapters {
   opacity: 1;
+}
+/* 2.1.3.9: another owl's colour for every second chapter while dragging (Bourne's 2.1.3.1 owls) */
+:root,
+:root[data-theme='light'] {
+  --scrub-alt: #e8b64a; /* snowy owl's golden eye, beside the barn owl's gold */
+}
+:root[data-theme='sepia'] {
+  --scrub-alt: #e39552; /* eagle-owl amber, beside the tawny's rufous */
+}
+:root[data-theme='dark'] {
+  --scrub-alt: #e39552;
+}
+:root[data-theme='black'] {
+  --scrub-alt: #e8b64a;
 }
 .scrubber-knob {
   position: absolute;

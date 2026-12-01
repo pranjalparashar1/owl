@@ -267,7 +267,12 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     moved under the finger, kept on the side the switch is on, and moved to put the finger on its
     other side when a tick is due (hold caught, a page went by). A resting finger still sends
     tiny moves, so the hold ticks at once. Untestable off a real iPhone (Chromium's switch doesn't
-    track drags); if ticks turn random again, that move is the cause. Riffling also found a bug normal turning hit: a section that
+    track drags); if ticks turn random again, that move is the cause. 2.2.6 (pranjal: ticks only when
+    riffling slowly): the switch was steered on `touchmove` only, but WebKit can judge it on the
+    pointer move that comes first, against the box the last move left, so a fast finger crossed it
+    at the wrong moments. It's now steered on both, the finger sits at the far ends (8% / 92%), and
+    flips are spaced at least 45 ms (about 22 ticks a second; a tick due over 140 ms ago is
+    dropped), so a fast riffle purrs instead of piling up flips the Taptic Engine drops. Riffling also found a bug normal turning hit: a section that
     ended on its run's last words made the next section empty, so the book stopped (fixed in
     2.2.0's `build`). Classic's scrubber switch (off) shows the native scroll indicator and never
     caps iOS's fling.

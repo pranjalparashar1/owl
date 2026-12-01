@@ -81,6 +81,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.3    | Bourne | Haptics: no random ticks (switch kept from drags, script path removed)       | live     |
 | 2.2.4    | Bourne | Book riffle left and right only (up and down do nothing)                     | live     |
 | 2.2.5    | Bourne | Riffle ticks: the grip's switch is steered under the finger to flip on cue   | live     |
+| 2.2.6    | Bourne | Riffle ticks at any speed (steered on pointer moves too, 45 ms spacing)      | live     |
 
 ## Messages
 

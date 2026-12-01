@@ -703,7 +703,9 @@ const SpreadReader = memo(
       const card = cardRef.current;
       let holdTimer = 0;
       // 2.2.5: a tick is due on the grip's switch (the hold caught, or a page went by); see gripMove
-      let tickWanted = false;
+      let tickWanted = 0; // when it became due (0 = none)
+      let lastFlip = 0;
+      let steerRef: (x: number, y: number) => void = () => {};
       let finger = { x: 0, y: 0 };
       let sh: {
         ox: number;
@@ -778,7 +780,7 @@ const SpreadReader = memo(
         // each page flicks over in a blink; a quick riffle retargets the slide mid-flight
         setTrack(k * geo.current.vw, true, RIFFLE_MS);
         haptic('tick');
-        tickWanted = true;
+        tickWanted ||= performance.now();
         showCard(k);
         if (crossed || k === r.hi || k === r.lo) {
           warm(dir);
@@ -794,7 +796,7 @@ const SpreadReader = memo(
         mode = 'shuttle';
         clearTextSelection();
         haptic('hold');
-        tickWanted = true;
+        tickWanted ||= performance.now();
         const pos = posRef.current;
         const from = pos && { page: pos.page, y: yFromPos(flowsDone.current.get(pos.page), pos) };
         anchorRef.current = null;
@@ -880,7 +882,14 @@ const SpreadReader = memo(
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (!start || pts.size !== 1) return;
         finger = { x: e.clientX, y: e.clientY };
-        if (mode === 'shuttle') return riffleMove();
+        if (mode === 'shuttle') {
+          riffleMove();
+          // 2.2.6: steered on the pointer move too. WebKit may judge the switch on this event,
+          // before the touchmove; with the box still where the last move left it, a fast finger
+          // crossed it at the wrong moments, so ticks only came through when riffling slowly.
+          steerRef(e.clientX, e.clientY);
+          return;
+        }
         const mx = e.clientX - start.x;
         const my = e.clientY - start.y;
         if (mode === 'hold') {
@@ -985,25 +994,34 @@ const SpreadReader = memo(
         onGrip = true;
         gripAt = { x: e.touches[0]?.clientX ?? 0, y: e.touches[0]?.clientY ?? 0 };
         on = !!hx?.checked;
-        tickWanted = false;
+        tickWanted = 0;
       };
-      const steer = (t: Touch) => {
+      // 2.2.6 (pranjal: ticks only when riffling slowly): one flip at most every TICK_GAP_MS, so a
+      // fast riffle is a steady purr rather than a pile of flips the Taptic Engine drops; a tick
+      // older than TICK_STALE_MS is let go, so none lands after the pages have stopped.
+      const TICK_GAP_MS = 45;
+      const TICK_STALE_MS = 140;
+      const steer = (x: number, y: number) => {
         if (!hx || !grip) return;
-        if (tickWanted) {
-          tickWanted = false;
+        const now = performance.now();
+        if (tickWanted && now - tickWanted > TICK_STALE_MS) tickWanted = 0;
+        if (tickWanted && now - lastFlip >= TICK_GAP_MS) {
+          tickWanted = 0;
+          lastFlip = now;
           on = !on;
         }
         const g = grip.getBoundingClientRect();
-        // off: the thumb is on the left, so the finger sits left; on: right
-        const left = t.clientX - g.left - HX_W * (on ? 0.85 : 0.15);
-        const top = t.clientY - g.top - HX_H / 2;
+        // off: the thumb is on the left, so the finger sits at the far left; on: the far right
+        const left = x - g.left - HX_W * (on ? 0.92 : 0.08);
+        const top = y - g.top - HX_H / 2;
         Object.assign(hx.style, { inset: 'auto', left: `${left}px`, top: `${top}px`, width: `${HX_W}px`, height: `${HX_H}px` });
         void hx.offsetLeft; // laid out before WebKit reads the switch's box for this move
       };
+      steerRef = steer;
       const gripMove = (e: TouchEvent) => {
         const t = e.touches[0];
         if (!t) return;
-        if (mode === 'shuttle') return steer(t); // the switch gets this move, steered
+        if (mode === 'shuttle') return steer(t.clientX, t.clientY); // the switch gets this move, steered
         const far = Math.hypot(t.clientX - gripAt.x, t.clientY - gripAt.y) > 6;
         if ((far || mode === 'hold') && e.cancelable) e.preventDefault();
       };

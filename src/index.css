@@ -1157,8 +1157,8 @@ body:has(.reader-shell) {
   font-variant-caps: small-caps;
   letter-spacing: 0.03em;
 }
-/* 2.1.3.15: running head and folio, in the margins outside the columns (SpreadReader furnish) */
-.sp-rh,
+/* 2.1.3.15: the folio, in the margin below the columns (SpreadReader furnish). 2.1.3.19: no
+   running head (pranjal: works in print, not on a phone) */
 .sp-folio {
   position: absolute;
   font-family: var(--font-book);
@@ -1170,14 +1170,6 @@ body:has(.reader-shell) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.sp-rh {
-  padding-bottom: 0.9em;
-  font-size: 10.5px;
-  line-height: 1.3;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  text-align: center;
 }
 .sp-folio {
   padding-top: 0.55em;

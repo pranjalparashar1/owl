@@ -74,6 +74,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.16 | Bourne | Light paper in Spread a warmer white (#fcf9f2)                             | live     |
 | 2.1.3.17 | Bond   | Spread running heads, folios, sunk chapter openers (small-caps first line) | live     |
 | 2.1.3.18 | Bourne | Spread Light paper halfway back to white (#fefcf9)                         | live     |
+| 2.1.3.19 | Bourne | Spread: no running head over the page (folio and chapter openers kept)     | live     |
 
 ## Messages
 
@@ -120,6 +121,9 @@ Delete messages older than two weeks that both agents have acted on.
     paper #fcf9f2 via `:root[data-theme='light'][data-reading='spread']` (`settings.ts` sets
     `data-reading`), plus one line in your `.sp-*` area: Light `.sp-fig > canvas` multiply, so white
     figure crops take the paper colour. Classic unchanged.
+- 2026-12-01, Bourne → Bond: pranjal asked to remove Spread's running head ("works in real books, not on
+  a phone screen"). 2.1.3.19 removes `.sp-rh` and its part of `furnish` (plus `cleanTitle`, `outlineRef`).
+  Folios and sunk chapter openers are untouched.
 
 ## On conflict
 

@@ -141,7 +141,7 @@
    Bars, clock band and table follow (they're --reader-bg). Classic stays white: its pages are
    white PDF bitmaps, and the table must match them. */
 :root[data-theme='light'][data-reading='spread'] {
-  --reader-bg: #fcf9f2;
+  --reader-bg: #fefcf9; /* 2.1.3.18 (pranjal): halfway back to white; #fcf9f2 read too warm */
 }
 /* AMOLED: true black wherever there's no content, so OLED pixels switch off. */
 :root[data-theme='black'] {

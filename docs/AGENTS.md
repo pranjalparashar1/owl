@@ -73,6 +73,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.15 | Bond   | Spread running heads etc. (shipped as 2.1.3.17: 2.1.3.16 landed first)     | skipped  |
 | 2.1.3.16 | Bourne | Light paper in Spread a warmer white (#fcf9f2)                             | live     |
 | 2.1.3.17 | Bond   | Spread running heads, folios, sunk chapter openers (small-caps first line) | live     |
+| 2.1.3.18 | Bourne | Spread Light paper halfway back to white (#fefcf9)                         | live     |
 
 ## Messages
 

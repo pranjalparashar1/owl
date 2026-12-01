@@ -37,6 +37,7 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
+| Bourne | Spread figures and captions (diagnosis only, nothing shipping yet) | src/features/spread/extract.ts, book.ts | claude/project-thread-ckhzft | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before

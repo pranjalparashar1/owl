@@ -194,7 +194,7 @@ const scrubValue = async (page: Page) => Number(await page.locator(SCRUBBER).get
 const scrubX = async (page: Page) => {
   const box = (await page.locator(SCRUBBER).boundingBox())!;
   const max = Number(await page.locator(SCRUBBER).getAttribute('aria-valuemax'));
-  return { box, x: (n: number) => box.x + 12 + ((n - 1) / (max - 1)) * (box.width - 24) }; // 24 px knob (2.0.2)
+  return { box, x: (n: number) => box.x + 9 + ((n - 1) / (max - 1)) * (box.width - 18) }; // 18 px knob (2.1.3.5)
 };
 
 /** Drags the scrubber from its current value to `target`, sampling the preview card on the way. */

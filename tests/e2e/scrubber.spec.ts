@@ -115,3 +115,20 @@ test('chapter starts are notches on the scrubber and the scrub card names the ch
   await page.locator('.scrubber').dispatchEvent('keydown', { key: 'ArrowRight' });
   await expect(page.locator('.scrub-card')).toContainText('Chapter Two: The Defect');
 });
+
+test('chapter breaks show only while dragging; the bars never select text (2.1.3.5)', async ({ page }) => {
+  await importChronicle(page);
+  await openChronicle(page);
+  await showReaderBars(page);
+  const tick = page.locator('.scrubber-tick').first();
+  await expect(tick).toHaveCSS('opacity', '0');
+  const box = (await page.locator('.scrubber').boundingBox())!;
+  await page.mouse.move(box.x + 9, box.y + 16);
+  await page.mouse.down();
+  await expect(tick).toHaveCSS('opacity', '1');
+  await page.mouse.up();
+  await expect(tick).toHaveCSS('opacity', '0');
+  // a long press on the bottom bar once selected "Page 1 of 12" and opened Look up
+  await expect(page.locator('footer')).toHaveCSS('user-select', 'none');
+  await expect(page.locator('.scrubber-knob')).toHaveCSS('width', '18px');
+});

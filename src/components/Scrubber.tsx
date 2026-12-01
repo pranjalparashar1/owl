@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 /** Fine scrub speeds, by how far the finger has slid up off the track (like iOS Music). */
 export type ScrubSpeed = 1 | 0.5 | 0.25 | 0;
@@ -10,7 +10,7 @@ const SPEED_AT: [number, ScrubSpeed][] = [
 const FINE_PX_PER_PAGE = 8;
 const SNAP_PX = 8; // at full speed, the knob sticks to a chapter start this close to it
 const GRAB_PX = 22; // a press this close to the knob grabs it; further away, the knob jumps there first
-const KNOB = 24;
+const KNOB = 18; // 2.1.3.5: was 24 (pranjal: smaller)
 
 interface Props {
   value: number;
@@ -31,6 +31,8 @@ interface Props {
 export default function Scrubber({ value, max, disabled, ticks, onInput, onCommit, label }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ v: number; x: number; id: number } | null>(null);
+  /** 2.1.3.5: the chapter breaks show only while dragging; at rest the bar is one plain track. */
+  const [dragging, setDragging] = useState(false);
   const span = Math.max(1, max - 1);
   const frac = (n: number) => (n - 1) / span;
   const fill = max > 1 ? frac(value) * 100 : 0;
@@ -58,6 +60,7 @@ export default function Scrubber({ value, max, disabled, ticks, onInput, onCommi
     const knobX = r.left + KNOB / 2 + frac(value) * w;
     const v = Math.abs(e.clientX - knobX) <= GRAB_PX ? value : clamp(1 + ((e.clientX - r.left - KNOB / 2) / w) * span);
     drag.current = { v, x: e.clientX, id: e.pointerId };
+    setDragging(true);
     emit(v, 1, span / w);
   };
   const move = (e: React.PointerEvent) => {
@@ -75,6 +78,7 @@ export default function Scrubber({ value, max, disabled, ticks, onInput, onCommi
   const up = (e: React.PointerEvent) => {
     if (!drag.current || e.pointerId !== drag.current.id) return;
     drag.current = null;
+    setDragging(false);
     onCommit();
   };
   const key = (e: React.KeyboardEvent) => {
@@ -94,7 +98,9 @@ export default function Scrubber({ value, max, disabled, ticks, onInput, onCommi
       data-part="Scrubber"
       role="slider"
       tabIndex={disabled ? -1 : 0}
-      className="scrubber min-w-0 flex-1"
+      className="scrubber no-callout min-w-0 flex-1"
+      data-dragging={dragging || undefined}
+      onContextMenu={(e) => e.preventDefault()}
       aria-label="Page"
       aria-valuemin={1}
       aria-valuemax={max}

@@ -191,7 +191,8 @@ button {
 
 /* The reader scrubber. 2.0.2: a 6 px track and a solid white knob, like iOS's own sliders.
    2.1.3.3: drawn by Owl (was a range input) for fine scrub; chapter starts are 2 px notches cut
-   in the track, page-coloured, like the chapter gaps in Podcasts' scrubber. */
+   in the track, page-coloured, like the chapter gaps in Podcasts' scrubber. 2.1.3.5: the notches
+   show only while dragging (many chapters made the resting bar look dashed), and an 18 px knob. */
 .scrubber {
   position: relative;
   height: 32px;
@@ -205,8 +206,8 @@ button {
 }
 .scrubber-track {
   position: absolute;
-  left: 12px;
-  right: 12px;
+  left: 9px;
+  right: 9px;
   top: 13px;
   height: 6px;
   border-radius: 3px;
@@ -219,13 +220,18 @@ button {
   width: 2px;
   margin-left: -1px;
   background: var(--reader-bar);
+  opacity: 0;
+  transition: opacity 0.2s var(--ease-ios);
+}
+.scrubber[data-dragging] .scrubber-tick {
+  opacity: 1;
 }
 .scrubber-knob {
   position: absolute;
-  top: 4px;
-  width: 24px;
-  height: 24px;
-  margin-left: -12px;
+  top: 7px;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
   border-radius: 50%;
   background: var(--scrub-knob);
   box-shadow:
@@ -234,8 +240,8 @@ button {
   transition: transform 200ms var(--ease-ios);
   pointer-events: none;
 }
-.scrubber:active .scrubber-knob {
-  transform: scale(1.15);
+.scrubber[data-dragging] .scrubber-knob {
+  transform: scale(1.25);
 }
 .scrubber:focus-visible .scrubber-knob {
   box-shadow:

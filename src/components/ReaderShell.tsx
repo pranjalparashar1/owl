@@ -374,7 +374,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const onBarSlid = (e: React.TransitionEvent) => {
     if (e.target === e.currentTarget && e.propertyName === 'transform') setBarsParked(!barsShown);
   };
-  const barBase = 'fixed inset-x-0 z-30 border-line bg-reader-bar will-change-transform';
+  // 2.1.3.5: no-callout: a long press on the bars selected the page label ("Page 574") and opened Look up
+  const barBase = 'no-callout fixed inset-x-0 z-30 border-line bg-reader-bar will-change-transform';
 
   return (
     <div className="reader-shell fixed inset-0 overflow-hidden" style={{ background: 'var(--reader-bg)' }}>

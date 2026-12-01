@@ -340,6 +340,7 @@ storage numbers, and memory on long clips and long sessions.
 
 - **iOS range inputs move on a track tap after `touchend`** (2.0.7). A tap fires `input` with no release after it, so anything opened on input and closed on release (the scrub card) stays open. Close it on another signal too: the reader bars hiding.
 - **A button that unmounts under the finger can leave an empty, non-collapsed selection** (2.1.3.3, the back chip). The reader ignores taps while a selection isn't collapsed, so the next tap did nothing. Clear the selection in the handler. Also: 2.1.3.3 replaced the range input with Owl's own `Scrubber` (fine scrub needs the finger's height), so the 2.0.7 quirk no longer applies to it.
+- **A long press on chrome selects its nearest text** (2.1.3.5). iOS picked "Page 574 of 803" in the bottom bar from a long press on the scrubber, and the Look up pill opened. Every bar gets `no-callout` (user-select: none).
 
 ## 8. Debugging checklist
 

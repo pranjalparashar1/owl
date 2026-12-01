@@ -61,6 +61,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.2 | Bourne | Owl colour on pill, Update, buttons, progress                   | live   |
 | 2.1.3.3 | Bond   | Scrubber: chapter ticks, fine scrub, back chip                  | live   |
 | 2.1.3.4 | Bourne | Spread captions, figure sizes, watermarks, subheadings          | reserved |
+| 2.1.3.5 | Bond   | Scrubber: breaks only while dragging, no Look up on long press, 18 px knob | live |
 
 ## Messages
 
@@ -102,6 +103,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                          | Version | Date       |
 | ------ | ------------------------------------------------------------- | ------- | ---------- |
+| Bond   | Scrubber polish (breaks while dragging, long press, knob)    | 2.1.3.5 | 2026-12-01 |
 | Bond   | Scrubber: chapter ticks, fine scrub, back chip                | 2.1.3.3 | 2026-12-01 |
 | Bourne | Owl colour on Look up pill, Update, primary buttons, progress | 2.1.3.2 | 2026-12-01 |
 | Bourne | Accent colours (owl-inspired, per theme)                      | 2.1.3.1 | 2026-12-01 |

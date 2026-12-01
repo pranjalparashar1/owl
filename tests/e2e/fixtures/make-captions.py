@@ -1,8 +1,8 @@
 """Regenerates captions.pdf (2.1.3.6, pranjal's Optimus page 77): twelve 6x9 in. pages of prose
 (10.5 pt). Page 7 is a chapter opening with two pictures, each with a centred caption at 10 pt
 (56% of the page's width, as in the book; only a little smaller than the text, so size alone can't tell it's a caption) and little else.
-Every page carries an invisible (white) "OceanofPDF.com" under its last line, as download sites
-stamp them. Pages 3, 5, 8, 10 and 11 open sections with an italic subheading at text size.
+"OceanofPDF.com" (white, invisible) sits under the last line of pages 3, 7 and 11 only (2.1.3.7:
+the real book stamps it at some section ends, too few pages for a running-head rule). Pages 3, 5, 8, 10 and 11 open sections with an italic subheading at text size.
 Usage: python3 tests/e2e/fixtures/make-captions.py  (needs reportlab and Pillow)"""
 from pathlib import Path
 import random
@@ -95,7 +95,8 @@ for n in range(1, 13):
         y = prose(c, y, [para(rnd.randrange(60, 110)) for _ in range(6)], n not in SUBS)
         c.setFont('Times-Roman', 9)
         c.drawCentredString(W / 2, 30, str(70 + n))
-        stamp(c, max(y, 44))
+        if n in (3, 11):  # 2.1.3.7: like pranjal's book, only at some section ends
+            stamp(c, max(y, 44))
     c.showPage()
 c.save()
 print('wrote', OUT)

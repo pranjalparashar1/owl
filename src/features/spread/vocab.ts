@@ -27,7 +27,7 @@ export interface BookWords {
 export const MIN_WORDS = 3000;
 
 let book: BookWords | null = null;
-let shape: { body: number; repeats: Set<string> } | null = null;
+let shape: { body: number; repeats: Set<string>; lines: Record<string, number> } | null = null;
 export const setBookWords = (w: BookWords | null) => {
   book = w && w.total >= MIN_WORDS ? w : null;
   shape = w ? shapeOf(w) : null;
@@ -41,7 +41,7 @@ const URLISH = /^(https?:\/\/|www\.)?[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)*\.(com|org
 /** A short line on this share of pages (or more) is stamped on them, not written: a watermark. */
 const REPEAT_SHARE = 0.3;
 const REPEAT_MIN_PAGES = 8;
-function shapeOf(w: BookWords): { body: number; repeats: Set<string> } {
+function shapeOf(w: BookWords): { body: number; repeats: Set<string>; lines: Record<string, number> } {
   let body = 0;
   let most = 0;
   for (const [k, n] of Object.entries(w.sizes ?? {}))
@@ -53,7 +53,7 @@ function shapeOf(w: BookWords): { body: number; repeats: Set<string> } {
   const pages = w.pages ?? 0;
   if (pages >= REPEAT_MIN_PAGES)
     for (const [k, n] of Object.entries(w.lines ?? {})) if (n >= pages * REPEAT_SHARE) repeats.add(k);
-  return { body, repeats };
+  return { body, repeats, lines: w.lines ?? {} };
 }
 
 /** 2.1.3.6: the size most of the book's text is set in (0 until the book has been read). A page
@@ -62,11 +62,14 @@ export const bookBody = () => shape?.body ?? 0;
 /** 2.1.3.6: whether a line is one the book stamps on page after page ("OceanofPDF.com"). */
 export const isRepeat = (text: string) => {
   const k = lineKey(text);
-  if (k.length < 6 || !shape?.repeats.has(k)) return false;
-  // a line that ends a sentence is the book's own, however often it comes back (a refrain, a
-  // paragraph's last words); a web address or a running head ends without one
+  if (k.length < 6 || !shape) return false;
   const t = text.trim();
-  return URLISH.test(t) || !/[.!?:;"”’)\]]$/.test(t);
+  // 2.1.3.7: a web address on its own, set on two pages or more, wherever on them: pranjal's book
+  // stamps "OceanofPDF.com" at chapter ends only, too few pages for the share below
+  if (URLISH.test(t)) return (shape.lines[k] ?? 0) >= 2;
+  // a line that ends a sentence is the book's own, however often it comes back (a refrain, a
+  // paragraph's last words); a running head ends without one
+  return shape.repeats.has(k) && !/[.!?:;"”’)\]]$/.test(t);
 };
 
 const HY = '[-\\u00ad\\u2010]';

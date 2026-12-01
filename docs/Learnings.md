@@ -182,7 +182,7 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     or drops the glyph), so `repairText` lines the operator list's glyphs up with the text and
     fills every glyph that painted ink but gave no letters, choosing by width and by which
     choice makes known words across the book (one "often" settles a font's ft glyph). Spread
-    is set in Literata (bundled, variable weight 370, 340 in dark themes), loaded before any
+    is set in Literata (bundled, variable weight 340 in every theme since 2.2.9: the weight changes letter widths, so line breaks), loaded before any
     layout. A drag frame still queued when the finger lifts must be dropped, or it lands after
     the turn starts and pins the page mid-turn.
 34. **Every tappable part has a name, checked by the build** (2.1.2). `scripts/check-parts.mjs`

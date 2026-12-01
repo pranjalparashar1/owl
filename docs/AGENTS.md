@@ -37,7 +37,6 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
-| Bond | Spread text weight 340 in every theme | src/index.css | claude/project-thread-947o8z | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -85,7 +84,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.6    | Bourne | Riffle ticks at any speed (steered on pointer moves too, 45 ms spacing)      | live     |
 | 2.2.7    | Bond   | Spread: no scrambled words after a book riffle (layout measured unscaled)    | live     |
 | 2.2.8    | Bond   | Haptics: hold and riffle ticks wherever the thumb lands on the folio         | live     |
-| 2.2.9    | Bond   | Spread text weight 340 in every theme (Dark's line breaks everywhere)        | reserved |
+| 2.2.9    | Bond   | Spread text weight 340 in every theme (Dark's line breaks everywhere)        | live     |
 
 ## Messages
 
@@ -168,6 +167,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                        | Version  | Date       |
 | ------ | --------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Spread text weight 340 in every theme                                       | 2.2.9    | 2026-12-01 |
 | Bond   | Haptics: riffle switch steered far off the finger (`steer`, Spread)         | 2.2.8    | 2026-12-01 |
 | Bond   | Spread: pages laid out unscaled during a riffle (`.sp-stage`)               | 2.2.7    | 2026-12-01 |
 | Bourne | 2.2 navigation: page shuttle (`.sp-grip`), scrubber switch, Open in browser | 2.2.0    | 2026-12-01 |

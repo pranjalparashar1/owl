@@ -122,6 +122,8 @@ const RIFFLE_EASY = 80;
 const RIFFLE_FAR = 60;
 /** A page flicks over in this long while riffling. */
 const RIFFLE_MS = 120;
+/** 2.2.7: the book's draw back and return (`.sp-book` transition in index.css). */
+const BOOK_MS = 320;
 
 interface Sec {
   start: Pos;
@@ -149,6 +151,7 @@ const SpreadReader = memo(
 
     const viewRef = useRef<HTMLDivElement>(null);
     const trackRef = useRef<HTMLDivElement>(null);
+    const stageRef = useRef<HTMLDivElement>(null);
     const probeRef = useRef<HTMLDivElement>(null);
     const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
     const [pool, setPool] = useState<RenderPool | null | undefined>(undefined);
@@ -421,7 +424,10 @@ const SpreadReader = memo(
         if (g0 !== gen.current) return null;
         const { wrap, flow } = newFlowEl();
         wrap.style.visibility = 'hidden';
-        trackRef.current!.appendChild(wrap);
+        // 2.2.7: measured at full size. Every page cut below reads the lines' client rects against
+        // the page width; inside the riffle's book (scale 0.9) they came out 10% short, so
+        // paragraphs were cut at the wrong lines and their words came out in the wrong order.
+        stageRef.current!.appendChild(wrap);
         typeset(flow, fl, chapters.current, start, end, g);
         keepTogether(flow, g.pitch); // 2.1.3.6: headings with their text, pictures with their captions
         splitAtColumns(flow, g.pitch); // 2.1.2.9: iOS highlights a selection only in a paragraph's first column
@@ -458,6 +464,7 @@ const SpreadReader = memo(
 
     const place = (s: Sec) => {
       if (s.wrap) {
+        if (s.wrap.parentNode !== trackRef.current) trackRef.current?.appendChild(s.wrap); // from the stage
         s.wrap.style.transform = `translateX(${s.first * geo.current.vw}px)`;
         s.wrap.style.visibility = '';
       }
@@ -828,7 +835,8 @@ const SpreadReader = memo(
             if (to !== s0.k0 && s0.from) propsRef.current.onRiffled?.(s0.fromLabel, s0.from, folioAt(to));
             void tend();
           },
-          prefersReducedMotion() ? 0 : RIFFLE_MS + 20,
+          // 2.2.7: once the book is full size again; the page's place is read from its lines' rects
+          prefersReducedMotion() ? 0 : Math.max(RIFFLE_MS, BOOK_MS) + 20,
         );
       };
       const cancelHold = () => {
@@ -1183,6 +1191,8 @@ const SpreadReader = memo(
         <div className="sp-book">
           <div ref={trackRef} className="sp-track" />
         </div>
+        {/* 2.2.7: new sections are laid out and measured here, never inside the riffle's shrunk book */}
+        <div ref={stageRef} className="sp-stage" aria-hidden />
         <div className="sp-edges" aria-hidden />
         {/* 2.2.2: a real, invisible iOS switch under the finger (Kiron's way): the phone ticks when a finger flips it */}
         <div ref={gripRef} data-part="Folio grip" className="sp-grip" aria-hidden>

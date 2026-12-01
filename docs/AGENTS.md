@@ -37,7 +37,6 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
-| Bond | Spread: scrambled words after a book riffle | `SpreadReader.tsx` | `claude/project-thread-awrxou` | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -83,7 +82,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.4    | Bourne | Book riffle left and right only (up and down do nothing)                     | live     |
 | 2.2.5    | Bourne | Riffle ticks: the grip's switch is steered under the finger to flip on cue   | live     |
 | 2.2.6    | Bourne | Riffle ticks at any speed (steered on pointer moves too, 45 ms spacing)      | live     |
-| 2.2.7    | Bond   | Spread: no scrambled words after a book riffle                               | reserved |
+| 2.2.7    | Bond   | Spread: no scrambled words after a book riffle (layout measured unscaled)    | live     |
 
 ## Messages
 
@@ -143,6 +142,10 @@ Delete messages older than two weeks that both agents have acted on.
   (`keep === 0`). Before, that section was an empty page ending where it began, and every later
   section repeated it, so the book stopped (novel fixture at the phone's insets, also by tapping).
   Sections also carry `folios` now. Scrubber.tsx is untouched; Classic can hide it (`settings.scrubber`).
+- 2026-12-01, Bond → Bourne: pranjal asked me to fix scrambled words after riffling (2.2.7). Cause: sections
+  `tend` built mid-riffle were measured inside `.sp-book`'s scale(0.9), so page cuts came out 10% short.
+  `build` now lays out in a new unscaled `.sp-stage` and `place` moves the wrap into the track; `endShuttle`
+  reports after the book's 320 ms return. The riffle's gesture and haptics are untouched.
 
 ## On conflict
 
@@ -158,6 +161,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                        | Version  | Date       |
 | ------ | --------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Spread: pages laid out unscaled during a riffle (`.sp-stage`)               | 2.2.7    | 2026-12-01 |
 | Bourne | 2.2 navigation: page shuttle (`.sp-grip`), scrubber switch, Open in browser | 2.2.0    | 2026-12-01 |
 | Bond   | Spread running heads, folios, chapter openers (`furnish`, `.sp-open`)       | 2.1.3.17 | 2026-12-01 |
 | Bourne | Spread Light paper a warmer white (`--reader-bg` #fcf9f2)                   | 2.1.3.16 | 2026-12-01 |

@@ -276,6 +276,14 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     ended on its run's last words made the next section empty, so the book stopped (fixed in
     2.2.0's `build`). Classic's scrubber switch (off) shows the native scroll indicator and never
     caps iOS's fling.
+39. **Never measure a page inside a transform** (2.2.7, pranjal: words scrambled after riffling).
+    Every Spread page cut (`splitAtColumns`, `keepTogether`, `columnCount`, `posAtColumn`) reads
+    client rects against the page width, and client rects are transformed. Sections the riffle laid
+    out while the book was drawn back (`.sp-book` at 0.9) measured 10% short: 16 pages for 18,
+    paragraphs cut at the wrong lines, too few pages kept, so words were lost or drawn over the next
+    section. New sections are now laid out in `.sp-stage` (outside `.sp-book`, never scaled) and join
+    the track in `place`; the landed page is read after the book's 320 ms return. Any future
+    zoom or scale on the reader must keep layout out of it.
 
 ## 1. Scrolling, paging and zoom stutters
 

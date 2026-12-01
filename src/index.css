@@ -982,6 +982,14 @@ body:has(.reader-shell) {
   inset: 0;
   will-change: transform;
 }
+/* 2.2.7: where a new section is laid out, unscaled (the riffle shrinks .sp-book), before it joins the track */
+.sp-stage {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  visibility: hidden;
+  pointer-events: none;
+}
 .sp-sec {
   position: absolute;
   top: 0;

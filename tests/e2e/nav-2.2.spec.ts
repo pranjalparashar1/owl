@@ -118,3 +118,45 @@ test('dragging left riffles forward, right goes back (2.2.4: left and right only
   expect(await screenNo(page)).toBeLessThan(6);
   await page.mouse.up();
 });
+
+test('pages laid out during a riffle are measured at full size (2.2.7)', async ({ page }) => {
+  await openInSpread(page, 'novel.pdf');
+  const g = (await page.locator('.sp-grip').boundingBox())!;
+  const x = g.x + g.width / 2;
+  const y = g.y + g.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  // slowly to the book's end, so the sections ahead are laid out while the book is drawn back (scale 0.9)
+  for (let i = 1; i <= 40; i++) {
+    await page.mouse.move(x - i * 6, y);
+    await page.waitForTimeout(60);
+  }
+  await page.waitForTimeout(800);
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  // each section needs as many pages as it was given: measured shrunk, its text took 10% fewer, so it
+  // was given too few pages and the words past them were lost or drawn over the next section's
+  const short = await page.evaluate(() => {
+    type S = { first: number; screens: number; last: boolean; flow: HTMLElement | null };
+    const w = window as unknown as { __owlSpread: { chain: { current: S[] } } };
+    const out: string[] = [];
+    for (const s of w.__owlSpread.chain.current) {
+      if (!s.flow) continue;
+      const h = s.flow.getBoundingClientRect();
+      const end = s.flow.querySelector('.sp-end')?.previousElementSibling;
+      const rs = [...(end?.getClientRects() ?? [])].filter((r) => r.width > 0);
+      const n = rs.length ? Math.floor((rs[rs.length - 1].left - h.left + 1) / 390) + 1 : 1;
+      if (n < s.screens || (s.last && n !== s.screens)) out.push(`section at ${s.first}: ${s.screens} pages, text needs ${n}`);
+    }
+    return out;
+  });
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { __owlSpread: { chain: { current: { last: boolean }[] } } }).__owlSpread.chain.current.some(
+        (s) => s.last,
+      ),
+    ),
+  ).toBe(true);
+  expect(short).toEqual([]);
+});

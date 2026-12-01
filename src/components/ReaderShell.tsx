@@ -253,6 +253,20 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     onError: setError,
     startAt,
     textSize: TEXT_SIZES[settings.textSize],
+    nativeScroll: !settings.scrubber,
+  };
+  // 2.2: Classic without the scrubber scrolls with the device's own scrolling
+  const showScrubber = spread || settings.scrubber;
+  /** 2.2: in a browser tab (not the Home Screen app, where a new window opens Safari's in-app sheet,
+   * Learnings 35), the PDF itself in the browser's own viewer, for its zoom, find and print. */
+  const inBrowser = !(matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone);
+  const openInBrowser = () => {
+    if (!file) return;
+    const url = URL.createObjectURL(new Blob([file.data], { type: 'application/pdf' }));
+    // opened in the click itself, or a popup blocker stops it
+    window.open(url, '_blank', 'noopener');
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    setSettingsOpen(false);
   };
 
   const pageCount = location?.pageCount ?? 0;
@@ -518,15 +532,17 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
                 <span className="scrub-speed">{scrubSpeed === 0.5 ? '½×' : scrubSpeed === 0.25 ? '¼×' : 'Fine'}</span>
               )}
             </div>
-            <Scrubber
-              value={scrubValue}
-              max={scrubMax}
-              disabled={!location || pageCount < 2}
-              ticks={ticks}
-              onInput={onScrubInput}
-              onCommit={commitScrub}
-              label={`Page ${scrubValue} of ${pageCount}`}
-            />
+            {showScrubber && (
+              <Scrubber
+                value={scrubValue}
+                max={scrubMax}
+                disabled={!location || pageCount < 2}
+                ticks={ticks}
+                onInput={onScrubInput}
+                onCommit={commitScrub}
+                label={`Page ${scrubValue} of ${pageCount}`}
+              />
+            )}
           </div>
           <div data-part="Page label" className="mt-1 truncate text-[12px] text-muted">
             {scrubLabel}
@@ -561,6 +577,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         onZoom={(dir) => readerRef.current?.zoom(dir)}
         onMode={onMode}
         onTextSize={onTextSize}
+        onScrubber={(on) => onSettings({ scrubber: on })}
+        onOpenInBrowser={inBrowser && file ? openInBrowser : undefined}
         onClose={() => setSettingsOpen(false)}
         onClips={() => {
           setSettingsOpen(false);

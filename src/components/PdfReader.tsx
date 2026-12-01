@@ -401,6 +401,9 @@ const PdfReader = memo(
     const refreshDetailRef = useRef<() => void>(() => {});
     /** Tells the fling cap that the next scroll is Owl's own (a page jump, the arrow keys). */
     const flingDisarm = useRef<() => void>(() => {});
+    // 2.2: no scrubber, so iOS's own fling is how you cross the book: never capped
+    const nativeScroll = useRef(!!props.nativeScroll);
+    nativeScroll.current = !!props.nativeScroll;
     /** 2.0.3.7: where a zoom's own restore put the scroll box. Its scroll event isn't the reader
      * scrolling, so it mustn't hold the queue (and the screen's sharp redraw) for SCROLL_IDLE_MS. */
     const ownScroll = useRef<{ l: number; t: number } | null>(null);
@@ -847,7 +850,7 @@ const PdfReader = memo(
         speed = 0;
       };
       const onScroll = () => {
-        if (touching || glide) return;
+        if (touching || glide || nativeScroll.current) return;
         const t = performance.now();
         if (t - releasedAt > 3000) return; // not a fling (a jump, the arrow keys, a restore)
         const top = el.scrollTop;
@@ -1820,7 +1823,7 @@ const PdfReader = memo(
           data-part="Page column"
           ref={scrollerRef}
           onClick={onClick}
-          className={`pdf-scroller pdf-scrolled${atDefault ? '' : ' pdf-zoomed'}`}
+          className={`pdf-scroller pdf-scrolled${atDefault ? '' : ' pdf-zoomed'}${props.nativeScroll ? ' pdf-native' : ''}`}
         >
           <div
             ref={trackRef}

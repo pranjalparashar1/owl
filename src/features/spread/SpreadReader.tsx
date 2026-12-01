@@ -21,6 +21,8 @@ import { pageImageMatrices, toCanvasSpace } from '../../lib/pageImages';
 import { readOutline } from '../../lib/outline';
 import { prefersReducedMotion } from '../../hooks/useFocusTrap';
 import { clearTextSelection } from '../../hooks/useTextSelection';
+import { haptic } from '../../lib/haptics';
+import { chapterLevel, chapterTitleAt } from '../../lib/chapters';
 import type { OutlineItem, ReaderHandle, ReaderProps } from '../../components/readerTypes';
 import type { ReaderTheme } from '../../types';
 import type { PageFlow, TextBlock } from './extract';
@@ -109,6 +111,17 @@ const TURN_ZONE = 0.25;
 const TURN_EASE = 'cubic-bezier(.22,.8,.24,1)';
 const LINE = 1.5;
 
+/** 2.2 page shuttle: hold the folio this long (no haptic before it), then drag. */
+const HOLD_MS = 280;
+/** No movement inside this many px of where the hold began: the finger can rest without drifting. */
+const DEAD = 14;
+/** Speed in book pages a second: just past the dead zone, and RANGE px further out (and beyond). */
+const V_MIN = 1.4;
+const V_MAX = 16;
+const RANGE = 190;
+/** How fast the speed follows the finger (s): eased, so starts and reversals never jerk. */
+const TAU = 0.12;
+
 interface Sec {
   start: Pos;
   /** where the next section starts (exclusive end of this one) */
@@ -118,6 +131,8 @@ interface Sec {
   /** global screen index of its first screen, and how many it has */
   first: number;
   screens: number;
+  /** 2.2: each screen's folio, for the page shuttle's card */
+  folios: number[];
   wrap: HTMLDivElement | null;
   flow: HTMLDivElement | null;
 }
@@ -317,6 +332,23 @@ const SpreadReader = memo(
       };
     }, [size, fontPx]);
 
+    // ---- 2.2 page shuttle: the folio's grip (44 pt and more around it) and the card
+    const gripRef = useRef<HTMLDivElement>(null);
+    const cardRef = useRef<HTMLDivElement>(null);
+    const levelRef = useRef<OutlineItem[]>([]);
+    useEffect(() => {
+      levelRef.current = chapterLevel(outline ?? []);
+    }, [outline]);
+    const placeGrip = () => {
+      const el = gripRef.current;
+      if (!el) return;
+      const g = geo.current;
+      const right = Math.min(g.vw, g.left + g.colW + 20);
+      // at least 48 px tall, even without a home indicator under it
+      const top = Math.min(g.top + g.colH - 2, (viewRef.current?.clientHeight ?? 0) - 48);
+      Object.assign(el.style, { left: `${right - 96}px`, width: '96px', top: `${top}px`, bottom: '0px' });
+    };
+
     // ---- sections
     const screen = useRef(0);
     const chain = useRef<Sec[]>([]);
@@ -357,6 +389,7 @@ const SpreadReader = memo(
      * 2.1.3.19 (pranjal): no running head over the page; it works in print, not on a phone. */
     const furnish = (wrap: HTMLDivElement, flow: HTMLDivElement, keep: number, next: Pos, g: typeof geo.current) => {
       const frag = document.createDocumentFragment();
+      const folios: number[] = [];
       for (let k = 0; k < keep; k++) {
         const top = posAtColumn(flow, k, g.pitch);
         const after = (k + 1 < keep ? posAtColumn(flow, k + 1, g.pitch) : null) ?? next;
@@ -366,10 +399,12 @@ const SpreadReader = memo(
         const f = document.createElement('div');
         f.className = 'sp-folio';
         f.textContent = String(folio);
+        folios.push(folio);
         Object.assign(f.style, { left: `${x}px`, width: `${g.colW}px`, top: `${g.top + g.colH}px` });
         frag.appendChild(f);
       }
       wrap.appendChild(frag);
+      return folios;
     };
 
     /** Lays out a section: from `start`, to `end` when known, else to its run's end (plus the
@@ -396,6 +431,14 @@ const SpreadReader = memo(
           const B: Pos = { page: last + 1, b: 0, c: 0 };
           const bcol = columnOfPos(flow, B, g.pitch);
           keep = bcol < 0 ? n : atColumnTop(flow, B) ? bcol : bcol + 1;
+          if (keep === 0) {
+            // 2.2: nothing of this run is left before the next one starts (the last section ended
+            // at its final words). Kept as an empty page, it ended where it began and every later
+            // section was the same empty page: the book stopped there. Start at the next run.
+            wrap.remove();
+            const b = await build(B, null, g0);
+            return b && { ...b, start };
+          }
           if (g.cols === 2 && keep % 2) keep++;
           if (keep >= n) {
             keep = n;
@@ -403,10 +446,10 @@ const SpreadReader = memo(
           } else next = posAtColumn(flow, keep, g.pitch) ?? { page: last + 2, b: 0, c: 0 };
         }
         keep = Math.max(1, keep);
-        furnish(wrap, flow, keep, next, g);
+        const folios = furnish(wrap, flow, keep, next, g);
         const screens = Math.ceil(keep / g.cols);
         wrap.style.width = `${screens * g.vw}px`;
-        return { start, end: next, last: next.page > numPages, first: 0, screens, wrap, flow };
+        return { start, end: next, last: next.page > numPages, first: 0, screens, folios, wrap, flow };
       },
       // eslint-disable-next-line react-hooks/exhaustive-deps
       [chunkEnd, numPages, getFlow, lang],
@@ -493,10 +536,10 @@ const SpreadReader = memo(
     const posRef = useRef<Pos | null>(null);
     const anchorRef = useRef<Pos | null>(null);
 
-    const setTrack = (x: number, animate: boolean) => {
+    const setTrack = (x: number, animate: boolean, ms = TURN_MS) => {
       const t = trackRef.current;
       if (!t) return;
-      t.style.transition = animate && !prefersReducedMotion() ? `transform ${TURN_MS}ms ${TURN_EASE}` : 'none';
+      t.style.transition = animate && !prefersReducedMotion() ? `transform ${ms}ms ${TURN_EASE}` : 'none';
       t.style.transform = `translate3d(${-x}px,0,0)`;
     };
 
@@ -521,6 +564,7 @@ const SpreadReader = memo(
             if (!b || g0 !== gen.current) return;
             s.wrap = b.wrap;
             s.flow = b.flow;
+            s.folios = b.folios;
             place(s);
             void drawSec(s, themeRef.current);
             continue;
@@ -568,6 +612,7 @@ const SpreadReader = memo(
         if (!doc || !size.w || !trackRef.current) return;
         const g0 = ++gen.current;
         computeGeo();
+        placeGrip();
         setBusy(true);
         const page = Math.min(Math.max(1, target.page), doc.numPages);
         const s = await build({ page: chunkStart(page), b: 0, c: 0 }, null, g0);
@@ -641,10 +686,167 @@ const SpreadReader = memo(
       const el = viewRef.current!;
       const pts = new Map<number, { x: number; y: number }>();
       let start: { x: number; y: number; t: number } | null = null;
-      let mode: 'none' | 'drag' | 'pinch' | 'scroll' = 'none';
+      let mode: 'none' | 'drag' | 'pinch' | 'scroll' | 'hold' | 'shuttle' = 'none';
       let dx = 0;
       let raf = 0;
       let hist: Array<{ x: number; t: number }> = [];
+
+      // ---- 2.2 page shuttle. Hold the folio (a haptic says it's caught), then drag: up or left
+      // riffles forward, down or right goes back, faster the farther the finger is from where the
+      // hold began (rate control, like a jog shuttle). The pages slide past continuously, one
+      // transform per frame; each page passing ticks; on release the page in motion snaps home.
+      const grip = gripRef.current;
+      const card = cardRef.current;
+      let holdTimer = 0;
+      let loop = 0;
+      let finger = { x: 0, y: 0 };
+      let sh: {
+        ox: number;
+        oy: number;
+        p: number;
+        v: number;
+        axis: 0 | 1 | 2; // 0 = resting, 1 = up/down, 2 = left/right
+        t: number;
+        shown: number;
+        edge: boolean;
+      } | null = null;
+      /** The screens laid out without a gap around the one on show, and whether they reach the book's ends. */
+      const builtRange = () => {
+        const ch = chain.current;
+        const i = ch.indexOf(secAt(screen.current)!);
+        if (i < 0) return { lo: screen.current, hi: screen.current, first: true, last: true };
+        let a = i;
+        let b = i;
+        while (a > 0 && ch[a - 1].wrap) a--;
+        while (b < ch.length - 1 && ch[b + 1].wrap) b++;
+        return {
+          lo: ch[a].first,
+          hi: ch[b].first + ch[b].screens - 1,
+          first: a === 0 && cmpPos(ch[0].start, { page: 1, b: 0, c: 0 }) <= 0,
+          last: ch[b].last,
+        };
+      };
+      const showCard = (k: number) => {
+        if (!card) return;
+        const s = secAt(k);
+        const folio = s?.folios[k - s.first] ?? 1;
+        const chapter = chapterTitleAt(levelRef.current, folio) ?? '';
+        const [n, c, bar] = card.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
+        n.textContent = String(folio);
+        c.textContent = chapter;
+        c.style.display = chapter ? '' : 'none';
+        (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${numPages ? folio / numPages : 0})`;
+      };
+      /** Reads the next runs' pages ahead of the shuttle in the render workers, so laying them out waits less. */
+      const warm = (dir: number) => {
+        const ch = chain.current;
+        if (!ch.length) return;
+        const from = dir > 0 ? ch[ch.length - 1].end.page : ch[0].start.page - CHUNK * 2;
+        for (let n = Math.max(1, from); n < from + CHUNK * 2 && n <= numPages; n++) void getFlow(n);
+      };
+      const step = (t: number) => {
+        loop = 0;
+        if (!sh) return;
+        const dt = Math.min(0.05, (t - sh.t) / 1000);
+        sh.t = t;
+        const ddx = finger.x - sh.ox;
+        const ddy = finger.y - sh.oy;
+        // the first direction out of the dead zone leads until the finger comes back to rest
+        if (Math.hypot(ddx, ddy) < DEAD) sh.axis = 0;
+        else if (!sh.axis) sh.axis = Math.abs(ddy) >= Math.abs(ddx) ? 1 : 2;
+        const raw = sh.axis === 1 ? -ddy : sh.axis === 2 ? -ddx : 0;
+        const e = Math.max(0, Math.abs(raw) - DEAD);
+        const vt = e > 0 ? Math.sign(raw) * (V_MIN + (V_MAX - V_MIN) * Math.pow(Math.min(1, e / RANGE), 1.6)) : 0;
+        sh.v += (vt - sh.v) * (1 - Math.exp(-dt / TAU));
+        let p = sh.p + sh.v * dt;
+        // at rest, a page that's partly across settles onto the nearer one, like a detent
+        if (!vt && Math.abs(sh.v) < 0.8) p += (Math.round(p) - p) * (1 - Math.exp(-dt / 0.07));
+        const r = builtRange();
+        let edge = false;
+        if (p > r.hi) {
+          p = r.hi;
+          sh.v = Math.min(0, sh.v);
+          edge = r.last;
+        } else if (p < r.lo) {
+          p = r.lo;
+          sh.v = Math.max(0, sh.v);
+          edge = r.first;
+        }
+        if (edge && !sh.edge) haptic('edge');
+        sh.edge = edge;
+        sh.p = p;
+        setTrack(p * geo.current.vw, false);
+        const k = Math.round(p);
+        if (k !== sh.shown) {
+          const dir = k - sh.shown;
+          sh.shown = k;
+          screen.current = k;
+          haptic('tick');
+          showCard(k);
+          if (secAt(k) !== secAt(k - dir)) {
+            warm(dir);
+            void tend();
+          }
+        }
+        loop = requestAnimationFrame(step);
+      };
+      const beginShuttle = () => {
+        holdTimer = 0;
+        if (mode !== 'hold' || !start || !secAt(screen.current)?.wrap) {
+          if (mode === 'hold') mode = 'none';
+          return;
+        }
+        mode = 'shuttle';
+        clearTextSelection();
+        haptic('hold');
+        anchorRef.current = null;
+        setTrack(screen.current * geo.current.vw, false);
+        sh = {
+          ox: finger.x,
+          oy: finger.y,
+          p: screen.current,
+          v: 0,
+          axis: 0,
+          t: performance.now(),
+          shown: screen.current,
+          edge: false,
+        };
+        showCard(screen.current);
+        if (card) card.dataset.on = '';
+        grip?.setAttribute('data-held', '');
+        warm(1);
+        loop = requestAnimationFrame(step);
+      };
+      const endShuttle = () => {
+        cancelAnimationFrame(loop);
+        loop = 0;
+        const s0 = sh;
+        sh = null;
+        grip?.removeAttribute('data-held');
+        if (card) delete card.dataset.on;
+        if (!s0) return;
+        const r = builtRange();
+        // the page in motion carries on home; a resting one goes to the nearer page
+        let to = s0.v > 0.8 ? Math.ceil(s0.p - 0.08) : s0.v < -0.8 ? Math.floor(s0.p + 0.08) : Math.round(s0.p);
+        to = Math.max(r.lo, Math.min(r.hi, to));
+        haptic('snap');
+        const ms = Math.round(Math.max(170, Math.min(TURN_MS, 150 + Math.abs(to - s0.p) * 240)));
+        screen.current = to;
+        animating.current = true;
+        setTrack(to * geo.current.vw, true, ms);
+        window.setTimeout(
+          () => {
+            animating.current = false;
+            report(true);
+            void tend();
+          },
+          prefersReducedMotion() ? 0 : ms + 20,
+        );
+      };
+      const cancelHold = () => {
+        window.clearTimeout(holdTimer);
+        holdTimer = 0;
+      };
       const write = () => {
         raf = 0;
         const t = trackRef.current;
@@ -662,6 +864,8 @@ const SpreadReader = memo(
         // a "pinch" that never ended, and no swipe or tap worked again.
         if (e.isPrimary) pts.clear();
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        cancelHold();
+        if (sh) endShuttle();
         if (pts.size >= 2) {
           // 2.1.1.1 (pranjal): no pinch in Spread; two fingers only put a half-done swipe back.
           // Text size is the stepper's job.
@@ -678,13 +882,27 @@ const SpreadReader = memo(
         hist = [{ x: e.clientX, t: start.t }];
         mode = 'none';
         dx = 0;
+        finger = { x: e.clientX, y: e.clientY };
+        // 2.2: a press on the folio may become the page shuttle; a tap there still turns the page
+        if (grip && e.target instanceof Node && grip.contains(e.target) && !hasSelection()) {
+          mode = 'hold';
+          holdTimer = window.setTimeout(beginShuttle, HOLD_MS);
+        }
       };
       const move = (e: PointerEvent) => {
         if (!pts.has(e.pointerId)) return;
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (!start || pts.size !== 1) return;
+        finger = { x: e.clientX, y: e.clientY };
+        if (mode === 'shuttle') return; // read by the shuttle's frame loop
         const mx = e.clientX - start.x;
         const my = e.clientY - start.y;
+        if (mode === 'hold') {
+          // moved off before the hold caught: an ordinary swipe
+          if (Math.hypot(mx, my) <= 10) return;
+          cancelHold();
+          mode = 'none';
+        }
         if (mode === 'none') {
           if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my) * 1.2 && !hasSelection()) mode = 'drag';
           else if (Math.abs(my) > 12) mode = 'scroll';
@@ -705,6 +923,14 @@ const SpreadReader = memo(
           cancelAnimationFrame(raf);
           raf = 0;
         }
+        cancelHold();
+        if (mode === 'shuttle') {
+          endShuttle();
+          mode = 'none';
+          start = null;
+          return;
+        }
+        if (mode === 'hold') mode = 'none'; // a tap on the folio: the turn zone has it
         if (mode === 'pinch') {
           if (pts.size) return; // wait for the last finger
           mode = 'none';
@@ -751,7 +977,19 @@ const SpreadReader = memo(
       // iOS's own page zoom: touch-action: none should stop it; WebKit's gesture events make sure
       const noZoom = (e: Event) => e.preventDefault();
       el.addEventListener('gesturestart', noZoom);
+      // 2.2: no text selection or Look up from a press on the folio. iOS picks the nearest words
+      // under a long press even on unselectable chrome (Learnings §7), so the grip's touches are
+      // kept from it. Pointer events still arrive; the view has touch-action none, so nothing
+      // scrolls to wait on this one non-passive listener.
+      const noSelect = (e: Event) => e.cancelable && e.preventDefault();
+      grip?.addEventListener('touchstart', noSelect, { passive: false });
+      grip?.addEventListener('contextmenu', noSelect);
       return () => {
+        cancelHold();
+        cancelAnimationFrame(loop);
+        sh = null;
+        grip?.removeEventListener('touchstart', noSelect);
+        grip?.removeEventListener('contextmenu', noSelect);
         el.removeEventListener('gesturestart', noZoom);
         el.removeEventListener('pointerdown', down);
         el.removeEventListener('pointermove', move);
@@ -759,7 +997,7 @@ const SpreadReader = memo(
         window.removeEventListener('pointercancel', up);
         cancelAnimationFrame(raf);
       };
-    }, [go]);
+    }, [go, tend, report, getFlow, numPages]);
 
     // 2.1.2.8: a long press selects the whole word. iOS ends a word at the soft hyphens Spread puts
     // in for justified lines (2.1.2.1), so a press selected one syllable; 2.1.2.7 widened the
@@ -769,7 +1007,7 @@ const SpreadReader = memo(
       const el = viewRef.current;
       if (!el) return;
       const down = (e: PointerEvent) => {
-        if (e.isPrimary) unhyphenateAt(el, e.clientX, e.clientY);
+        if (e.isPrimary && !gripRef.current?.contains(e.target as Node)) unhyphenateAt(el, e.clientX, e.clientY);
       };
       el.addEventListener('pointerdown', down, { passive: true });
       return () => el.removeEventListener('pointerdown', down);
@@ -883,6 +1121,14 @@ const SpreadReader = memo(
       <div ref={viewRef} className="sp-view" data-busy={busy || undefined}>
         <div ref={probeRef} className="safe-probe sp-probe" aria-hidden />
         <div ref={trackRef} className="sp-track" />
+        <div ref={gripRef} data-part="Folio grip" className="sp-grip" aria-hidden />
+        <div ref={cardRef} className="sp-shuttle" aria-hidden>
+          <div className="sp-shuttle-n" />
+          <div className="sp-shuttle-c" />
+          <div className="sp-shuttle-bar">
+            <i />
+          </div>
+        </div>
       </div>
     );
   }),

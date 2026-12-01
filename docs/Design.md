@@ -33,6 +33,7 @@ Each theme sets these in `src/index.css`. Components use only these names (Tailw
 | `--danger`      | Delete and error text                                                       | `#d70015` | `#b3261e` | `#ff6961` | `#ff6961` |
 | `--dev-hit`     | Developer mode only: a hitbox in Borders, the scanned part (2.1.2)          | `#ffd60a` | `#ffd60a` | `#ffd60a` | `#ffd60a` |
 | `--dev-bad`     | Developer mode only: a target under 44 pt, overlapping targets, slow frames | `#ff453a` | `#ff453a` | `#ff453a` | `#ff453a` |
+| `--switch-knob` | The knob of a switch (Scrubber, 2.2), the scrubber knob's off-white         | `#ffffff` | `#fffaf0` | `#fbf7f0` | `#fbf7f0` |
 
 "Ink n%" is `--fg` at that alpha. Fills are translucent on purpose: a control takes its colour from
 whatever it sits on, so it can never clash with the surface (2.1's beige stepper on a white panel,

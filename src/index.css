@@ -32,6 +32,8 @@
   /* 2.1.2 developer mode's overlay, the same in every theme: a hitbox, and one that's wrong */
   --dev-hit: #ffd60a;
   --dev-bad: #ff453a;
+  /* 2.2: the knob of a switch (Scrubber), the scrubber knob's off-white in each theme */
+  --switch-knob: var(--scrub-knob);
 }
 :root,
 :root[data-theme='light'] {
@@ -414,8 +416,13 @@ button {
   scrollbar-width: none;
   overflow-anchor: none; /* we restore position ourselves; browser anchoring would double-correct */
 }
-.pdf-scroller::-webkit-scrollbar {
+.pdf-scroller:not(.pdf-native)::-webkit-scrollbar {
   display: none;
+}
+/* 2.2: the scrubber is off, so the device's own scroll indicator shows (on iOS it can be held and
+   dragged through the whole book) */
+.pdf-scroller.pdf-native {
+  scrollbar-width: thin;
 }
 .pdf-scrolled {
   overflow: auto;
@@ -1227,4 +1234,102 @@ html.owl-scanning * {
   -webkit-user-select: none !important;
   user-select: none !important;
   -webkit-touch-callout: none !important;
+}
+
+/* 2.2: an iOS switch (51 x 31), the owl colour when on */
+.owl-switch {
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  border-radius: 999px;
+  background: var(--fill-strong);
+  transition: background-color 0.25s var(--ease-ios);
+}
+.owl-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 999px;
+  background: var(--switch-knob);
+  box-shadow:
+    0 3px 8px rgb(0 0 0 / 0.15),
+    0 1px 1px rgb(0 0 0 / 0.16);
+  transition: transform 0.3s var(--ease-ios);
+}
+.owl-switch[data-on] {
+  background: var(--accent);
+}
+.owl-switch[data-on]::after {
+  transform: translateX(20px);
+}
+
+/* 2.2 page shuttle (Spread): hold the folio, then drag up or left to riffle forward, down or
+   right to go back; the farther from where the hold began, the faster. */
+.sp-grip {
+  position: absolute;
+  z-index: 2;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+.sp-shuttle {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: max(20px, calc(env(safe-area-inset-top) * 1.45 + 10px));
+  min-width: 96px;
+  max-width: min(280px, calc(100vw - 48px));
+  padding: 8px 18px 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-float);
+  outline: 1px solid var(--line);
+  text-align: center;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  opacity: 0;
+  transform: translate3d(-50%, -6px, 0) scale(0.94);
+  transition:
+    opacity 0.18s var(--ease-ios),
+    transform 0.28s var(--ease-ios);
+}
+.sp-shuttle[data-on] {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+.sp-shuttle-n {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.sp-shuttle-c {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-shuttle-bar {
+  margin-top: 7px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--fill-strong);
+  overflow: hidden;
+}
+.sp-shuttle-bar > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
 }

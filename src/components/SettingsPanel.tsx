@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { ReaderTheme } from '../types';
 import { TEXT_SIZES, DEFAULT_TEXT_SIZE, type ReadingMode, type Settings } from '../lib/settings';
-import { ChevronRight, MinusIcon, PlusIcon, ScissorsIcon } from './icons';
+import { ChevronRight, ExternalIcon, MinusIcon, PlusIcon, ScissorsIcon } from './icons';
+import { haptic } from '../lib/haptics';
 
 const THEMES: Array<{ id: ReaderTheme; label: string; swatch: string; ink: string }> = [
   { id: 'light', label: 'Light', swatch: '#ffffff', ink: '#1c1917' },
@@ -28,6 +29,10 @@ interface Props {
   /** Spread's text size: 1 = bigger, -1 = smaller, 0 = the default. Shown in Spread instead of Zoom. */
   onTextSize?: (dir: 1 | -1 | 0) => void;
   onClose: () => void;
+  /** 2.2, Classic: show or hide the scrubber (off = the device's own scrolling). */
+  onScrubber?: (on: boolean) => void;
+  /** 2.2, Classic in a browser tab: the PDF itself in the browser's own viewer (its zoom, find, print). */
+  onOpenInBrowser?: () => void;
   /** Open this book's saved clips. */
   onClips?: () => void;
   label?: string;
@@ -39,7 +44,20 @@ interface Props {
 
 /** Settings popover: clips, theme and zoom in the reader; theme only in the library. */
 export default function SettingsPanel(props: Props) {
-  const { open, settings, zoom, onTheme, pendingTheme, onZoom, onClose, onClips, onMode, onTextSize } = props;
+  const {
+    open,
+    settings,
+    zoom,
+    onTheme,
+    pendingTheme,
+    onZoom,
+    onClose,
+    onClips,
+    onMode,
+    onTextSize,
+    onScrubber,
+    onOpenInBrowser,
+  } = props;
   const spread = settings.readingMode === 'spread';
   const sizePct = Math.round((TEXT_SIZES[settings.textSize] / TEXT_SIZES[DEFAULT_TEXT_SIZE]) * 100);
   useEffect(() => {
@@ -157,6 +175,36 @@ export default function SettingsPanel(props: Props) {
               plusLabel="Zoom in"
             />
           </>
+        )}
+
+        {!spread && (onScrubber || onOpenInBrowser) && (
+          <div className="mt-4 flex flex-col gap-1">
+            {onScrubber && (
+              <button
+                data-part="Scrubber switch"
+                role="switch"
+                aria-checked={settings.scrubber}
+                onClick={() => {
+                  haptic('tick');
+                  onScrubber(!settings.scrubber);
+                }}
+                className="flex h-11 w-full items-center rounded-xl bg-fill px-3.5 text-left text-[15px] font-medium active:bg-fill-strong"
+              >
+                <span className="flex-1">Scrubber</span>
+                <span className="owl-switch" data-on={settings.scrubber || undefined} aria-hidden />
+              </button>
+            )}
+            {onOpenInBrowser && (
+              <button
+                data-part="Open in browser row"
+                onClick={onOpenInBrowser}
+                className="flex h-11 w-full items-center gap-2.5 rounded-xl bg-fill px-3.5 text-left text-[15px] font-medium active:bg-fill-strong"
+              >
+                <span className="flex-1">Open in browser</span>
+                <ExternalIcon size={16} className="text-muted" />
+              </button>
+            )}
+          </div>
         )}
       </section>
     </div>

@@ -711,8 +711,8 @@ const SpreadReader = memo(
       let holdTimer = 0;
       // 2.2.5: a tick is due on the grip's switch (the hold caught, or a page went by); see gripMove
       let tickWanted = 0; // when it became due (0 = none)
+      let holdWanted = false; // 2.2.8: the hold's tick waits for the first move, however late
       let lastFlip = 0;
-      let steerRef: (x: number, y: number) => void = () => {};
       let finger = { x: 0, y: 0 };
       let sh: {
         ox: number;
@@ -803,7 +803,7 @@ const SpreadReader = memo(
         mode = 'shuttle';
         clearTextSelection();
         haptic('hold');
-        tickWanted ||= performance.now();
+        holdWanted = true;
         const pos = posRef.current;
         const from = pos && { page: pos.page, y: yFromPos(flowsDone.current.get(pos.page), pos) };
         anchorRef.current = null;
@@ -891,11 +891,9 @@ const SpreadReader = memo(
         if (!start || pts.size !== 1) return;
         finger = { x: e.clientX, y: e.clientY };
         if (mode === 'shuttle') {
+          // 2.2.8: the tick this page asks for lands on the touchmove (the only move WebKit's
+          // switch reads, `CheckboxSwitch::handleTouchEvent`); steering here as well did nothing
           riffleMove();
-          // 2.2.6: steered on the pointer move too. WebKit may judge the switch on this event,
-          // before the touchmove; with the box still where the last move left it, a fast finger
-          // crossed it at the wrong moments, so ticks only came through when riffling slowly.
-          steerRef(e.clientX, e.clientY);
           return;
         }
         const mx = e.clientX - start.x;
@@ -1003,29 +1001,39 @@ const SpreadReader = memo(
         gripAt = { x: e.touches[0]?.clientX ?? 0, y: e.touches[0]?.clientY ?? 0 };
         on = !!hx?.checked;
         tickWanted = 0;
+        holdWanted = false;
       };
       // 2.2.6 (pranjal: ticks only when riffling slowly): one flip at most every TICK_GAP_MS, so a
       // fast riffle is a steady purr rather than a pile of flips the Taptic Engine drops; a tick
       // older than TICK_STALE_MS is let go, so none lands after the pages have stopped.
       const TICK_GAP_MS = 45;
       const TICK_STALE_MS = 140;
+      // 2.2.8 (pranjal: haptics hit or miss): the hold and page ticks came through or not depending
+      // on where the thumb landed on the folio and on the switch's state. WebKit's first flip of a
+      // drag isn't at the switch's middle: it's 40% of its width past where the drag began
+      // (`updateIsSwitchVisuallyOnFromAbsoluteLocation`), and that start is the touch point inside
+      // the 96 px grip. With the finger held at 8% / 92% of an 80 px box, a thumb on the right half
+      // of the folio (switch off), or the left half (switch on), never crossed it, so nothing
+      // ticked for the whole riffle. The box is now put far to one side of the finger (FAR px), past
+      // any start WebKit can have, so every steered flip crosses.
+      const FAR = 400;
       const steer = (x: number, y: number) => {
         if (!hx || !grip) return;
         const now = performance.now();
         if (tickWanted && now - tickWanted > TICK_STALE_MS) tickWanted = 0;
-        if (tickWanted && now - lastFlip >= TICK_GAP_MS) {
+        if ((holdWanted || tickWanted) && now - lastFlip >= TICK_GAP_MS) {
+          holdWanted = false;
           tickWanted = 0;
           lastFlip = now;
           on = !on;
         }
         const g = grip.getBoundingClientRect();
-        // off: the thumb is on the left, so the finger sits at the far left; on: the far right
-        const left = x - g.left - HX_W * (on ? 0.92 : 0.08);
+        // off: the finger is far left of the box (thumb side); on: far right of it
+        const left = x - g.left + (on ? -FAR - HX_W : FAR);
         const top = y - g.top - HX_H / 2;
         Object.assign(hx.style, { inset: 'auto', left: `${left}px`, top: `${top}px`, width: `${HX_W}px`, height: `${HX_H}px` });
         void hx.offsetLeft; // laid out before WebKit reads the switch's box for this move
       };
-      steerRef = steer;
       const gripMove = (e: TouchEvent) => {
         const t = e.touches[0];
         if (!t) return;
@@ -1033,11 +1041,14 @@ const SpreadReader = memo(
         const far = Math.hypot(t.clientX - gripAt.x, t.clientY - gripAt.y) > 6;
         if ((far || mode === 'hold') && e.cancelable) e.preventDefault();
       };
-      const gripUp = () =>
+      const gripUp = () => {
+        // 2.2.8: back over the whole grip at once (it's far off the finger now), so a quick
+        // next press still lands on it
+        if (hx) hx.removeAttribute('style');
         window.setTimeout(() => {
           onGrip = false;
-          if (hx) hx.removeAttribute('style'); // back over the whole grip, for the next tap
         }, 50);
+      };
       const noSelect = (e: Event) => {
         if (onGrip || mode === 'hold' || mode === 'shuttle') e.preventDefault();
       };

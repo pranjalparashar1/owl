@@ -272,7 +272,14 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     pointer move that comes first, against the box the last move left, so a fast finger crossed it
     at the wrong moments. It's now steered on both, the finger sits at the far ends (8% / 92%), and
     flips are spaced at least 45 ms (about 22 ticks a second; a tick due over 140 ms ago is
-    dropped), so a fast riffle purrs instead of piling up flips the Taptic Engine drops. Riffling also found a bug normal turning hit: a section that
+    dropped), so a fast riffle purrs instead of piling up flips the Taptic Engine drops. 2.2.8 (pranjal: "hit
+    or miss"): WebKit's first flip of a drag isn't at the switch's middle but 40% of its width past
+    where the drag began (`CheckboxSwitch::updateIsSwitchVisuallyOnFromAbsoluteLocation`), and the
+    drag begins at the touch point in the 96 px grip. So 8% / 92% of an 80 px box never crossed for
+    a thumb on the folio's right half (switch off) or left half (switch on): no hold or page tick
+    for that whole riffle. The box is now steered 400 px to one side of the finger, so every flip
+    crosses; it's steered on `touchmove` only (the only move the switch reads); the hold's tick waits
+    for the first move instead of expiring after 140 ms. Riffling also found a bug normal turning hit: a section that
     ended on its run's last words made the next section empty, so the book stopped (fixed in
     2.2.0's `build`). Classic's scrubber switch (off) shows the native scroll indicator and never
     caps iOS's fling.

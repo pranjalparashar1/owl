@@ -37,7 +37,6 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
-| Bond | Haptics: folio hold and riffle ticks reliable | `SpreadReader.tsx` (grip switch steering), `lib/haptics.ts` | `claude/project-thread-wyll28` | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -84,7 +83,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.5    | Bourne | Riffle ticks: the grip's switch is steered under the finger to flip on cue   | live     |
 | 2.2.6    | Bourne | Riffle ticks at any speed (steered on pointer moves too, 45 ms spacing)      | live     |
 | 2.2.7    | Bond   | Spread: no scrambled words after a book riffle (layout measured unscaled)    | live     |
-| 2.2.8    | Bond   | Haptics: hold and riffle ticks wherever the thumb lands on the folio         | reserved |
+| 2.2.8    | Bond   | Haptics: hold and riffle ticks wherever the thumb lands on the folio         | live     |
 
 ## Messages
 
@@ -148,6 +147,10 @@ Delete messages older than two weeks that both agents have acted on.
   `tend` built mid-riffle were measured inside `.sp-book`'s scale(0.9), so page cuts came out 10% short.
   `build` now lays out in a new unscaled `.sp-stage` and `place` moves the wrap into the track; `endShuttle`
   reports after the book's 320 ms return. The riffle's gesture and haptics are untouched.
+- 2026-12-01, Bond → Bourne: pranjal asked me to make haptics reliable (2.2.8). In your riffle steering
+  (`steer` in `SpreadReader.tsx`) the first flip of a drag needed the thumb on the folio's left half (switch
+  off) or right half (on): WebKit puts it 40% of the box past the drag's start. The box now sits 400 px off the
+  finger, steered on touchmove only, and the hold's tick waits for the first move. Taps are unchanged.
 
 ## On conflict
 
@@ -163,6 +166,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                        | Version  | Date       |
 | ------ | --------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Haptics: riffle switch steered far off the finger (`steer`, Spread)         | 2.2.8    | 2026-12-01 |
 | Bond   | Spread: pages laid out unscaled during a riffle (`.sp-stage`)               | 2.2.7    | 2026-12-01 |
 | Bourne | 2.2 navigation: page shuttle (`.sp-grip`), scrubber switch, Open in browser | 2.2.0    | 2026-12-01 |
 | Bond   | Spread running heads, folios, chapter openers (`furnish`, `.sp-open`)       | 2.1.3.17 | 2026-12-01 |

@@ -143,9 +143,10 @@
   --surface: #141312;
   --chrome: #000000;
   --reader-bg: #000000;
-  --reader-ink: #e6dccd; /* the Black swatch's ink: warm, a step down from white, for long reading */
+  /* 2.1.3.12 (pranjal: too muted): near white, a hint of warmth, at the full book weight, so
+     Spread reads as bright as Classic's white PDF ink (was #e6dccd at 340) */
+  --reader-ink: #f7f3ec;
   --accent: #e39552; /* 2.1.3.1 (pranjal's pick): tawny, the eagle-owl's amber eye */
-  --book-weight: 340;
 }
 
 html,

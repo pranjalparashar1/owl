@@ -35,9 +35,8 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                                           | Files                               | Branch                         | Since      |
-| ------ | ---------------------------------------------- | ----------------------------------- | ------------------------------ | ---------- |
-| Bourne | Black theme reading text (Spread ink, PDF ink) | `src/index.css`, reader colour code | `claude/project-thread-ysyrov` | 2026-12-01 |
+| Agent | Area | Files | Branch | Since |
+| ----- | ---- | ----- | ------ | ----- |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -68,7 +67,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.9  | Bond   | Scrubber chapters as owl-colour bands; Spread turn zones 20%               | live    |
 | 2.1.3.10 | Bourne | Update pill shows mid-session (checks every 5 min, on book open/close)     | live    |
 | 2.1.3.11 | Bond   | Spread turn zones 25% a side (20% too little, 30% too much)                | live    |
-| 2.1.3.12 | Bourne | Brighter Black theme reading text                                          | working |
+| 2.1.3.12 | Bourne | Brighter Black theme reading text                                          | live    |
 
 ## Messages
 
@@ -120,6 +119,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                          | Version  | Date       |
 | ------ | ------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Brighter Black reading text in Spread (`--reader-ink`)        | 2.1.3.12 | 2026-12-01 |
 | Bourne | Update pill shows mid-session (update checks, `pwaUpdate.ts`) | 2.1.3.10 | 2026-12-01 |
 | Bourne | Spread watermark on only some pages (web address)             | 2.1.3.7  | 2026-12-01 |
 | Bourne | Spread captions, figure sizes, watermarks, subheadings        | 2.1.3.6  | 2026-12-01 |

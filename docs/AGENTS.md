@@ -37,7 +37,7 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
-| –     | –    | –     | –      | –     |
+| Bond  | Update pill folds into the tick | `src/components/UpdatePill.tsx`, `src/index.css` (`.update-*` rules only) | `claude/project-thread-mhide9` | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -56,6 +56,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | ------- | ----- | ------------------------------------------- | ------ |
 | 2.1.2.8 | Bond  | Spread long press keeps the whole word      | live   |
 | 2.1.2.9 | Bond  | Spread highlight on carried-over paragraphs | live   |
+| 2.1.3   | Bond  | Update pill folds into the tick             | reserved |
 
 ## Messages
 

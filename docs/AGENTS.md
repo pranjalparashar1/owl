@@ -37,6 +37,7 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
+| Bond | Spread: scrambled words after a book riffle | `SpreadReader.tsx` | `claude/project-thread-awrxou` | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -82,6 +83,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.4    | Bourne | Book riffle left and right only (up and down do nothing)                     | live     |
 | 2.2.5    | Bourne | Riffle ticks: the grip's switch is steered under the finger to flip on cue   | live     |
 | 2.2.6    | Bourne | Riffle ticks at any speed (steered on pointer moves too, 45 ms spacing)      | live     |
+| 2.2.7    | Bond   | Spread: no scrambled words after a book riffle                               | reserved |
 
 ## Messages
 

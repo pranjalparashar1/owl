@@ -236,6 +236,24 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     without what follows moves to the next page, and a picture shrinks (to 60% at most) so its
     caption fits beside it. A picture keeps its width next to the text's (3/4 of the page).
 
+38. **The page shuttle moves pages, not a picture of them** (2.2, pranjal: replace a real book's
+    page flicking). Hold Spread's folio (`.sp-grip`, 280 ms, haptic), then drag up or left to go
+    forward, down or right to go back. Speed is rate control from where the hold began: a 14 px
+    dead zone, then 1.4 to 16 pages a second over 190 px (power 1.6), eased (τ 120 ms) so starts
+    and reversals never jerk. The track moves one transform per frame (rule 4); at rest a page
+    partly across settles onto the nearer one; on release the page in motion snaps home on the
+    turn curve. No React state while it runs: the card is written straight to the DOM, and the
+    spot is reported once, after the snap. iOS long-presses select the nearest words even off
+    unselectable chrome, so the grip cancels its own `touchstart` (pointer events still come).
+    Haptics (`lib/haptics.ts`): `navigator.vibrate` where it exists; on iOS 17.4+ a hidden
+    `<input type=checkbox switch>` clicked through its label plays the system tick. WebKit may
+    play it only inside a touch handler, so the ticks from the frame loop are best effort: check
+    them on the phone. Riffling found a bug normal turning also hit: a section that ended on a
+    run's last words made the next section empty, ending where it began, so the book stopped
+    there (the novel fixture at the phone's insets); `build` now starts such a section at the next
+    run. Classic's scrubber switch (off) shows the native scroll indicator and never caps iOS's
+    fling, since the fling is then the only way across the book.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

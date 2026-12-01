@@ -44,4 +44,7 @@ export interface ReaderProps {
   startAt?: BookPoint | null;
   /** Spread mode's text size, CSS px. */
   textSize?: number;
+  /** 2.2, Classic: the scrubber is off, so scroll with the device's own scrolling (scroll
+   * indicator shown, iOS momentum never capped). */
+  nativeScroll?: boolean;
 }

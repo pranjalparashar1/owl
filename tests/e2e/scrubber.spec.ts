@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { currentPage, dragScrubber, importAtlas, openAtlas, showReaderBars } from './helpers';
+import {
+  currentPage,
+  dragScrubber,
+  importAtlas,
+  importChronicle,
+  openAtlas,
+  openChronicle,
+  scrubTo,
+  showReaderBars,
+} from './helpers';
 
 test('dragging the scrubber shows live previews and lands on the previewed page', async ({ page }) => {
   await importAtlas(page);
@@ -28,11 +37,8 @@ test('a scrub card left open by a tap closes when the reader bars hide (2.0.7)',
   await openAtlas(page);
   await showReaderBars(page);
 
-  // iOS: a tap on the track moves the scrubber after touchend, so nothing closes the card
-  await page.locator('input.scrubber').evaluate((el: HTMLInputElement) => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, '120');
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-  });
+  // a scrub left open (2.0.7: iOS moved the old range input after touchend; now a key held down)
+  await page.locator('.scrubber').dispatchEvent('keydown', { key: 'PageUp' });
   const card = page.locator('.scrub-card');
   await expect(card).toBeVisible();
 
@@ -47,4 +53,65 @@ test('a scrub card left open by a tap closes when the reader bars hide (2.0.7)',
   await showReaderBars(page);
   await expect(card).toBeHidden();
   expect(await currentPage(page)).toBe(1); // dropping the card doesn't turn the page
+});
+
+test('fine scrub: sliding the finger up slows the knob (2.1.3.3)', async ({ page }) => {
+  await importAtlas(page);
+  await openAtlas(page);
+  await showReaderBars(page);
+  const box = (await page.locator('.scrubber').boundingBox())!;
+  const y = box.y + box.height / 2;
+  const value = async () => Number(await page.locator('.scrubber').getAttribute('aria-valuenow'));
+  await page.mouse.move(box.x + 12, y);
+  await page.mouse.down();
+  // 200 px up: fine, about a page per 10 px on a 300 page book
+  await page.mouse.move(box.x + 12, y - 200);
+  await page.mouse.move(box.x + 62, y - 200, { steps: 5 });
+  const fine = await value();
+  expect(fine).toBeGreaterThan(2);
+  expect(fine).toBeLessThan(10);
+  await expect(page.locator('.scrub-speed')).toHaveText('Fine');
+  // back on the bar: full speed, about a page per px
+  await page.mouse.move(box.x + 62, y);
+  await page.mouse.move(box.x + 112, y, { steps: 5 });
+  expect((await value()) - fine).toBeGreaterThan(30);
+  await expect(page.locator('.scrub-speed')).toHaveCount(0);
+  await page.mouse.up();
+});
+
+test('a jump leaves a back chip that returns to the exact spot, and a page turn clears it (2.1.3.3)', async ({ page }) => {
+  await importAtlas(page);
+  await openAtlas(page);
+  await showReaderBars(page);
+  await scrubTo(page, 200);
+  await expect.poll(() => currentPage(page)).toBe(200);
+  const chip = page.getByRole('button', { name: 'Back to page 1' });
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await expect.poll(() => currentPage(page)).toBe(1);
+  await expect(chip).toHaveCount(0);
+
+  await page.waitForTimeout(500);
+  await showReaderBars(page);
+  await scrubTo(page, 100);
+  await expect.poll(() => currentPage(page)).toBe(100);
+  await expect(page.getByRole('button', { name: 'Back to page 1' })).toBeVisible();
+  await page.waitForTimeout(400);
+  // read on: the next page clears it
+  await page.evaluate(() => {
+    const s = document.querySelector('.pdf-scroller')!;
+    s.scrollBy({ top: s.clientHeight * 1.2, behavior: 'instant' });
+  });
+  await expect.poll(() => currentPage(page)).toBeGreaterThan(100);
+  await expect(page.getByRole('button', { name: /^Back to page/ })).toHaveCount(0);
+});
+
+test('chapter starts are notches on the scrubber and the scrub card names the chapter (2.1.3.3)', async ({ page }) => {
+  await importChronicle(page);
+  await openChronicle(page);
+  await showReaderBars(page);
+  await expect(page.locator('.scrubber-tick').first()).toBeAttached();
+  await page.locator('.scrubber').dispatchEvent('keydown', { key: 'ArrowRight' });
+  await page.locator('.scrubber').dispatchEvent('keydown', { key: 'ArrowRight' });
+  await expect(page.locator('.scrub-card')).toContainText('Chapter Two: The Defect');
 });

@@ -1,7 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { closeSettings, importChronicle, openChronicle, openSettings, selectWord, showReaderBars, clipSelected } from './helpers';
+import {
+  closeSettings,
+  importChronicle,
+  openChronicle,
+  openSettings,
+  selectWord,
+  showReaderBars,
+  clipSelected,
+  scrubTo,
+} from './helpers';
 
 const FIGURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'figures.pdf');
 
@@ -100,8 +109,7 @@ test('Black: a black-and-white photo with a pale sky stays a photo on the canvas
   await openFigures(page);
   await setTheme(page, 'Black');
   await showReaderBars(page);
-  await page.locator('input.scrubber').fill('3');
-  await page.locator('input.scrubber').dispatchEvent('pointerup');
+  await scrubTo(page, 3);
   await expect(page.locator('.pdf-page[data-page="3"] .pdf-detail')).toBeAttached();
   for (const layer of ['.pdf-canvas', '.pdf-detail']) {
     await expect.poll(() => layerPixel(page, 3, layer, BW_SKY).then((p) => p?.[0] ?? 0)).toBeGreaterThan(150);
@@ -120,8 +128,7 @@ test('Black: a high-key photo with an overcast sky stays a photo (2.0.2)', async
   await openFigures(page);
   await setTheme(page, 'Black');
   await showReaderBars(page);
-  await page.locator('input.scrubber').fill('4');
-  await page.locator('input.scrubber').dispatchEvent('pointerup');
+  await scrubTo(page, 4);
   await expect(page.locator('.pdf-page[data-page="4"] .pdf-detail')).toBeAttached();
   for (const layer of ['.pdf-canvas', '.pdf-detail']) {
     // a negative turns the pale sky near-black and the rocket's shadowed side light grey
@@ -136,7 +143,7 @@ test('Black: the bar icons are white and the scrubber knob stands out, not amber
   await showReaderBars(page);
   const back = page.getByRole('button', { name: 'Back to Library' });
   await expect(back).toHaveCSS('color', 'rgb(243, 237, 227)');
-  const scrub = await page.locator('input.scrubber').evaluate((el) => {
+  const scrub = await page.locator('[data-part="Bottom bar"]').evaluate((el) => {
     const s = getComputedStyle(el);
     return [s.getPropertyValue('--scrub-knob'), s.getPropertyValue('--scrub-fill')].map((v) => v.trim());
   });
@@ -216,8 +223,7 @@ test('Dark: a full-page scan inverts like text instead of staying white', async 
   await openFigures(page);
   await setTheme(page, 'Dark');
   await showReaderBars(page);
-  await page.locator('input.scrubber').fill('2');
-  await page.locator('input.scrubber').dispatchEvent('pointerup');
+  await scrubTo(page, 2);
   await expect.poll(async () => (await pixels(page, 2, [[0.02, 0.02]]))?.[0][0] ?? 255).toBeLessThan(60);
 });
 

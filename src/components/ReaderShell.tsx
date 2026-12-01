@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { BookPoint, BookRecord, ClipRange, ClipRecord, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
 import { getBookFile, touchBook, updateProgress } from '../db/libraryDb';
@@ -13,7 +13,8 @@ import SelectionActions, { LookupPill } from './SelectionActions';
 import LookupDrawer, { type LookupRequest } from './LookupDrawer';
 import SettingsPanel from './SettingsPanel';
 import ChapterMenu from './ChapterMenu';
-import { chapterLabel } from '../lib/chapters';
+import { chapterLabel, chapterLevel, chapterTitleAt } from '../lib/chapters';
+import Scrubber, { type ScrubSpeed } from './Scrubber';
 import { ErrorScreen } from './ErrorBoundary';
 import type { OutlineItem, ReaderHandle } from './readerTypes';
 import { BackIcon, ChevronDown, GearIcon, ScissorsIcon } from './icons';
@@ -45,6 +46,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const [barsParked, setBarsParked] = useState(false);
   const [location, setLocation] = useState<ReaderLocation | null>(null);
   const [scrub, setScrub] = useState<number | null>(null);
+  const [scrubSpeed, setScrubSpeed] = useState<ScrubSpeed>(1);
   const [lookupReq, setLookupReq] = useState<LookupRequest | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const readerRef = useRef<ReaderHandle>(null);
@@ -254,6 +256,61 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
 
   const pageCount = location?.pageCount ?? 0;
+
+  // ---- 2.1.3.3 chapter ticks: chapter starts on the scrubber (none closer than 1.5% of the book)
+  const level = useMemo(() => chapterLevel(outline), [outline]);
+  const ticks = useMemo(() => {
+    const out: number[] = [];
+    const gap = Math.max(2, pageCount * 0.015);
+    for (const c of level) {
+      if (c.page <= 1 || c.page > pageCount) continue;
+      if (out.length && c.page - out[out.length - 1] < gap) continue;
+      out.push(c.page);
+    }
+    return out;
+  }, [level, pageCount]);
+
+  // ---- 2.1.3.3 back chip: after a jump (scrubber or chapter menu), "‹ 40" goes back to the exact
+  // spot. It waits for the reader to land near the target, then the next page change clears it.
+  const [backTo, setBackTo] = useState<{ label: number; at: BookPoint } | null>(null);
+  const jump = useRef<{ to: number; landed: number | null; at: number } | null>(null);
+  const jumpTo = (n: number) => {
+    const from = locationRef.current?.page;
+    const at = readerRef.current?.getPosition();
+    if (from && at && Math.abs(n - from) > 1) {
+      setBackTo({ label: from, at });
+      jump.current = { to: n, landed: null, at: performance.now() };
+    }
+    readerRef.current?.goToPage(n);
+  };
+  const goBack = () => {
+    if (!backTo) return;
+    jump.current = null;
+    setBackTo(null);
+    clearTextSelection(); // the chip unmounting under the finger can leave an empty selection that eats the next tap
+    readerRef.current?.goToPage(backTo.at.page, backTo.at.y);
+  };
+  useEffect(() => {
+    const j = jump.current;
+    const p = location?.page;
+    if (!j || !p) return;
+    if (j.landed === null) {
+      // landed: near the page asked for (Spread reports the page a screen ends on), or given up waiting
+      if (Math.abs(p - j.to) <= 2 || performance.now() - j.at > 3000) j.landed = p;
+    } else if (p !== j.landed) {
+      jump.current = null;
+      setBackTo(null);
+    }
+  }, [location?.page]);
+  const footerRef = useRef<HTMLElement>(null);
+  const [footerH, setFooterH] = useState(0);
+  useLayoutEffect(() => {
+    const el = footerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setFooterH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const scrubValue = scrub ?? location?.page ?? 1;
   const scrubMax = Math.max(1, pageCount);
   const fill = scrubMax > 1 ? ((scrubValue - 1) / (scrubMax - 1)) * 100 : 0;
@@ -282,9 +339,10 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       thumbHost.current?.setAttribute('data-page', String(n));
     });
   }, []);
-  const onScrubInput = (n: number) => {
+  const onScrubInput = (n: number, speed: ScrubSpeed = 1) => {
     if (scrubRef.current === null) thumbHost.current?.replaceChildren(); // new drag: no stale page
     setScrub(n);
+    setScrubSpeed(speed);
     wantThumb.current = n;
     const wait = THUMB_THROTTLE_MS - (performance.now() - lastThumbAt.current);
     if (wait <= 0) fireThumb();
@@ -303,7 +361,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
   const commitScrub = () => {
     const target = closeScrub();
-    if (target !== null) readerRef.current?.goToPage(target);
+    if (target !== null) jumpTo(target);
   };
   useEffect(() => () => window.clearTimeout(thumbTimer.current), []);
 
@@ -425,6 +483,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 
       {/* bottom bar */}
       <footer
+        ref={footerRef}
         data-part="Bottom bar"
         className={`${barBase} pb-safe bottom-0 border-t`}
         style={{
@@ -451,25 +510,21 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               <div className="mt-1.5 text-center text-[12px] leading-tight font-semibold tabular-nums">
                 Page {scrubValue} of {pageCount}
               </div>
-              <div className="text-center text-[11px] text-muted tabular-nums">
-                {pageCount ? Math.round((scrubValue / pageCount) * 100) : 0}%
+              <div className="truncate text-center text-[11px] text-muted">
+                {chapterTitleAt(level, scrubValue) ?? `${pageCount ? Math.round((scrubValue / pageCount) * 100) : 0}%`}
               </div>
+              {scrubSpeed !== 1 && (
+                <span className="scrub-speed">{scrubSpeed === 0.5 ? '½×' : scrubSpeed === 0.25 ? '¼×' : 'Fine'}</span>
+              )}
             </div>
-            <input
-              data-part="Scrubber"
-              type="range"
-              className="scrubber min-w-0 flex-1"
-              min={1}
-              max={scrubMax}
+            <Scrubber
               value={scrubValue}
+              max={scrubMax}
               disabled={!location || pageCount < 2}
-              style={{ ['--fill' as string]: `${fill}%` }}
-              onChange={(e) => onScrubInput(Number(e.target.value))}
-              onPointerUp={commitScrub}
-              onTouchEnd={commitScrub}
-              onKeyUp={commitScrub}
-              aria-label="Page"
-              aria-valuetext={`Page ${scrubValue} of ${pageCount}`}
+              ticks={ticks}
+              onInput={onScrubInput}
+              onCommit={commitScrub}
+              label={`Page ${scrubValue} of ${pageCount}`}
             />
           </div>
           <div data-part="Page label" className="mt-1 truncate text-[12px] text-muted">
@@ -478,6 +533,19 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         </div>
       </footer>
 
+      {backTo && (
+        <button
+          data-part="Back chip"
+          className="back-chip no-callout"
+          data-off={scrub !== null || !!clip || !!lookupReq || undefined}
+          style={{ bottom: barsShown ? footerH + 10 : 'calc(env(safe-area-inset-bottom) + 16px)' }}
+          onClick={goBack}
+          aria-label={`Back to page ${backTo.label}`}
+        >
+          <BackIcon size={15} />
+          {backTo.label}
+        </button>
+      )}
       {selection.text && !lookupReq && !clip && !exportRange && (
         <SelectionActions orientation={orientation} lift={barsOpen ? 76 : 0}>
           <LookupPill text={selection.text} onLookup={openLookup} />
@@ -505,7 +573,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
           onClose={() => setChaptersOpen(false)}
           onPick={(n) => {
             setChaptersOpen(false);
-            readerRef.current?.goToPage(n);
+            jumpTo(n);
           }}
         />
       )}

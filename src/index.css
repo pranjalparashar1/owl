@@ -189,47 +189,98 @@ button {
   user-select: none;
 }
 
-/* Range input used by the reader scrubber. 2.0.2: a 6 px track and a solid white knob, like iOS's
-   own sliders; the old 4 px track and surface-coloured knob vanished on black. */
+/* The reader scrubber. 2.0.2: a 6 px track and a solid white knob, like iOS's own sliders.
+   2.1.3.3: drawn by Owl (was a range input) for fine scrub; chapter starts are 2 px notches cut
+   in the track, page-coloured, like the chapter gaps in Podcasts' scrubber. */
 .scrubber {
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
+  position: relative;
   height: 32px;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
 }
-.scrubber::-webkit-slider-runnable-track {
+.scrubber[aria-disabled] {
+  cursor: default;
+}
+.scrubber-track {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 13px;
   height: 6px;
   border-radius: 3px;
   background: linear-gradient(to right, var(--scrub-fill) var(--fill, 0%), var(--scrub-rest) var(--fill, 0%));
 }
-.scrubber::-moz-range-track {
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(to right, var(--scrub-fill) var(--fill, 0%), var(--scrub-rest) var(--fill, 0%));
+.scrubber-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--reader-bar);
 }
-.scrubber::-webkit-slider-thumb {
-  -webkit-appearance: none;
+.scrubber-knob {
+  position: absolute;
+  top: 4px;
   width: 24px;
   height: 24px;
-  margin-top: -9px;
+  margin-left: -12px;
   border-radius: 50%;
   background: var(--scrub-knob);
-  border: none;
   box-shadow:
     0 0 0 0.5px rgb(0 0 0 / 0.08),
     0 2px 6px rgb(0 0 0 / 0.3);
   transition: transform 200ms var(--ease-ios);
+  pointer-events: none;
 }
-.scrubber:active::-webkit-slider-thumb {
+.scrubber:active .scrubber-knob {
   transform: scale(1.15);
 }
-.scrubber::-moz-range-thumb {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--scrub-knob);
-  border: none;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+.scrubber:focus-visible .scrubber-knob {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 2px 6px rgb(0 0 0 / 0.3);
+}
+/* fine scrub's speed (½×, ¼×, Fine) on the scrub card's corner */
+.scrub-speed {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: var(--scrub-fill);
+  color: var(--accent-fg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+}
+/* 2.1.3.3: ‹ 40 after a jump, back to where you were; gone at the next page turn */
+.back-chip {
+  position: fixed;
+  z-index: 31;
+  left: calc(12px + env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-float);
+  outline: 1px solid var(--line);
+  transition:
+    bottom 0.35s var(--ease-ios),
+    opacity 0.25s var(--ease-ios),
+    transform 0.25s var(--ease-ios);
+}
+.back-chip[data-off] {
+  opacity: 0;
+  transform: scale(0.9);
+  pointer-events: none;
 }
 
 /* Live scrubber preview card, anchored above the thumb */

@@ -1,5 +1,20 @@
 import type { OutlineItem } from '../components/readerTypes';
 
+/** The outline's chapter level: the shallowest with more than one entry (skips a single "book" root). */
+export function chapterLevel(items: OutlineItem[]): OutlineItem[] {
+  if (!items.length) return [];
+  const depths = [...new Set(items.map((i) => i.depth))].sort((a, b) => a - b);
+  const depth = depths.find((d) => items.filter((i) => i.depth === d).length > 1) ?? depths[0];
+  return items.filter((i) => i.depth === depth);
+}
+
+/** 2.1.3.3: the chapter a page is in (its outline title), for the scrub card; null before the first. */
+export function chapterTitleAt(level: OutlineItem[], page: number): string | null {
+  let at: OutlineItem | null = null;
+  for (const c of level) if (c.page <= page) at = c;
+  return at?.title.trim() || null;
+}
+
 /** Front and back matter: named, never numbered. */
 const MATTER =
   /^(cover|title|half title|copyright|contents|table of contents|dedication|epigraph|prologue|preface|foreword|introduction|author'?s note|note on|epilogue|afterword|acknowledg|notes|sources|bibliography|index|about the author|also by|photo|illustration|credits|appendix)/i;
@@ -16,10 +31,7 @@ const PART = /^\s*(?:part|book)\s+([0-9]+|[IVXLC]+|[a-z]+)\b/i; // "Part II: …
  */
 export function chapterLabel(items: OutlineItem[], page: number): string | null {
   if (!items.length) return null;
-  // the chapter level: the shallowest with more than one entry (skips a single "book" root)
-  const depths = [...new Set(items.map((i) => i.depth))].sort((a, b) => a - b);
-  const depth = depths.find((d) => items.filter((i) => i.depth === d).length > 1) ?? depths[0];
-  const level = items.filter((i) => i.depth === depth);
+  const level = chapterLevel(items);
   let at = -1;
   level.forEach((c, i) => {
     if (c.page <= page) at = i;

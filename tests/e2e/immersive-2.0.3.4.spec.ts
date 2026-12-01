@@ -122,7 +122,7 @@ test('the bars still sit clear of the status bar and home indicator', async ({ p
   await openChronicle(page);
   await showReaderBars(page);
   const back = await page.getByRole('button', { name: 'Back to Library' }).boundingBox();
-  const scrub = await page.locator('input.scrubber').boundingBox();
+  const scrub = await page.locator('.scrubber').boundingBox();
   expect(back!.y).toBeGreaterThanOrEqual(TOP);
   expect(scrub!.y + scrub!.height).toBeLessThanOrEqual(page.viewportSize()!.height - BOTTOM);
 });

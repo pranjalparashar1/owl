@@ -189,12 +189,18 @@ export async function tapPill(page: Page, word: string) {
   return page.getByRole('dialog', { name: 'Lookup' });
 }
 
+const SCRUBBER = '.scrubber';
+const scrubValue = async (page: Page) => Number(await page.locator(SCRUBBER).getAttribute('aria-valuenow'));
+const scrubX = async (page: Page) => {
+  const box = (await page.locator(SCRUBBER).boundingBox())!;
+  const max = Number(await page.locator(SCRUBBER).getAttribute('aria-valuemax'));
+  return { box, x: (n: number) => box.x + 12 + ((n - 1) / (max - 1)) * (box.width - 24) }; // 24 px knob (2.0.2)
+};
+
 /** Drags the scrubber from its current value to `target`, sampling the preview card on the way. */
 export async function dragScrubber(page: Page, target: number, steps = 30) {
-  const box = (await page.locator('input.scrubber').boundingBox())!;
-  const max = Number(await page.locator('input.scrubber').getAttribute('max'));
-  const from = Number(await page.locator('input.scrubber').inputValue());
-  const x = (n: number) => box.x + 12 + ((n - 1) / (max - 1)) * (box.width - 24); // 24 px knob (2.0.2)
+  const { box, x } = await scrubX(page);
+  const from = await scrubValue(page);
   const y = box.y + box.height / 2;
   await page.mouse.move(x(from), y);
   await page.mouse.down();
@@ -213,6 +219,27 @@ export async function dragScrubber(page: Page, target: number, steps = 30) {
   };
 }
 
+/** 2.1.3.3: press the scrubber at page `n` (fine scrubbing onto it, finger 200 px up, if a pixel is more than a page), let go. */
+export async function scrubTo(page: Page, n: number) {
+  const { box, x } = await scrubX(page);
+  let px = x(n);
+  const y = box.y + box.height / 2;
+  // nothing on top of it (a sheet still sliding away)
+  await expect.poll(() => page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.scrubber'), [px, y])).toBe(true);
+  await page.mouse.move(px, y);
+  await page.mouse.down();
+  // on a long book a pixel is more than a page: lift into fine scrub and walk onto it
+  if ((await scrubValue(page)) !== n) await page.mouse.move(px, y - 200);
+  for (let i = 0; i < 12; i++) {
+    const v = await scrubValue(page);
+    if (v === n) break;
+    px += (n - v) * 10;
+    await page.mouse.move(px, y - 200);
+  }
+  expect(await scrubValue(page)).toBe(n);
+  await page.mouse.up();
+}
+
 export async function importChronicle(page: Page) {
   await page.goto('/');
   await page.locator('input[type=file]').first().setInputFiles(CHRONICLE);
@@ -227,8 +254,7 @@ export async function openChronicle(page: Page) {
 /** Jumps with the scrubber, as a reader would. */
 export async function goToPage(page: Page, n: number) {
   await showReaderBars(page);
-  await page.locator('input.scrubber').fill(String(n));
-  await page.locator('input.scrubber').dispatchEvent('pointerup');
+  await scrubTo(page, n);
   await expect.poll(() => currentPage(page)).toBe(n);
   await expect(page.locator(`.pdf-page[data-page="${n}"] .textLayer span`).first()).toBeAttached();
 }

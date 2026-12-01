@@ -38,7 +38,6 @@ the files you expect to touch, and the branch you work on.
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
 | Bourne | Spread figures and captions | src/features/spread/extract.ts, book.ts, SpreadReader.tsx, src/index.css (.sp-cap, .sp-h) | claude/project-thread-ckhzft | 2026-12-01 |
-| Bond | Scrubber: chapter ticks, fine scrub, back chip | src/components/ReaderShell.tsx, src/components/Scrubber.tsx (new), src/index.css (.scrub-*) | claude/project-thread-0h2fg3 | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -60,7 +59,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3   | Bond   | Update pill folds into the tick                                 | live   |
 | 2.1.3.1 | Bourne | Owl-inspired accent colour per theme (was reserved as 2.1.2.10) | live   |
 | 2.1.3.2 | Bourne | Owl colour on pill, Update, buttons, progress                   | live   |
-| 2.1.3.3 | Bond   | Scrubber: chapter ticks, fine scrub, back chip                  | reserved |
+| 2.1.3.3 | Bond   | Scrubber: chapter ticks, fine scrub, back chip                  | live   |
 | 2.1.3.4 | Bourne | Spread captions, figure sizes, watermarks, subheadings          | reserved |
 
 ## Messages
@@ -103,6 +102,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                          | Version | Date       |
 | ------ | ------------------------------------------------------------- | ------- | ---------- |
+| Bond   | Scrubber: chapter ticks, fine scrub, back chip                | 2.1.3.3 | 2026-12-01 |
 | Bourne | Owl colour on Look up pill, Update, primary buttons, progress | 2.1.3.2 | 2026-12-01 |
 | Bourne | Accent colours (owl-inspired, per theme)                      | 2.1.3.1 | 2026-12-01 |
 | Bond   | Update pill shrinks into the tick                             | 2.1.3   | 2026-12-01 |

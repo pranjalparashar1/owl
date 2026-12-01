@@ -10,7 +10,7 @@
 import type { PDFPageProxy } from '../../lib/pdfjs';
 import type { ScanInfo } from './scan';
 import { repairText } from './ligatures';
-import { bookBody, bookKeepsHyphen, isRepeat } from './vocab';
+import { bookBody, bookKeepsHyphen, isRepeat, isUrl } from './vocab';
 
 export interface Run {
   t: string;
@@ -598,7 +598,9 @@ export function analyse(input: PageInput): PageFlow {
   // 2.1.3.6: text the book stamps on page after page (a download site's "OceanofPDF.com") isn't
   // the page's: it ran on into the caption above it. Never a title (bigger than the text).
   const bb = bookBody();
-  const stamped = (t: string, size: number) => bb > 0 && size <= bb * 1.15 && isRepeat(t);
+  // 2.1.3.13: a web address goes at any size: pranjal's book also sets "OceanofPDF.com" huge (and
+  // unseen in Classic), which the title guard let through as a heading once its small copy went
+  const stamped = (t: string, size: number) => bb > 0 && (size <= bb * 1.15 || isUrl(t)) && isRepeat(t);
   const lines = buildLines(input.items.filter((f) => !stamped(f.str, f.size))).filter((l) => !stamped(l.text, l.size));
   if (!lines.length) return { page, blocks: [], scanned: true };
 

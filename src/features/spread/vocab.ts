@@ -38,6 +38,9 @@ export const lineKey = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu
 
 const URLISH = /^(https?:\/\/|www\.)?[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)*\.(com|org|net|io|co|info|ru|in|me|to)(\/\S*)?$/iu;
 
+/** A line that is only a web address ("OceanofPDF.com"). */
+export const isUrl = (t: string) => URLISH.test(t.trim());
+
 /** A short line on this share of pages (or more) is stamped on them, not written: a watermark. */
 const REPEAT_SHARE = 0.3;
 const REPEAT_MIN_PAGES = 8;

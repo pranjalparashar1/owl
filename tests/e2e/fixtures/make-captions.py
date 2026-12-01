@@ -59,9 +59,9 @@ def picture(w, h, seed):
     return ImageReader(im.convert('RGB'))
 
 
-def stamp(c, y):
+def stamp(c, y, size=SIZE):
     c.setFillColorRGB(1, 1, 1)
-    c.setFont('Times-Italic', SIZE)
+    c.setFont('Times-Italic', size)
     c.drawCentredString(W / 2, y, 'OceanofPDF.com')
     c.setFillColorRGB(0, 0, 0)
 
@@ -83,6 +83,7 @@ for n in range(1, 13):
         c.drawImage(picture(242, 141, 2), 95, 140, 242, 141)
         c.drawCentredString(W / 2, 125, 'The robot making a heart, the logo for AI Day 2')
         stamp(c, 111)
+        stamp(c, 90, 30)  # 2.1.3.13: a large copy too, as in the real book
     else:
         y = TOP
         if n in SUBS:
@@ -97,6 +98,7 @@ for n in range(1, 13):
         c.drawCentredString(W / 2, 30, str(70 + n))
         if n in (3, 11):  # 2.1.3.7: like pranjal's book, only at some section ends
             stamp(c, max(y, 44))
+            stamp(c, max(y, 44) - 40 if y > 90 else 560, 30)
     c.showPage()
 c.save()
 print('wrote', OUT)

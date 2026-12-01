@@ -42,8 +42,11 @@ test(
     await page.waitForTimeout(400); // the hold catches
     await expect(page.locator('.sp-view')).toHaveAttribute('data-book', '');
     await expect(page.locator('.sp-shuttle')).toHaveAttribute('data-on', '');
-    // 96 px straight up = 68 px along the diagonal = 4 pages
-    await page.mouse.move(x, y - 96, { steps: 8 });
+    // 2.2.4: up does nothing; 64 px left = 4 pages
+    await page.mouse.move(x, y - 120, { steps: 8 });
+    await page.waitForTimeout(300);
+    expect(await screenNo(page)).toBe(0);
+    await page.mouse.move(x - 64, y - 120, { steps: 8 });
     await page.waitForTimeout(300);
     expect(await screenNo(page)).toBe(4);
     // back home: back to the page the hold began on
@@ -51,7 +54,7 @@ test(
     await page.waitForTimeout(300);
     expect(await screenNo(page)).toBe(0);
     // out again and let go: the reader stays there, a normal page again
-    await page.mouse.move(x - 50, y - 50, { steps: 8 });
+    await page.mouse.move(x - 70, y, { steps: 8 });
     await page.waitForTimeout(300);
     const landed = await screenNo(page);
     expect(landed).toBeGreaterThanOrEqual(3);
@@ -94,7 +97,7 @@ test('Classic: the scrubber switch hides the scrubber and shows the native scrol
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('owl.settings.v1')!).scrubber)).toBe(false);
 });
 
-test('dragging left riffles forward too, and down or right goes back', async ({ page }) => {
+test('dragging left riffles forward, right goes back (2.2.4: left and right only)', async ({ page }) => {
   await openInSpread(page, 'novel.pdf');
   // start a few pages in, so there is room to go back
   for (let i = 0; i < 6; i++) {
@@ -109,8 +112,8 @@ test('dragging left riffles forward too, and down or right goes back', async ({ 
   await page.waitForTimeout(400);
   await page.mouse.move(x - 96, y, { steps: 8 });
   await page.waitForTimeout(300);
-  expect(await screenNo(page)).toBe(10);
-  await page.mouse.move(x + 20, y + 30, { steps: 8 });
+  expect(await screenNo(page)).toBe(12);
+  await page.mouse.move(x + 20, y - 40, { steps: 8 }); // right goes back; the up part does nothing
   await page.waitForTimeout(300);
   expect(await screenNo(page)).toBeLessThan(6);
   await page.mouse.up();

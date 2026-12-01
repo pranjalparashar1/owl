@@ -695,7 +695,7 @@ const SpreadReader = memo(
       // ---- 2.2.1 book riffle (replaces 2.2's shuttle, pranjal: "replicate riffling through
       // pages"). Hold the folio and Spread becomes a book: the page draws back onto a table with
       // its edges stacked on the right, thick for the pages still to come. The pages are tied to
-      // the finger: moving it up or left from where the hold began riffles forward, down or right
+      // the finger: moving it left from where the hold began riffles forward, right (2.2.4: never up or down)
       // goes back, and bringing it home brings back the page the hold began on. Letting go stays
       // on the page under the finger; the back chip returns to where the hold began.
       const view = viewRef.current;
@@ -759,8 +759,8 @@ const SpreadReader = memo(
       };
       const riffleMove = () => {
         if (!sh) return;
-        // up and left both count forward (the diagonal away from the corner the thumb holds)
-        const d = (sh.ox - finger.x + (sh.oy - finger.y)) * Math.SQRT1_2;
+        // 2.2.4 (pranjal): left and right only; left is forward. Up and down do nothing.
+        const d = sh.ox - finger.x;
         const r = builtRange();
         const want = sh.k0 + Math.round(pagesFor(d));
         const k = Math.max(r.lo, Math.min(r.hi, want));

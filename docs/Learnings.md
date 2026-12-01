@@ -241,8 +241,8 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     the same day: in a real book the pages move with the thumb, so the same travel must always
     give the same page and coming home gives back the first one. Hold the folio (`.sp-grip`,
     280 ms) and the page draws back onto a table (`[data-book]`: `.sp-book` at 0.9 scale, the
-    unread pages as stacked edges on the right, `.sp-edges`, as thick as what's left). Travel along
-    the up-left diagonal (up and left both count) gives pages = d/16 + ((d − 80)/60)², so 80 px is
+    unread pages as stacked edges on the right, `.sp-edges`, as thick as what's left). Travel left
+    (2.2.4, pranjal: left and right only; it was the up-left diagonal) gives pages = d/16 + ((d − 80)/60)², so 80 px is
     5 pages and 400 px about 53; each page flicks over in 120 ms and a fast riffle retargets the
     slide mid-flight. Pages not laid out yet clamp until `tend` builds them. Letting go stays put
     and the shell's back chip returns to the start (`onRiffled`). iOS long-presses select the

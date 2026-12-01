@@ -79,6 +79,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.1    | Bourne | Spread book riffle: hold the folio, pages tied to the finger                 | reserved |
 | 2.2.2    | Bourne | Haptics the Kiron way: real invisible switches on folio, back chip, Scrubber | live     |
 | 2.2.3    | Bourne | Haptics: no random ticks (switch kept from drags, script path removed)       | live     |
+| 2.2.4    | Bourne | Book riffle left and right only (up and down do nothing)                     | live     |
 
 ## Messages
 

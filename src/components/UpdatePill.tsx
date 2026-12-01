@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { applyUpdate, dismissUpdate, takeUpdateArrival, useUpdateAvailable, type UpdateScreen } from '../lib/pwaUpdate';
 import { CloseIcon, OwlMark } from './icons';
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
 
-/** 2.0.3.7: after Update, the tick grows and draws (Kiron's reset quiz), then the screen fades to
- * the updating screen and the app reloads under it. */
-const TICK_MS = 700;
+/** 2.1.3: after Update, the whole pill shrinks into a round button and the tick draws inside it
+ * (2.0.3.7 grew a separate tick inside the pill, off its right edge); then the screen fades to the
+ * updating screen and the app reloads under it. */
+const TICK_MS = 900;
 const CURTAIN_IN_MS = 220;
 /** After the reload, the skeleton pulses this long before the real screen shows through. */
 const ARRIVE_HOLD_MS = 800;
@@ -21,6 +22,7 @@ export default function UpdatePill() {
   const available = useUpdateAvailable();
   const [phase, setPhase] = useState<'ask' | 'done' | 'curtain'>('ask');
   const [screen, setScreen] = useState<UpdateScreen>('library');
+  const pill = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (phase === 'done') {
@@ -33,34 +35,34 @@ export default function UpdatePill() {
     <>
       {available && phase !== 'curtain' && (
         <div
+          ref={pill}
           role="status"
-          className="update-pill animate-pill-in fixed left-1/2 z-[70] flex w-max -translate-x-1/2 items-center gap-1 rounded-full bg-surface py-1.5 pr-1.5 pl-4 text-[14px] text-fg ring-1 ring-line"
+          className="update-pill animate-pill-in fixed left-1/2 z-[70] flex w-max -translate-x-1/2 items-center gap-1 overflow-hidden rounded-full bg-surface py-1.5 pr-1.5 pl-4 text-[14px] whitespace-nowrap text-fg ring-1 ring-line"
           style={{ top: 'calc(env(safe-area-inset-top) * 1.25 + 60px)' }}
         >
-          <span className="mr-2">New version</span>
-          <span className="relative flex items-center">
-            <button
-              data-part="Update pill"
-              onClick={() => {
-                setScreen(screenNow());
-                setPhase('done');
-              }}
-              disabled={phase !== 'ask'}
-              className={`rounded-full bg-cta px-3.5 py-1.5 text-[14px] font-semibold text-cta-fg${phase === 'done' ? ' update-fold' : ''}`}
-            >
-              Update
-            </button>
-            {phase === 'done' && <UpdateTick />}
-          </span>
+          <span className="update-content mr-2">New version</span>
+          <button
+            data-part="Update pill"
+            onClick={() => {
+              setScreen(screenNow());
+              merge(pill.current);
+              setPhase('done');
+            }}
+            disabled={phase !== 'ask'}
+            className="update-content rounded-full bg-cta px-3.5 py-1.5 text-[14px] font-semibold text-cta-fg"
+          >
+            Update
+          </button>
           <button
             data-part="Update pill"
             onClick={dismissUpdate}
             disabled={phase !== 'ask'}
-            className={`rounded-full p-1.5 text-muted${phase === 'done' ? ' opacity-0' : ''}`}
+            className="update-content rounded-full p-1.5 text-muted"
             aria-label="Dismiss update"
           >
             <CloseIcon size={16} />
           </button>
+          {phase === 'done' && <UpdateTick />}
         </div>
       )}
       {phase === 'curtain' && <UpdateCurtain screen={screen} onShown={() => applyUpdate(screen)} />}
@@ -69,8 +71,20 @@ export default function UpdatePill() {
   );
 }
 
-/** A round tick that grows where the button was; the tick is drawn by a sliding window (two
- * opposite translates), so only transform and opacity move. */
+/** The pill shrinks, around its own centre, to a circle as tall as it is, and fills with the
+ * button's colour. Its width is pinned in pixels first so the shrink has a start to run from. */
+function merge(el: HTMLDivElement | null) {
+  if (!el) return;
+  const { width, height } = el.getBoundingClientRect();
+  el.style.width = `${width}px`;
+  el.style.height = `${height}px`;
+  void el.offsetWidth; // commit the start width before the transition's end
+  el.classList.add('update-merge');
+  el.style.width = `${height}px`;
+}
+
+/** The tick, centred in the circle the pill became; drawn by a sliding window (two opposite
+ * translates), so only transform and opacity move. */
 function UpdateTick() {
   return (
     <span className="update-tick" role="img" aria-label="Updating">

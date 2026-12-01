@@ -509,50 +509,55 @@ body:has(.reader-shell) {
   border-radius: 6px;
 }
 
-/* 2.0.3.7: Update. The button folds away and a round tick grows in its place, drawn by a sliding
-   window (Kiron's reset quiz); then the updating screen fades in, the app reloads under it, and
-   the new version paints the same screen first and fades it away. Transform and opacity only. */
+/* 2.1.3: Update. The pill's words fade, the whole pill shrinks around its centre into a circle
+   filled with the button's colour, and a tick draws inside it (a sliding window, Kiron's reset
+   quiz); then the updating screen fades in, the app reloads under it, and the new version paints
+   the same screen first and fades it away. 2.0.3.7 grew a separate tick off the pill's right edge. */
 .update-pill {
   box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.35);
 }
-.update-fold {
-  animation: update-fold 0.26s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+.update-merge {
+  /* the iOS sheet curve: quick start, long soft landing */
+  transition:
+    width 0.42s cubic-bezier(0.32, 0.72, 0, 1) 0.08s,
+    background-color 0.3s var(--ease-ios) 0.08s,
+    box-shadow 0.3s var(--ease-ios);
+  background-color: var(--cta);
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+.update-content {
+  transition: opacity 0.14s var(--ease-ios);
+}
+.update-merge .update-content {
+  opacity: 0;
 }
 .update-tick {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 30px;
-  height: 30px;
-  margin: -15px 0 0 -15px;
-  border-radius: 50%;
-  background: var(--cta);
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0;
-  transform: scale(0.4);
-  animation: update-grow 0.42s cubic-bezier(0.3, 1.45, 0.5, 1) 0.14s forwards;
 }
 .update-tick-window {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   overflow: hidden;
   transform: translateX(-100%);
-  animation: update-slide 0.3s cubic-bezier(0.3, 0.7, 0.4, 1) 0.3s forwards;
+  animation: update-slide 0.32s cubic-bezier(0.3, 0.7, 0.4, 1) 0.36s forwards;
 }
 .update-tick svg {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: var(--cta-fg);
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
   transform: translateX(100%);
-  animation: update-slide 0.3s cubic-bezier(0.3, 0.7, 0.4, 1) 0.3s forwards;
+  animation: update-slide 0.32s cubic-bezier(0.3, 0.7, 0.4, 1) 0.36s forwards;
 }
 .update-curtain-in {
   animation: fade-in 0.22s var(--ease-ios) both;
@@ -560,18 +565,6 @@ body:has(.reader-shell) {
 .update-curtain-out {
   animation: update-out 0.32s var(--ease-ios) forwards;
   pointer-events: none;
-}
-@keyframes update-fold {
-  to {
-    opacity: 0;
-    transform: scale(0.16, 0.9);
-  }
-}
-@keyframes update-grow {
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 @keyframes update-slide {
   to {

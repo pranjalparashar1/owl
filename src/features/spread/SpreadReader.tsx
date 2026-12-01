@@ -6,7 +6,7 @@
  * section starts where that page stops. Sections are laid out ahead of the reader (one each
  * way) and dropped from the DOM two away.
  *
- * Turning (Kiron's feel): tap the outer fifth of either side (2.1.3.9), or swipe; the page follows the
+ * Turning (Kiron's feel): tap the outer quarter of either side (2.1.3.11), or swipe; the page follows the
  * finger (one transform per frame) and lands on Kiron's slide curve. The middle shows the
  * reader bars. No pinch (2.1.1.1): the stepper sets the text size.
  *
@@ -105,7 +105,7 @@ const loadHyphens = async (lang: string) => {
 /** Kiron's "slide in" curve; a page turn takes this long. */
 const TURN_MS = 340;
 /** A tap this far in from either edge (fraction of the width) turns the page; the middle shows the bars. */
-const TURN_ZONE = 0.2;
+const TURN_ZONE = 0.25;
 const TURN_EASE = 'cubic-bezier(.22,.8,.24,1)';
 const LINE = 1.5;
 
@@ -714,7 +714,7 @@ const SpreadReader = memo(
           return;
         }
         const x = e.clientX / Math.max(1, el.clientWidth);
-        // 2.1.3.9: the outer fifth turns (was the outer 30%: taps meant for the bars turned pages)
+        // 2.1.3.9: 30% -> 20% (taps meant for the bars turned pages); 2.1.3.11: 25%, 20% was too little
         if (x < TURN_ZONE) go(screen.current - 1);
         else if (x > 1 - TURN_ZONE) go(screen.current + 1);
         else propsRef.current.onTap();

@@ -66,6 +66,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.8  | Bourne | Update pill mid-session (shipped as 2.1.3.10: 2.1.3.9 landed first)        | skipped |
 | 2.1.3.9  | Bond   | Scrubber chapters as owl-colour bands; Spread turn zones 20%               | live    |
 | 2.1.3.10 | Bourne | Update pill shows mid-session (checks every 5 min, on book open/close)     | live    |
+| 2.1.3.11 | Bond   | Spread turn zones 25% a side (20% too little, 30% too much)                | live    |
 
 ## Messages
 

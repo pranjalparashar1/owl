@@ -311,16 +311,16 @@ test('2.1.3.6: captions stay small and centred with their pictures, watermarks g
   for (const s of subs) expect(s, JSON.stringify(subs)).toMatchObject({ ok: true });
 });
 
-test('only the outer fifth of the page turns it; a tap a little further in shows the bars (2.1.3.9)', async ({ page }) => {
+test('only the outer quarter of the page turns it; a tap a little further in shows the bars (2.1.3.11)', async ({ page }) => {
   await openInSpread(page, 'novel.pdf');
   const screen = () =>
     page.evaluate(() => (window as unknown as { __owlSpread: { screen: { current: number } } }).__owlSpread.screen.current);
   const at = await screen();
   const bars = await page.locator('footer[aria-hidden="false"]').count();
-  await page.mouse.click(390 * 0.27, 420); // inside the old 30% zone
+  await page.mouse.click(390 * 0.28, 420); // inside the old 30% zone
   await page.waitForTimeout(500);
   expect(await screen()).toBe(at);
   expect(await page.locator('footer[aria-hidden="false"]').count()).toBe(bars ? 0 : 1);
-  await page.mouse.click(390 * 0.9, 420);
+  await page.mouse.click(390 * 0.77, 420); // inside the quarter
   await expect.poll(screen).toBe(at + 1);
 });

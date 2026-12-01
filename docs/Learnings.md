@@ -254,7 +254,13 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     finger itself flips it and the tap carries on to the control. That ticks on taps only: the
     folio grip, the back chip, the Scrubber switch. A hold, a drag or a timer never flips it, so the
     riffle's start and its pages can't tick. The grip can no longer cancel its `touchstart` (the
-    switch needs the touch); a `selectstart` while a finger is on it is refused instead. Riffling also found a bug normal turning hit: a section that
+    switch needs the touch); a `selectstart` while a finger is on it is refused instead. 2.2.3 (pranjal: "doesn't
+    trigger when pressed, triggers at random points"): two causes. A real switch follows a finger
+    that slides on it, like the thumb of an iOS switch, and ticks each time it crosses its middle,
+    so riffles and swipes starting on the folio ticked at random; the grip now cancels its own
+    `touchmove` once the finger moves 6 px or the hold catches. And the script-clicked hidden switch
+    still in `lib/haptics.ts` ticked whenever a call happened to land inside a touch's activation;
+    it's gone (only `navigator.vibrate` is left). A press can't tick: a switch flips on release. Riffling also found a bug normal turning hit: a section that
     ended on its run's last words made the next section empty, so the book stopped (fixed in
     2.2.0's `build`). Classic's scrubber switch (off) shows the native scroll indicator and never
     caps iOS's fling.

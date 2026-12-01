@@ -964,13 +964,28 @@ const SpreadReader = memo(
       // cancelled any more (the grip's switch must get it, for its haptic), so a selection that
       // starts while a finger is on the grip is refused instead.
       let onGrip = false;
-      const gripDown = () => (onGrip = true);
+      let gripAt = { x: 0, y: 0 };
+      // 2.2.3: the grip's switch (HapticSwitch) follows a finger that slides on it, like a real
+      // iOS switch's thumb, and ticks each time it crosses its middle: the "random" ticks
+      // pranjal felt mid-riffle and mid-swipe. Once the finger moves (or the hold catches), its
+      // moves are kept from the switch, so it ticks only for a tap.
+      const gripDown = (e: TouchEvent) => {
+        onGrip = true;
+        gripAt = { x: e.touches[0]?.clientX ?? 0, y: e.touches[0]?.clientY ?? 0 };
+      };
+      const gripMove = (e: TouchEvent) => {
+        const t = e.touches[0];
+        const far = !!t && Math.hypot(t.clientX - gripAt.x, t.clientY - gripAt.y) > 6;
+        if ((far || mode === 'shuttle') && e.cancelable) e.preventDefault();
+      };
       const gripUp = () => window.setTimeout(() => (onGrip = false), 50);
       const noSelect = (e: Event) => {
         if (onGrip || mode === 'hold' || mode === 'shuttle') e.preventDefault();
       };
       const noMenu = (e: Event) => e.preventDefault();
       grip?.addEventListener('touchstart', gripDown, { passive: true });
+      // not passive, to keep the switch from sliding; the view has touch-action none, so no scroll waits on it
+      grip?.addEventListener('touchmove', gripMove, { passive: false });
       window.addEventListener('touchend', gripUp, { passive: true });
       window.addEventListener('touchcancel', gripUp, { passive: true });
       document.addEventListener('selectstart', noSelect);
@@ -979,6 +994,7 @@ const SpreadReader = memo(
         cancelHold();
         sh = null;
         grip?.removeEventListener('touchstart', gripDown);
+        grip?.removeEventListener('touchmove', gripMove);
         window.removeEventListener('touchend', gripUp);
         window.removeEventListener('touchcancel', gripUp);
         document.removeEventListener('selectstart', noSelect);

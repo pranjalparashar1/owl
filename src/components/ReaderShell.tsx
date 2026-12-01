@@ -241,6 +241,14 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
   const closeLookup = useCallback(() => setLookupReq(null), []);
 
+  // the back chip (2.1.3.3), declared here for the riffle's callback below
+  const [backTo, setBackTo] = useState<{ label: number; at: BookPoint } | null>(null);
+  const jump = useRef<{ to: number; landed: number | null; at: number } | null>(null);
+  // 2.2.1: a book riffle in Spread is a jump too; it has landed already, so the next page turn clears the chip
+  const onRiffled = useCallback((fromLabel: number, from: BookPoint, toLabel: number) => {
+    setBackTo({ label: fromLabel, at: from });
+    jump.current = { to: toLabel, landed: toLabel, at: performance.now() };
+  }, []);
   const readerProps = file && {
     book,
     data: file.data,
@@ -254,6 +262,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     startAt,
     textSize: TEXT_SIZES[settings.textSize],
     nativeScroll: !settings.scrubber,
+    onRiffled,
   };
   // 2.2: Classic without the scrubber scrolls with the device's own scrolling
   const showScrubber = spread || settings.scrubber;
@@ -286,8 +295,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 
   // ---- 2.1.3.3 back chip: after a jump (scrubber or chapter menu), "‹ 40" goes back to the exact
   // spot. It waits for the reader to land near the target, then the next page change clears it.
-  const [backTo, setBackTo] = useState<{ label: number; at: BookPoint } | null>(null);
-  const jump = useRef<{ to: number; landed: number | null; at: number } | null>(null);
   const jumpTo = (n: number) => {
     const from = locationRef.current?.page;
     const at = readerRef.current?.getPosition();

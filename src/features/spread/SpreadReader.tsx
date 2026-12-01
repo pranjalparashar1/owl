@@ -111,16 +111,16 @@ const TURN_ZONE = 0.25;
 const TURN_EASE = 'cubic-bezier(.22,.8,.24,1)';
 const LINE = 1.5;
 
-/** 2.2 page shuttle: hold the folio this long (no haptic before it), then drag. */
+/** 2.2 hold the folio this long (no haptic before it), then riffle. */
 const HOLD_MS = 280;
-/** No movement inside this many px of where the hold began: the finger can rest without drifting. */
-const DEAD = 14;
-/** Speed in book pages a second: just past the dead zone, and RANGE px further out (and beyond). */
-const V_MIN = 1.4;
-const V_MAX = 16;
-const RANGE = 190;
-/** How fast the speed follows the finger (s): eased, so starts and reversals never jerk. */
-const TAU = 0.12;
+/** 2.2.1 book riffle: px of travel per page near home, where it starts to speed up, and how
+ * quickly (pages = d / RIFFLE_PX + ((d - RIFFLE_EASY) / RIFFLE_FAR)^2): 80 px = 5 pages,
+ * 200 px about 17, 400 px about 53. */
+const RIFFLE_PX = 16;
+const RIFFLE_EASY = 80;
+const RIFFLE_FAR = 60;
+/** A page flicks over in this long while riffling. */
+const RIFFLE_MS = 120;
 
 interface Sec {
   start: Pos;
@@ -691,24 +691,24 @@ const SpreadReader = memo(
       let raf = 0;
       let hist: Array<{ x: number; t: number }> = [];
 
-      // ---- 2.2 page shuttle. Hold the folio (a haptic says it's caught), then drag: up or left
-      // riffles forward, down or right goes back, faster the farther the finger is from where the
-      // hold began (rate control, like a jog shuttle). The pages slide past continuously, one
-      // transform per frame; each page passing ticks; on release the page in motion snaps home.
+      // ---- 2.2.1 book riffle (replaces 2.2's shuttle, pranjal: "replicate riffling through
+      // pages"). Hold the folio and Spread becomes a book: the page draws back onto a table with
+      // its edges stacked on the right, thick for the pages still to come. The pages are tied to
+      // the finger: moving it up or left from where the hold began riffles forward, down or right
+      // goes back, and bringing it home brings back the page the hold began on. Letting go stays
+      // on the page under the finger; the back chip returns to where the hold began.
+      const view = viewRef.current;
       const grip = gripRef.current;
       const card = cardRef.current;
       let holdTimer = 0;
-      let loop = 0;
       let finger = { x: 0, y: 0 };
       let sh: {
         ox: number;
         oy: number;
-        p: number;
-        v: number;
-        axis: 0 | 1 | 2; // 0 = resting, 1 = up/down, 2 = left/right
-        t: number;
+        k0: number;
         shown: number;
-        edge: boolean;
+        from: { page: number; y: number } | null;
+        fromLabel: number;
       } | null = null;
       /** The screens laid out without a gap around the one on show, and whether they reach the book's ends. */
       const builtRange = () => {
@@ -726,69 +726,60 @@ const SpreadReader = memo(
           last: ch[b].last,
         };
       };
-      const showCard = (k: number) => {
-        if (!card) return;
+      const folioAt = (k: number) => {
         const s = secAt(k);
-        const folio = s?.folios[k - s.first] ?? 1;
+        return s?.folios[k - s.first] ?? 1;
+      };
+      const showCard = (k: number) => {
+        const folio = folioAt(k);
+        const frac = numPages ? folio / numPages : 0;
+        // the stacked edges: pages read on the left, pages to come on the right, as thick as they are
+        view?.style.setProperty('--sp-read', frac.toFixed(3));
+        if (!card) return;
         const chapter = chapterTitleAt(levelRef.current, folio) ?? '';
         const [n, c, bar] = card.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
         n.textContent = String(folio);
         c.textContent = chapter;
         c.style.display = chapter ? '' : 'none';
-        (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${numPages ? folio / numPages : 0})`;
+        (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${frac})`;
       };
-      /** Reads the next runs' pages ahead of the shuttle in the render workers, so laying them out waits less. */
+      /** Reads the next runs' pages ahead in the render workers, so laying them out waits less. */
       const warm = (dir: number) => {
         const ch = chain.current;
         if (!ch.length) return;
         const from = dir > 0 ? ch[ch.length - 1].end.page : ch[0].start.page - CHUNK * 2;
         for (let n = Math.max(1, from); n < from + CHUNK * 2 && n <= numPages; n++) void getFlow(n);
       };
-      const step = (t: number) => {
-        loop = 0;
+      /** Pages from the finger's travel: one per RIFFLE_PX near home, then faster, so a long
+       * reach goes far. The same travel always gives the same page (tied, not a speed). */
+      const pagesFor = (d: number) => {
+        const a = Math.abs(d);
+        return Math.sign(d) * (a / RIFFLE_PX + Math.pow(Math.max(0, a - RIFFLE_EASY) / RIFFLE_FAR, 2));
+      };
+      const riffleMove = () => {
         if (!sh) return;
-        const dt = Math.min(0.05, (t - sh.t) / 1000);
-        sh.t = t;
-        const ddx = finger.x - sh.ox;
-        const ddy = finger.y - sh.oy;
-        // the first direction out of the dead zone leads until the finger comes back to rest
-        if (Math.hypot(ddx, ddy) < DEAD) sh.axis = 0;
-        else if (!sh.axis) sh.axis = Math.abs(ddy) >= Math.abs(ddx) ? 1 : 2;
-        const raw = sh.axis === 1 ? -ddy : sh.axis === 2 ? -ddx : 0;
-        const e = Math.max(0, Math.abs(raw) - DEAD);
-        const vt = e > 0 ? Math.sign(raw) * (V_MIN + (V_MAX - V_MIN) * Math.pow(Math.min(1, e / RANGE), 1.6)) : 0;
-        sh.v += (vt - sh.v) * (1 - Math.exp(-dt / TAU));
-        let p = sh.p + sh.v * dt;
-        // at rest, a page that's partly across settles onto the nearer one, like a detent
-        if (!vt && Math.abs(sh.v) < 0.8) p += (Math.round(p) - p) * (1 - Math.exp(-dt / 0.07));
+        // up and left both count forward (the diagonal away from the corner the thumb holds)
+        const d = (sh.ox - finger.x + (sh.oy - finger.y)) * Math.SQRT1_2;
         const r = builtRange();
-        let edge = false;
-        if (p > r.hi) {
-          p = r.hi;
-          sh.v = Math.min(0, sh.v);
-          edge = r.last;
-        } else if (p < r.lo) {
-          p = r.lo;
-          sh.v = Math.max(0, sh.v);
-          edge = r.first;
+        const want = sh.k0 + Math.round(pagesFor(d));
+        const k = Math.max(r.lo, Math.min(r.hi, want));
+        if ((want > r.hi && r.last) || (want < r.lo && r.first)) {
+          if (k !== sh.shown || !view?.dataset.edge) haptic('edge');
+          if (view) view.dataset.edge = '';
+        } else if (view) delete view.dataset.edge;
+        if (k === sh.shown) return;
+        const dir = k - sh.shown;
+        const crossed = secAt(k) !== secAt(sh.shown);
+        sh.shown = k;
+        screen.current = k;
+        // each page flicks over in a blink; a quick riffle retargets the slide mid-flight
+        setTrack(k * geo.current.vw, true, RIFFLE_MS);
+        haptic('tick');
+        showCard(k);
+        if (crossed || k === r.hi || k === r.lo) {
+          warm(dir);
+          void tend().then(() => sh && riffleMove());
         }
-        if (edge && !sh.edge) haptic('edge');
-        sh.edge = edge;
-        sh.p = p;
-        setTrack(p * geo.current.vw, false);
-        const k = Math.round(p);
-        if (k !== sh.shown) {
-          const dir = k - sh.shown;
-          sh.shown = k;
-          screen.current = k;
-          haptic('tick');
-          showCard(k);
-          if (secAt(k) !== secAt(k - dir)) {
-            warm(dir);
-            void tend();
-          }
-        }
-        loop = requestAnimationFrame(step);
       };
       const beginShuttle = () => {
         holdTimer = 0;
@@ -799,48 +790,38 @@ const SpreadReader = memo(
         mode = 'shuttle';
         clearTextSelection();
         haptic('hold');
+        const pos = posRef.current;
+        const from = pos && { page: pos.page, y: yFromPos(flowsDone.current.get(pos.page), pos) };
         anchorRef.current = null;
         setTrack(screen.current * geo.current.vw, false);
-        sh = {
-          ox: finger.x,
-          oy: finger.y,
-          p: screen.current,
-          v: 0,
-          axis: 0,
-          t: performance.now(),
-          shown: screen.current,
-          edge: false,
-        };
+        sh = { ox: finger.x, oy: finger.y, k0: screen.current, shown: screen.current, from, fromLabel: folioAt(screen.current) };
         showCard(screen.current);
         if (card) card.dataset.on = '';
+        if (view) view.dataset.book = '';
         grip?.setAttribute('data-held', '');
         warm(1);
-        loop = requestAnimationFrame(step);
       };
       const endShuttle = () => {
-        cancelAnimationFrame(loop);
-        loop = 0;
         const s0 = sh;
         sh = null;
         grip?.removeAttribute('data-held');
         if (card) delete card.dataset.on;
+        if (view) {
+          delete view.dataset.book;
+          delete view.dataset.edge;
+        }
         if (!s0) return;
-        const r = builtRange();
-        // the page in motion carries on home; a resting one goes to the nearer page
-        let to = s0.v > 0.8 ? Math.ceil(s0.p - 0.08) : s0.v < -0.8 ? Math.floor(s0.p + 0.08) : Math.round(s0.p);
-        to = Math.max(r.lo, Math.min(r.hi, to));
         haptic('snap');
-        const ms = Math.round(Math.max(170, Math.min(TURN_MS, 150 + Math.abs(to - s0.p) * 240)));
-        screen.current = to;
+        const to = s0.shown;
         animating.current = true;
-        setTrack(to * geo.current.vw, true, ms);
         window.setTimeout(
           () => {
             animating.current = false;
-            report(true);
+            report(to !== s0.k0);
+            if (to !== s0.k0 && s0.from) propsRef.current.onRiffled?.(s0.fromLabel, s0.from, folioAt(to));
             void tend();
           },
-          prefersReducedMotion() ? 0 : ms + 20,
+          prefersReducedMotion() ? 0 : RIFFLE_MS + 20,
         );
       };
       const cancelHold = () => {
@@ -894,7 +875,7 @@ const SpreadReader = memo(
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (!start || pts.size !== 1) return;
         finger = { x: e.clientX, y: e.clientY };
-        if (mode === 'shuttle') return; // read by the shuttle's frame loop
+        if (mode === 'shuttle') return riffleMove();
         const mx = e.clientX - start.x;
         const my = e.clientY - start.y;
         if (mode === 'hold') {
@@ -986,7 +967,6 @@ const SpreadReader = memo(
       grip?.addEventListener('contextmenu', noSelect);
       return () => {
         cancelHold();
-        cancelAnimationFrame(loop);
         sh = null;
         grip?.removeEventListener('touchstart', noSelect);
         grip?.removeEventListener('contextmenu', noSelect);
@@ -1120,7 +1100,10 @@ const SpreadReader = memo(
     return (
       <div ref={viewRef} className="sp-view" data-busy={busy || undefined}>
         <div ref={probeRef} className="safe-probe sp-probe" aria-hidden />
-        <div ref={trackRef} className="sp-track" />
+        <div className="sp-book">
+          <div ref={trackRef} className="sp-track" />
+        </div>
+        <div className="sp-edges" aria-hidden />
         <div ref={gripRef} data-part="Folio grip" className="sp-grip" aria-hidden />
         <div ref={cardRef} className="sp-shuttle" aria-hidden>
           <div className="sp-shuttle-n" />

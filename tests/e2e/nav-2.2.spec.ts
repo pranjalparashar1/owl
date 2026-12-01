@@ -27,7 +27,7 @@ const screenNo = (page: Page) =>
   page.evaluate(() => (window as unknown as { __owlSpread: { screen: { current: number } } }).__owlSpread.screen.current);
 
 test(
-  'holding the folio and dragging up riffles forward; down goes back; no text is selected',
+  'holding the folio opens the book; pages are tied to the finger; the back chip returns',
   { tag: '@smoke' },
   async ({ page }) => {
     await openInSpread(page, 'novel.pdf');
@@ -40,31 +40,33 @@ test(
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.waitForTimeout(400); // the hold catches
+    await expect(page.locator('.sp-view')).toHaveAttribute('data-book', '');
     await expect(page.locator('.sp-shuttle')).toHaveAttribute('data-on', '');
-    await page.mouse.move(x, y - 90, { steps: 6 });
-    await page.waitForTimeout(1500);
-    const mid = await screenNo(page);
-    expect(mid).toBeGreaterThanOrEqual(3);
-    await page.mouse.up();
-    await page.waitForTimeout(500);
-    await expect(page.locator('.sp-shuttle')).not.toHaveAttribute('data-on', '');
+    // 96 px straight up = 68 px along the diagonal = 4 pages
+    await page.mouse.move(x, y - 96, { steps: 8 });
+    await page.waitForTimeout(300);
+    expect(await screenNo(page)).toBe(4);
+    // back home: back to the page the hold began on
+    await page.mouse.move(x, y, { steps: 8 });
+    await page.waitForTimeout(300);
+    expect(await screenNo(page)).toBe(0);
+    // out again and let go: the reader stays there, a normal page again
+    await page.mouse.move(x - 50, y - 50, { steps: 8 });
+    await page.waitForTimeout(300);
     const landed = await screenNo(page);
-    expect(landed).toBeGreaterThanOrEqual(mid);
-    // landed on a whole page
-    const tx = await page.evaluate(() => getComputedStyle(document.querySelector('.sp-track')!).transform);
-    const offset = -Number(tx.split(',')[4]);
-    expect(Math.abs(offset / 390 - landed)).toBeLessThan(0.01);
-    expect(await page.evaluate(() => getSelection()?.toString() ?? '')).toBe('');
-
-    // back down, past the origin
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.waitForTimeout(400);
-    await page.mouse.move(x, y + 60, { steps: 6 });
-    await page.waitForTimeout(1200);
+    expect(landed).toBeGreaterThanOrEqual(3);
     await page.mouse.up();
     await page.waitForTimeout(500);
-    expect(await screenNo(page)).toBeLessThan(landed);
+    await expect(page.locator('.sp-view')).not.toHaveAttribute('data-book', '');
+    expect(await screenNo(page)).toBe(landed);
+    const tx = await page.evaluate(() => getComputedStyle(document.querySelector('.sp-track')!).transform);
+    expect(Math.abs(-Number(tx.split(',')[4]) / 390 - landed)).toBeLessThan(0.01);
+    expect(await page.evaluate(() => getSelection()?.toString() ?? '')).toBe('');
+    // the back chip goes back to where the hold began
+    await page.locator('[data-part="Back chip"]').click();
+    await page.waitForFunction(() => !document.querySelector('.sp-view[data-busy]'));
+    await page.waitForTimeout(400);
+    expect(await screenNo(page)).toBe(0);
   },
 );
 
@@ -92,17 +94,24 @@ test('Classic: the scrubber switch hides the scrubber and shows the native scrol
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('owl.settings.v1')!).scrubber)).toBe(false);
 });
 
-test('holding the folio and dragging left riffles forward too', async ({ page }) => {
+test('dragging left riffles forward too, and down or right goes back', async ({ page }) => {
   await openInSpread(page, 'novel.pdf');
+  // start a few pages in, so there is room to go back
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.click(360, 420);
+    await page.waitForTimeout(420);
+  }
   const g = (await page.locator('.sp-grip').boundingBox())!;
   const x = g.x + g.width / 2;
   const y = g.y + g.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.waitForTimeout(400);
-  await page.mouse.move(x - 90, y, { steps: 6 });
-  await page.waitForTimeout(1200);
+  await page.mouse.move(x - 96, y, { steps: 8 });
+  await page.waitForTimeout(300);
+  expect(await screenNo(page)).toBe(10);
+  await page.mouse.move(x + 20, y + 30, { steps: 8 });
+  await page.waitForTimeout(300);
+  expect(await screenNo(page)).toBeLessThan(6);
   await page.mouse.up();
-  await page.waitForTimeout(500);
-  expect(await screenNo(page)).toBeGreaterThanOrEqual(2);
 });

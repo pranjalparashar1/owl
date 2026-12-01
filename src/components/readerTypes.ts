@@ -47,4 +47,6 @@ export interface ReaderProps {
   /** 2.2, Classic: the scrubber is off, so scroll with the device's own scrolling (scroll
    * indicator shown, iOS momentum never capped). */
   nativeScroll?: boolean;
+  /** 2.2.1, Spread: a riffle landed somewhere else, so the back chip can return to `from`. */
+  onRiffled?: (fromLabel: number, from: BookPoint, toLabel: number) => void;
 }

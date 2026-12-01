@@ -1267,8 +1267,50 @@ html.owl-scanning * {
   transform: translateX(20px);
 }
 
-/* 2.2 page shuttle (Spread): hold the folio, then drag up or left to riffle forward, down or
-   right to go back; the farther from where the hold began, the faster. */
+/* 2.2.1 book riffle (Spread): hold the folio and the page draws back onto a table, its unread
+   pages stacked on the right (as thick as what's left); pages are tied to the finger. */
+.sp-view {
+  --sp-table: color-mix(in srgb, var(--reader-ink) 12%, var(--reader-bg));
+  --sp-edge-line: color-mix(in srgb, var(--reader-ink) 26%, var(--reader-bg));
+  transition: background-color 0.32s var(--ease-ios);
+}
+.sp-view[data-book] {
+  background: var(--sp-table);
+}
+.sp-book {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: var(--reader-bg);
+  transform-origin: 46% 50%;
+  transition:
+    transform 0.32s var(--ease-ios),
+    box-shadow 0.32s var(--ease-ios);
+}
+.sp-view[data-book] .sp-book {
+  transform: scale(0.9);
+  box-shadow: 0 12px 32px -6px rgb(0 0 0 / 0.35);
+}
+.sp-edges {
+  position: absolute;
+  top: 5.4%;
+  bottom: 5.4%;
+  left: 94.6%;
+  width: 16px;
+  background: repeating-linear-gradient(90deg, var(--reader-bg) 0 2px, var(--sp-edge-line) 2px 2.75px);
+  box-shadow: 4px 8px 18px -8px rgb(0 0 0 / 0.35);
+  opacity: 0;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+  transition:
+    opacity 0.22s var(--ease-ios),
+    transform 0.32s var(--ease-ios);
+}
+.sp-view[data-book] .sp-edges {
+  opacity: 1;
+  transform: scaleX(calc(0.15 + 0.85 * (1 - var(--sp-read, 0))));
+}
 .sp-grip {
   position: absolute;
   z-index: 2;

@@ -236,23 +236,25 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     without what follows moves to the next page, and a picture shrinks (to 60% at most) so its
     caption fits beside it. A picture keeps its width next to the text's (3/4 of the page).
 
-38. **The page shuttle moves pages, not a picture of them** (2.2, pranjal: replace a real book's
-    page flicking). Hold Spread's folio (`.sp-grip`, 280 ms, haptic), then drag up or left to go
-    forward, down or right to go back. Speed is rate control from where the hold began: a 14 px
-    dead zone, then 1.4 to 16 pages a second over 190 px (power 1.6), eased (τ 120 ms) so starts
-    and reversals never jerk. The track moves one transform per frame (rule 4); at rest a page
-    partly across settles onto the nearer one; on release the page in motion snaps home on the
-    turn curve. No React state while it runs: the card is written straight to the DOM, and the
-    spot is reported once, after the snap. iOS long-presses select the nearest words even off
-    unselectable chrome, so the grip cancels its own `touchstart` (pointer events still come).
-    Haptics (`lib/haptics.ts`): `navigator.vibrate` where it exists; on iOS 17.4+ a hidden
-    `<input type=checkbox switch>` clicked through its label plays the system tick. WebKit may
-    play it only inside a touch handler, so the ticks from the frame loop are best effort: check
-    them on the phone. Riffling found a bug normal turning also hit: a section that ended on a
-    run's last words made the next section empty, ending where it began, so the book stopped
-    there (the novel fixture at the phone's insets); `build` now starts such a section at the next
-    run. Classic's scrubber switch (off) shows the native scroll indicator and never caps iOS's
-    fling, since the fling is then the only way across the book.
+38. **A riffle is tied to the finger, not a speed** (2.2 → 2.2.1, pranjal: "replicate the feeling
+    of riffling through pages"). 2.2's shuttle (rate control: the farther, the faster) was replaced
+    the same day: in a real book the pages move with the thumb, so the same travel must always
+    give the same page and coming home gives back the first one. Hold the folio (`.sp-grip`,
+    280 ms) and the page draws back onto a table (`[data-book]`: `.sp-book` at 0.9 scale, the
+    unread pages as stacked edges on the right, `.sp-edges`, as thick as what's left). Travel along
+    the up-left diagonal (up and left both count) gives pages = d/16 + ((d − 80)/60)², so 80 px is
+    5 pages and 400 px about 53; each page flicks over in 120 ms and a fast riffle retargets the
+    slide mid-flight. Pages not laid out yet clamp until `tend` builds them. Letting go stays put
+    and the shell's back chip returns to the start (`onRiffled`). iOS long-presses select the
+    nearest words even off unselectable chrome, so the grip cancels its own `touchstart`.
+    **Haptics on iOS are out of reach here** (pranjal felt none in 2.2): the hidden
+    `<input switch>` trick plays only on a real user activation (WebKit bug 285120, fixed Jan 2025),
+    and ios-haptics says Apple closed it altogether in iOS 26.5. A hold, a drag or a timer is never a
+    click, so `lib/haptics.ts` still tries (Android's `navigator.vibrate`, older iOS) but nothing
+    on a current iPhone will tick. Riffling also found a bug normal turning hit: a section that
+    ended on its run's last words made the next section empty, so the book stopped (fixed in
+    2.2.0's `build`). Classic's scrubber switch (off) shows the native scroll indicator and never
+    caps iOS's fling.
 
 ## 1. Scrolling, paging and zoom stutters
 

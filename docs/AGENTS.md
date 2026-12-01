@@ -37,6 +37,7 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
+| Bourne | Update pill shows mid-session (update checks) | `src/lib/pwaUpdate.ts` | `claude/project-thread-gq9dfu` | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -63,6 +64,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.5 | Bond   | Scrubber: breaks only while dragging, no Look up on long press, 18 px knob | live |
 | 2.1.3.6 | Bourne | Spread captions, figure sizes, watermarks, subheadings          | live     |
 | 2.1.3.7 | Bourne | Spread drops a web-address stamp on only some pages             | live     |
+| 2.1.3.8 | Bourne | Update pill shows mid-session (checks every few minutes)        | reserved |
 
 ## Messages
 

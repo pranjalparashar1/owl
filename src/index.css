@@ -1142,6 +1142,50 @@ body:has(.reader-shell) {
   font-size: 0.65em;
   line-height: 0;
 }
+/* 2.1.3.15: a chapter opens lower on its page (--sp-sink, whole lines, set per layout), its number
+   in spaced capitals, the first line of its text in small caps, as Penguin sets them */
+.sp-flow :is(p, h2).sp-open {
+  margin-top: 0;
+  padding-top: var(--sp-sink, 0);
+}
+.sp-flow .sp-num {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 1.05em;
+}
+.sp-flow p.sp-first::first-line {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.03em;
+}
+/* 2.1.3.15: running head and folio, in the margins outside the columns (SpreadReader furnish) */
+.sp-rh,
+.sp-folio {
+  position: absolute;
+  font-family: var(--font-book);
+  color: var(--reader-ink);
+  opacity: 0.55;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-rh {
+  padding-bottom: 0.9em;
+  font-size: 10.5px;
+  line-height: 1.3;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.sp-folio {
+  padding-top: 0.55em;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: right;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
 .sp-fig {
   display: block;
   margin: 0.7em auto;

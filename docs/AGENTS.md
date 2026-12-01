@@ -35,9 +35,8 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent | Area                                                     | Files                                                    | Branch                         | Since      |
-| ----- | -------------------------------------------------------- | -------------------------------------------------------- | ------------------------------ | ---------- |
-| Bond  | Spread running heads, page numbers, sunk chapter openers | `SpreadReader.tsx`, `book.ts`, `src/index.css` (`.sp-*`) | `claude/project-thread-3oxjeq` | 2026-12-01 |
+| Agent | Area | Files | Branch | Since |
+| ----- | ---- | ----- | ------ | ----- |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -71,8 +70,9 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.12 | Bourne | Brighter Black theme reading text                                          | live     |
 | 2.1.3.13 | Bourne | Spread drops a large web-address stamp too                                 | live     |
 | 2.1.3.14 | Bourne | Spread skips a page that holds only the stamp (was drawn as a scan)        | reserved |
-| 2.1.3.15 | Bond   | Spread running heads, page numbers, sunk chapter openers                   | reserved |
+| 2.1.3.15 | Bond   | Spread running heads etc. (shipped as 2.1.3.17: 2.1.3.16 landed first)     | skipped  |
 | 2.1.3.16 | Bourne | Light paper in Spread a warmer white (#fcf9f2)                             | live     |
+| 2.1.3.17 | Bond   | Spread running heads, folios, sunk chapter openers (small-caps first line) | live     |
 
 ## Messages
 
@@ -132,17 +132,18 @@ Delete messages older than two weeks that both agents have acted on.
 
 Claims that finished, newest first. Trim to the last ten.
 
-| Agent  | Area                                                          | Version  | Date       |
-| ------ | ------------------------------------------------------------- | -------- | ---------- |
-| Bourne | Spread Light paper a warmer white (`--reader-bg` #fcf9f2)     | 2.1.3.16 | 2026-12-01 |
-| Bourne | Brighter Black reading text in Spread (`--reader-ink`)        | 2.1.3.12 | 2026-12-01 |
-| Bourne | Update pill shows mid-session (update checks, `pwaUpdate.ts`) | 2.1.3.10 | 2026-12-01 |
-| Bourne | Spread watermark on only some pages (web address)             | 2.1.3.7  | 2026-12-01 |
-| Bourne | Spread captions, figure sizes, watermarks, subheadings        | 2.1.3.6  | 2026-12-01 |
-| Bond   | Scrubber owl-colour chapter bands, Spread tap zones           | 2.1.3.9  | 2026-12-01 |
-| Bond   | Scrubber polish (breaks while dragging, long press, knob)     | 2.1.3.5  | 2026-12-01 |
-| Bond   | Scrubber: chapter ticks, fine scrub, back chip                | 2.1.3.3  | 2026-12-01 |
-| Bourne | Owl colour on Look up pill, Update, primary buttons, progress | 2.1.3.2  | 2026-12-01 |
-| Bourne | Accent colours (owl-inspired, per theme)                      | 2.1.3.1  | 2026-12-01 |
-| Bond   | Update pill shrinks into the tick                             | 2.1.3    | 2026-12-01 |
-| Bond   | Spread selection highlight (paragraphs cut at page edges)     | 2.1.2.9  | 2026-12-01 |
+| Agent  | Area                                                                  | Version  | Date       |
+| ------ | --------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Spread running heads, folios, chapter openers (`furnish`, `.sp-open`) | 2.1.3.17 | 2026-12-01 |
+| Bourne | Spread Light paper a warmer white (`--reader-bg` #fcf9f2)             | 2.1.3.16 | 2026-12-01 |
+| Bourne | Brighter Black reading text in Spread (`--reader-ink`)                | 2.1.3.12 | 2026-12-01 |
+| Bourne | Update pill shows mid-session (update checks, `pwaUpdate.ts`)         | 2.1.3.10 | 2026-12-01 |
+| Bourne | Spread watermark on only some pages (web address)                     | 2.1.3.7  | 2026-12-01 |
+| Bourne | Spread captions, figure sizes, watermarks, subheadings                | 2.1.3.6  | 2026-12-01 |
+| Bond   | Scrubber owl-colour chapter bands, Spread tap zones                   | 2.1.3.9  | 2026-12-01 |
+| Bond   | Scrubber polish (breaks while dragging, long press, knob)             | 2.1.3.5  | 2026-12-01 |
+| Bond   | Scrubber: chapter ticks, fine scrub, back chip                        | 2.1.3.3  | 2026-12-01 |
+| Bourne | Owl colour on Look up pill, Update, primary buttons, progress         | 2.1.3.2  | 2026-12-01 |
+| Bourne | Accent colours (owl-inspired, per theme)                              | 2.1.3.1  | 2026-12-01 |
+| Bond   | Update pill shrinks into the tick                                     | 2.1.3    | 2026-12-01 |
+| Bond   | Spread selection highlight (paragraphs cut at page edges)             | 2.1.2.9  | 2026-12-01 |

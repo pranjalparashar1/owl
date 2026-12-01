@@ -109,6 +109,15 @@ const TURN_ZONE = 0.25;
 const TURN_EASE = 'cubic-bezier(.22,.8,.24,1)';
 const LINE = 1.5;
 
+/** 2.1.3.15: a file name as a running head: no pirate-site stamp, extension or underscores. */
+const cleanTitle = (t: string) =>
+  t
+    .replace(/oceanofpdf(\.com)?/gi, '')
+    .replace(/\.pdf$/i, '')
+    .replace(/[_]+/g, ' ')
+    .replace(/^[\s\-–—:|]+|[\s\-–—:|]+$/g, '')
+    .replace(/\s{2,}/g, ' ');
+
 interface Sec {
   start: Pos;
   /** where the next section starts (exclusive end of this one) */
@@ -252,6 +261,8 @@ const SpreadReader = memo(
 
     // ---- chunks: CHUNK pages, restarting at each chapter
     const chapters = useRef(new Set<number>());
+    const outlineRef = useRef<OutlineItem[] | null>(null);
+    outlineRef.current = outline;
     useEffect(() => {
       chapters.current = new Set((outline ?? []).filter((o) => o.depth === 0 && o.page > 1).map((o) => o.page));
     }, [outline]);
@@ -345,8 +356,51 @@ const SpreadReader = memo(
         fontSize: `${g.font}px`,
         lineHeight: `${g.font * LINE}px`,
       });
+      // 2.1.3.15: a chapter opens about a fifth of the way down its page, in whole lines
+      const lh = g.font * LINE;
+      flow.style.setProperty('--sp-sink', `${Math.max(1, Math.round((g.colH * 0.2) / lh)) * lh}px`);
       wrap.appendChild(flow);
       return { wrap, flow };
+    };
+
+    /** 2.1.3.15: a book's running head (the chapter, else the book's title) over each page and its
+     * folio (the page number the bars show) at the outer foot. They sit in the margins beside the
+     * text, outside the columns, so the typesetting and every position stay exactly as they were.
+     * A chapter's opening page has no head, as in print. */
+    const furnish = (wrap: HTMLDivElement, flow: HTMLDivElement, keep: number, next: Pos, g: typeof geo.current) => {
+      const fr = flow.getBoundingClientRect();
+      const colOf = (el: Element) => {
+        const r = el.getClientRects()[0];
+        return r ? Math.floor((r.left - fr.left + 1) / g.pitch) : -1;
+      };
+      const opens = new Set([...flow.querySelectorAll('.sp-open')].map(colOf));
+      const chaps = (outlineRef.current ?? []).filter((o) => o.depth === 0).sort((a, b) => a.page - b.page);
+      const bookTitle = cleanTitle(propsRef.current.book.title);
+      const frag = document.createDocumentFragment();
+      for (let k = 0; k < keep; k++) {
+        const top = posAtColumn(flow, k, g.pitch);
+        const after = (k + 1 < keep ? posAtColumn(flow, k + 1, g.pitch) : null) ?? next;
+        const from = top?.page ?? after.page;
+        const folio = Math.min(numPages, Math.max(from, after.b === 0 && after.c === 0 ? after.page - 1 : after.page));
+        const x = k * g.pitch + g.left;
+        if (!opens.has(k)) {
+          let head = bookTitle;
+          for (const c of chaps) if (c.page <= from) head = c.title;
+          if (head) {
+            const h = document.createElement('div');
+            h.className = 'sp-rh';
+            h.textContent = head;
+            Object.assign(h.style, { left: `${x}px`, width: `${g.colW}px`, bottom: `calc(100% - ${g.top}px)` });
+            frag.appendChild(h);
+          }
+        }
+        const f = document.createElement('div');
+        f.className = 'sp-folio';
+        f.textContent = String(folio);
+        Object.assign(f.style, { left: `${x}px`, width: `${g.colW}px`, top: `${g.top + g.colH}px` });
+        frag.appendChild(f);
+      }
+      wrap.appendChild(frag);
     };
 
     /** Lays out a section: from `start`, to `end` when known, else to its run's end (plus the
@@ -380,6 +434,7 @@ const SpreadReader = memo(
           } else next = posAtColumn(flow, keep, g.pitch) ?? { page: last + 2, b: 0, c: 0 };
         }
         keep = Math.max(1, keep);
+        furnish(wrap, flow, keep, next, g);
         const screens = Math.ceil(keep / g.cols);
         wrap.style.width = `${screens * g.vw}px`;
         return { start, end: next, last: next.page > numPages, first: 0, screens, wrap, flow };

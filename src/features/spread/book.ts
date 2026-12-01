@@ -205,6 +205,7 @@ export function typeset(
   aspects = new Map(flows.map((f) => [f.page, (f.width ?? 2) / (f.height ?? 3)]));
   const frag = document.createDocumentFragment();
   let prevKind: string | null = null;
+  let firstAfterOpen = false;
   const before = (p: Part, c: number) => cmpPos({ page: p.page, b: p.b, c }, start) < 0;
   const reached = (p: Part, c: number) => end !== null && cmpPos({ page: p.page, b: p.b, c }, end) >= 0;
 
@@ -319,7 +320,17 @@ export function typeset(
       if (tb.center || sliced || first || (prevKind !== 'p' && prevKind !== 'cap' && prevKind !== 'note')) el.classList.add('ni');
     }
     // a chapter starts on a new page: at its number, when it has one
-    if ((tb.num || (piece.k === 'h' && tb.level === 1 && prevKind !== 'num')) && prevKind !== null) el.classList.add('sp-break');
+    const opens = tb.num || (piece.k === 'h' && tb.level === 1 && prevKind !== 'num');
+    if (opens && prevKind !== null) el.classList.add('sp-break');
+    // 2.1.3.15: and lower on that page, as books sink a chapter's opening (.sp-open); the first line
+    // of its first paragraph is set in small caps (.sp-first). Both are CSS only: no text changes.
+    if (opens) {
+      el.classList.add('sp-open');
+      firstAfterOpen = true;
+    } else if (piece.k === 'p' && firstAfterOpen && !tb.center) {
+      el.classList.add('sp-first');
+      firstAfterOpen = false;
+    } else if (piece.k !== 'h') firstAfterOpen = false;
     frag.appendChild(el);
     prevKind = tb.num
       ? 'num'
@@ -431,6 +442,7 @@ export function splitAtColumns(host: HTMLElement, pitch: number): void {
     const tail = document.createElement('p');
     tail.className = el.className;
     tail.classList.add('ni', 'sp-cont');
+    tail.classList.remove('sp-first'); // small caps on the chapter's first line only
     tail.appendChild(rest);
     el.classList.add('sp-split');
     el.after(tail);

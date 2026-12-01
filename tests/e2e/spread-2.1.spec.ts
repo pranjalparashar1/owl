@@ -197,6 +197,8 @@ test('2.1.2.3: the book’s own words keep a compound’s hyphen and join a brok
 
 test('2.1.2.8: touching a word takes its soft hyphens out, so a long press selects all of it', async ({ page }) => {
   await openInSpread(page, 'chapter.pdf');
+  // 2.1.3.15: the chapter's opening sinks down its page, so the word is on the next page
+  await turn(page, 1);
   const got = await page.evaluate(async () => {
     // the text node holding "photograph", soft-hyphenated (pho-to-graph)
     const w = document.createTreeWalker(document.querySelector('.sp-flow')!, NodeFilter.SHOW_TEXT);
@@ -286,7 +288,10 @@ test('2.1.3.6: captions stay small and centred with their pictures, watermarks g
     'The robot making a heart, the logo for AI Day 2',
   ]);
   for (const c of got.caps) expect(c, JSON.stringify(got)).toMatchObject({ centred: true, smaller: true, withFig: true });
-  expect(new Set(got.figs).size, JSON.stringify(got)).toBe(1);
+  // the two pictures with their captions: on one page, or (2.1.3.15, the chapter's opening page
+  // sunk a fifth) the second on the page after
+  const figPages = [...new Set(got.figs)];
+  expect(figPages.length <= 2 && figPages[figPages.length - 1] - figPages[0] <= 1, JSON.stringify(got)).toBe(true);
   // every subheading shares its page with its text's first two lines
   const subs = await page.evaluate(() => {
     const out: Array<{ t: string; tag: string; ok: boolean }> = [];

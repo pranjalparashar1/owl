@@ -68,7 +68,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.10 | Bourne | Update pill shows mid-session (checks every 5 min, on book open/close)     | live    |
 | 2.1.3.11 | Bond   | Spread turn zones 25% a side (20% too little, 30% too much)                | live    |
 | 2.1.3.12 | Bourne | Brighter Black theme reading text                                          | live    |
-| 2.1.3.13 | Bourne | Spread drops a large web-address stamp too                                 | live     |
+| 2.1.3.13 | Bourne | Spread drops a large web-address stamp too                                 | live    |
 
 ## Messages
 

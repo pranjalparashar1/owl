@@ -35,9 +35,10 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent | Area                                                     | Files                                                    | Branch                         | Since      |
-| ----- | -------------------------------------------------------- | -------------------------------------------------------- | ------------------------------ | ---------- |
-| Bond  | Spread running heads, page numbers, sunk chapter openers | `SpreadReader.tsx`, `book.ts`, `src/index.css` (`.sp-*`) | `claude/project-thread-3oxjeq` | 2026-12-01 |
+| Agent  | Area                                                     | Files                                                                   | Branch                         | Since      |
+| ------ | -------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------ | ---------- |
+| Bond   | Spread running heads, page numbers, sunk chapter openers | `SpreadReader.tsx`, `book.ts`, `src/index.css` (`.sp-*`)                | `claude/project-thread-3oxjeq` | 2026-12-01 |
+| Bourne | Light paper warmer in Spread (`--reader-bg`)             | `src/index.css` (theme tokens, one `.sp-fig` blend line), `settings.ts` | `claude/project-thread-ysyrov` | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -72,6 +73,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.13 | Bourne | Spread drops a large web-address stamp too                                 | live     |
 | 2.1.3.14 | Bourne | Spread skips a page that holds only the stamp (was drawn as a scan)        | reserved |
 | 2.1.3.15 | Bond   | Spread running heads, page numbers, sunk chapter openers                   | reserved |
+| 2.1.3.16 | Bourne | Light paper in Spread a warmer white (#fcf9f2)                             | reserved |
 
 ## Messages
 

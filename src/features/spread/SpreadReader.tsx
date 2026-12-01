@@ -702,6 +702,8 @@ const SpreadReader = memo(
       const grip = gripRef.current;
       const card = cardRef.current;
       let holdTimer = 0;
+      // 2.2.5: a tick is due on the grip's switch (the hold caught, or a page went by); see gripMove
+      let tickWanted = false;
       let finger = { x: 0, y: 0 };
       let sh: {
         ox: number;
@@ -776,6 +778,7 @@ const SpreadReader = memo(
         // each page flicks over in a blink; a quick riffle retargets the slide mid-flight
         setTrack(k * geo.current.vw, true, RIFFLE_MS);
         haptic('tick');
+        tickWanted = true;
         showCard(k);
         if (crossed || k === r.hi || k === r.lo) {
           warm(dir);
@@ -791,6 +794,7 @@ const SpreadReader = memo(
         mode = 'shuttle';
         clearTextSelection();
         haptic('hold');
+        tickWanted = true;
         const pos = posRef.current;
         const from = pos && { page: pos.page, y: yFromPos(flowsDone.current.get(pos.page), pos) };
         anchorRef.current = null;
@@ -966,19 +970,48 @@ const SpreadReader = memo(
       let onGrip = false;
       let gripAt = { x: 0, y: 0 };
       // 2.2.3: the grip's switch (HapticSwitch) follows a finger that slides on it, like a real
-      // iOS switch's thumb, and ticks each time it crosses its middle: the "random" ticks
-      // pranjal felt mid-riffle and mid-swipe. Once the finger moves (or the hold catches), its
-      // moves are kept from the switch, so it ticks only for a tap.
+      // iOS switch's thumb, and ticks each time the finger crosses to its other side: the "random"
+      // ticks pranjal felt mid-swipe. A swipe's moves are kept from the switch (no ticks).
+      // 2.2.5: that same slide is the only way a web page can tick mid-touch, so the riffle steers
+      // it. While riffling the switch is moved under the finger on every move: kept with the finger
+      // on the side it's already on (no tick), and moved so the finger is on its other side when a
+      // tick is due (the hold caught, or a page went by). WebKit then flips it and plays the tick
+      // on that move. A resting finger still sends tiny moves, so the hold's tick lands at once.
+      const hx = grip?.querySelector<HTMLInputElement>('.hx') ?? null;
+      let on = false; // the switch's visual state, as WebKit sees it
+      const HX_W = 80;
+      const HX_H = 40;
       const gripDown = (e: TouchEvent) => {
         onGrip = true;
         gripAt = { x: e.touches[0]?.clientX ?? 0, y: e.touches[0]?.clientY ?? 0 };
+        on = !!hx?.checked;
+        tickWanted = false;
+      };
+      const steer = (t: Touch) => {
+        if (!hx || !grip) return;
+        if (tickWanted) {
+          tickWanted = false;
+          on = !on;
+        }
+        const g = grip.getBoundingClientRect();
+        // off: the thumb is on the left, so the finger sits left; on: right
+        const left = t.clientX - g.left - HX_W * (on ? 0.85 : 0.15);
+        const top = t.clientY - g.top - HX_H / 2;
+        Object.assign(hx.style, { inset: 'auto', left: `${left}px`, top: `${top}px`, width: `${HX_W}px`, height: `${HX_H}px` });
+        void hx.offsetLeft; // laid out before WebKit reads the switch's box for this move
       };
       const gripMove = (e: TouchEvent) => {
         const t = e.touches[0];
-        const far = !!t && Math.hypot(t.clientX - gripAt.x, t.clientY - gripAt.y) > 6;
-        if ((far || mode === 'shuttle') && e.cancelable) e.preventDefault();
+        if (!t) return;
+        if (mode === 'shuttle') return steer(t); // the switch gets this move, steered
+        const far = Math.hypot(t.clientX - gripAt.x, t.clientY - gripAt.y) > 6;
+        if ((far || mode === 'hold') && e.cancelable) e.preventDefault();
       };
-      const gripUp = () => window.setTimeout(() => (onGrip = false), 50);
+      const gripUp = () =>
+        window.setTimeout(() => {
+          onGrip = false;
+          if (hx) hx.removeAttribute('style'); // back over the whole grip, for the next tap
+        }, 50);
       const noSelect = (e: Event) => {
         if (onGrip || mode === 'hold' || mode === 'shuttle') e.preventDefault();
       };

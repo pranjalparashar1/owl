@@ -260,7 +260,14 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     so riffles and swipes starting on the folio ticked at random; the grip now cancels its own
     `touchmove` once the finger moves 6 px or the hold catches. And the script-clicked hidden switch
     still in `lib/haptics.ts` ticked whenever a call happened to land inside a touch's activation;
-    it's gone (only `navigator.vibrate` is left). A press can't tick: a switch flips on release. Riffling also found a bug normal turning hit: a section that
+    it's gone (only `navigator.vibrate` is left). A press can't tick: a switch flips on release. 2.2.5 (pranjal: the back chip
+    ticks, the long press doesn't): WebKit plays a switch's tick on every visual flip during a
+    drag (`updateIsSwitchVisuallyOnFromAbsoluteLocation`, commit bb91f7e), from where the finger is
+    against the switch's box. So the riffle steers the grip's switch: on each `touchmove` it is
+    moved under the finger, kept on the side the switch is on, and moved to put the finger on its
+    other side when a tick is due (hold caught, a page went by). A resting finger still sends
+    tiny moves, so the hold ticks at once. Untestable off a real iPhone (Chromium's switch doesn't
+    track drags); if ticks turn random again, that move is the cause. Riffling also found a bug normal turning hit: a section that
     ended on its run's last words made the next section empty, so the book stopped (fixed in
     2.2.0's `build`). Classic's scrubber switch (off) shows the native scroll indicator and never
     caps iOS's fling.

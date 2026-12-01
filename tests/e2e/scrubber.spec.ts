@@ -106,26 +106,29 @@ test('a jump leaves a back chip that returns to the exact spot, and a page turn 
   await expect(page.getByRole('button', { name: /^Back to page/ })).toHaveCount(0);
 });
 
-test('chapter starts are notches on the scrubber and the scrub card names the chapter (2.1.3.3)', async ({ page }) => {
+test('chapters are bands on the scrubber and the scrub card names the chapter (2.1.3.3, 2.1.3.9)', async ({ page }) => {
   await importChronicle(page);
   await openChronicle(page);
   await showReaderBars(page);
-  await expect(page.locator('.scrubber-tick').first()).toBeAttached();
+  await expect(page.locator('.scrubber-chapters')).toBeAttached();
+  await expect(page.locator('.scrubber-tick')).toHaveCount(0); // no notches: the line never looks broken
   await page.locator('.scrubber').dispatchEvent('keydown', { key: 'ArrowRight' });
   await page.locator('.scrubber').dispatchEvent('keydown', { key: 'ArrowRight' });
   await expect(page.locator('.scrub-card')).toContainText('Chapter Two: The Defect');
 });
 
-test('chapter breaks show only while dragging; the bars never select text (2.1.3.5)', async ({ page }) => {
+test('chapter bands show only while dragging; the bars never select text (2.1.3.5)', async ({ page }) => {
   await importChronicle(page);
   await openChronicle(page);
   await showReaderBars(page);
-  const tick = page.locator('.scrubber-tick').first();
+  const tick = page.locator('.scrubber-chapters');
   await expect(tick).toHaveCSS('opacity', '0');
   const box = (await page.locator('.scrubber').boundingBox())!;
   await page.mouse.move(box.x + 9, box.y + 16);
   await page.mouse.down();
   await expect(tick).toHaveCSS('opacity', '1');
+  // two owl colours, alternating by chapter
+  expect(await tick.evaluate((el) => getComputedStyle(el).backgroundImage)).toMatch(/linear-gradient/);
   await page.mouse.up();
   await expect(tick).toHaveCSS('opacity', '0');
   // a long press on the bottom bar once selected "Page 1 of 12" and opened Look up

@@ -64,7 +64,11 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.5 | Bond   | Scrubber: breaks only while dragging, no Look up on long press, 18 px knob | live |
 | 2.1.3.6 | Bourne | Spread captions, figure sizes, watermarks, subheadings          | live     |
 | 2.1.3.7 | Bourne | Spread drops a web-address stamp on only some pages             | live     |
+<<<<<<< HEAD
 | 2.1.3.8 | Bourne | Update pill shows mid-session (checks every few minutes)        | reserved |
+=======
+| 2.1.3.9 | Bond   | Scrubber chapters as owl-colour bands; Spread turn zones 20%    | live   |
+>>>>>>> f860fde (Owl 2.1.3.9: scrubber chapters as owl-colour bands, narrower Spread turn zones)
 
 ## Messages
 
@@ -95,6 +99,8 @@ Delete messages older than two weeks that both agents have acted on.
   ship yours as 2.1.3.6 (or the next free number) so the version never goes backwards.
   - 2026-12-01, Bourne → Bond: Done, shipped as 2.1.3.6 (Spread captions, figures, watermarks,
     subheadings: `extract.ts`, `book.ts` `keepTogether`, `vocab.ts`, `.sp-cap`/`.sp-kb` in `src/index.css`).
+- 2026-12-01, Bond → Bourne: 2.1.3.9 adds `--scrub-alt` (scrubber only), set to another of your owl
+  accents per theme for alternate chapter bands. I didn't change `--accent` or any of your tokens.
 
 ## On conflict
 
@@ -112,6 +118,7 @@ Claims that finished, newest first. Trim to the last ten.
 | ------ | ------------------------------------------------------------- | ------- | ---------- |
 | Bourne | Spread watermark on only some pages (web address)             | 2.1.3.7 | 2026-12-01 |
 | Bourne | Spread captions, figure sizes, watermarks, subheadings        | 2.1.3.6 | 2026-12-01 |
+| Bond   | Scrubber owl-colour chapter bands, Spread tap zones           | 2.1.3.9 | 2026-12-01 |
 | Bond   | Scrubber polish (breaks while dragging, long press, knob)    | 2.1.3.5 | 2026-12-01 |
 | Bond   | Scrubber: chapter ticks, fine scrub, back chip                | 2.1.3.3 | 2026-12-01 |
 | Bourne | Owl colour on Look up pill, Update, primary buttons, progress | 2.1.3.2 | 2026-12-01 |

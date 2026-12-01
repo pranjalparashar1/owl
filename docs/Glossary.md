@@ -49,7 +49,7 @@ at the end).
 | Clip button     | ✂ in the top bar                                                                    | "Clip passage" button in `ReaderShell`                                        |
 | Settings button | ⚙ in the top bar                                                                    | "Reading settings" button in `ReaderShell`                                    |
 | Bottom bar      | The scrubber and the page label; page-coloured, like the strip under it             | `<footer>` in `ReaderShell`                                                   |
-| Scrubber        | The slider for jumping through the book (18 px knob). While dragging, notches mark chapter starts and the knob sticks to them; slide the finger up while dragging to fine scrub (½×, ¼×, a page at a time) | `Scrubber`, `.scrubber`, `.scrubber-tick` |
+| Scrubber        | The slider for jumping through the book (18 px knob). While dragging, chapters show as bands of two owl colours and the knob sticks to their starts; slide the finger up while dragging to fine scrub (½×, ¼×, a page at a time) | `Scrubber`, `.scrubber`, `.scrubber-chapters`, `--scrub-alt` |
 | Scrub card      | The floating card with a page picture, "Page n of N" and the chapter while you drag the scrubber; a ½×/¼×/Fine badge while fine scrubbing | `.scrub-card`, `.scrub-card-page`, `.scrub-speed`, `--scrub-knob`, `SCRUB_CARD_W` |
 | Back chip       | "‹ 40" after a jump (scrubber or chapter menu): back to the exact spot; gone at the next page turn | `.back-chip`, `backTo` in `ReaderShell` |
 | Page label      | "Page 12 of 300" under the scrubber                                                 | `scrubLabel` in `ReaderShell`                                                 |

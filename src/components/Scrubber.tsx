@@ -118,10 +118,30 @@ export default function Scrubber({ value, max, disabled, ticks, onInput, onCommi
       }
     >
       <div className="scrubber-track" style={{ ['--fill' as string]: `${fill}%` }}>
-        {max > 1 &&
-          ticks.map((t) => <span key={t} className="scrubber-tick" style={{ left: `${frac(t) * 100}%` }} aria-hidden />)}
+        {max > 1 && ticks.length > 0 && (
+          <div className="scrubber-chapters" style={{ background: chapterBands(ticks.map(frac), fill) }} aria-hidden />
+        )}
       </div>
       <div className="scrubber-knob" style={{ left: `calc(${KNOB / 2}px + (100% - ${KNOB}px) * ${fill / 100})` }} aria-hidden />
     </div>
   );
+}
+
+/**
+ * 2.1.3.9: chapters as bands of two owl colours, this theme's accent and another owl's
+ * (`--scrub-alt`), alternating at each chapter start. No gaps, so the line never looks broken.
+ * Read past the knob at full strength, ahead of it faint.
+ */
+function chapterBands(starts: number[], fill: number): string {
+  const edges = [0, ...starts.map((f) => f * 100), 100];
+  const stops: string[] = [];
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const [a, b] = [edges[i], edges[i + 1]];
+    const c = i % 2 ? 'var(--scrub-alt)' : 'var(--scrub-fill)';
+    const ahead = `color-mix(in srgb, ${c} 42%, transparent)`;
+    const cut = Math.min(b, Math.max(a, fill));
+    if (cut > a) stops.push(`${c} ${a}%`, `${c} ${cut}%`);
+    if (b > cut) stops.push(`${ahead} ${cut}%`, `${ahead} ${b}%`);
+  }
+  return `linear-gradient(to right, ${stops.join(', ')})`;
 }

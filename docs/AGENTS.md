@@ -37,6 +37,7 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
+| Bourne | Spread watermark (web address) | src/features/spread/vocab.ts | claude/project-thread-ckhzft | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -62,6 +63,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.4 | Bourne | Spread captions (shipped as 2.1.3.6: 2.1.3.5 landed first)     | skipped |
 | 2.1.3.5 | Bond   | Scrubber: breaks only while dragging, no Look up on long press, 18 px knob | live |
 | 2.1.3.6 | Bourne | Spread captions, figure sizes, watermarks, subheadings          | live     |
+| 2.1.3.7 | Bourne | Spread drops a web-address stamp on only some pages             | reserved |
 
 ## Messages
 

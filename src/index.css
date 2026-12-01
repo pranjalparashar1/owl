@@ -1375,3 +1375,24 @@ html.owl-scanning * {
   background: var(--accent);
   transform-origin: 0 50%;
 }
+
+/* 2.2.2: the invisible iOS switch over a control (HapticSwitch, Kiron's haptics): never
+   appearance none, or iOS drops the tick */
+.hx {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sp-grip .hx {
+  touch-action: none;
+}

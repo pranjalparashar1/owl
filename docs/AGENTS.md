@@ -51,32 +51,33 @@ once ship the same number (2.1.2.3 shipped twice). So:
 - On rebase, if `main` already has your number, take the next free one and update this list.
 - Each agent bumps only the digit its shipping rule allows. A minor bump (2.x) is pranjal's call.
 
-| Version  | Agent  | What                                                                       | Status   |
-| -------- | ------ | -------------------------------------------------------------------------- | -------- |
-| 2.1.2.8  | Bond   | Spread long press keeps the whole word                                     | live     |
-| 2.1.2.9  | Bond   | Spread highlight on carried-over paragraphs                                | live     |
-| 2.1.3    | Bond   | Update pill folds into the tick                                            | live     |
-| 2.1.3.1  | Bourne | Owl-inspired accent colour per theme (was reserved as 2.1.2.10)            | live     |
-| 2.1.3.2  | Bourne | Owl colour on pill, Update, buttons, progress                              | live     |
-| 2.1.3.3  | Bond   | Scrubber: chapter ticks, fine scrub, back chip                             | live     |
-| 2.1.3.4  | Bourne | Spread captions (shipped as 2.1.3.6: 2.1.3.5 landed first)                 | skipped  |
-| 2.1.3.5  | Bond   | Scrubber: breaks only while dragging, no Look up on long press, 18 px knob | live     |
-| 2.1.3.6  | Bourne | Spread captions, figure sizes, watermarks, subheadings                     | live     |
-| 2.1.3.7  | Bourne | Spread drops a web-address stamp on only some pages                        | live     |
-| 2.1.3.8  | Bourne | Update pill mid-session (shipped as 2.1.3.10: 2.1.3.9 landed first)        | skipped  |
-| 2.1.3.9  | Bond   | Scrubber chapters as owl-colour bands; Spread turn zones 20%               | live     |
-| 2.1.3.10 | Bourne | Update pill shows mid-session (checks every 5 min, on book open/close)     | live     |
-| 2.1.3.11 | Bond   | Spread turn zones 25% a side (20% too little, 30% too much)                | live     |
-| 2.1.3.12 | Bourne | Brighter Black theme reading text                                          | live     |
-| 2.1.3.13 | Bourne | Spread drops a large web-address stamp too                                 | live     |
-| 2.1.3.14 | Bourne | Spread skips a page that holds only the stamp (was drawn as a scan)        | reserved |
-| 2.1.3.15 | Bond   | Spread running heads etc. (shipped as 2.1.3.17: 2.1.3.16 landed first)     | skipped  |
-| 2.1.3.16 | Bourne | Light paper in Spread a warmer white (#fcf9f2)                             | live     |
-| 2.1.3.17 | Bond   | Spread running heads, folios, sunk chapter openers (small-caps first line) | live     |
-| 2.1.3.18 | Bourne | Spread Light paper halfway back to white (#fefcf9)                         | live     |
-| 2.1.3.19 | Bourne | Spread: no running head over the page (folio and chapter openers kept)     | live     |
-| 2.2.0    | Bourne | Navigation: Classic scrubber toggle + browser zoom, Spread page shuttle    | live     |
-| 2.2.1    | Bourne | Spread book riffle: hold the folio, pages tied to the finger               | reserved |
+| Version  | Agent  | What                                                                         | Status   |
+| -------- | ------ | ---------------------------------------------------------------------------- | -------- |
+| 2.1.2.8  | Bond   | Spread long press keeps the whole word                                       | live     |
+| 2.1.2.9  | Bond   | Spread highlight on carried-over paragraphs                                  | live     |
+| 2.1.3    | Bond   | Update pill folds into the tick                                              | live     |
+| 2.1.3.1  | Bourne | Owl-inspired accent colour per theme (was reserved as 2.1.2.10)              | live     |
+| 2.1.3.2  | Bourne | Owl colour on pill, Update, buttons, progress                                | live     |
+| 2.1.3.3  | Bond   | Scrubber: chapter ticks, fine scrub, back chip                               | live     |
+| 2.1.3.4  | Bourne | Spread captions (shipped as 2.1.3.6: 2.1.3.5 landed first)                   | skipped  |
+| 2.1.3.5  | Bond   | Scrubber: breaks only while dragging, no Look up on long press, 18 px knob   | live     |
+| 2.1.3.6  | Bourne | Spread captions, figure sizes, watermarks, subheadings                       | live     |
+| 2.1.3.7  | Bourne | Spread drops a web-address stamp on only some pages                          | live     |
+| 2.1.3.8  | Bourne | Update pill mid-session (shipped as 2.1.3.10: 2.1.3.9 landed first)          | skipped  |
+| 2.1.3.9  | Bond   | Scrubber chapters as owl-colour bands; Spread turn zones 20%                 | live     |
+| 2.1.3.10 | Bourne | Update pill shows mid-session (checks every 5 min, on book open/close)       | live     |
+| 2.1.3.11 | Bond   | Spread turn zones 25% a side (20% too little, 30% too much)                  | live     |
+| 2.1.3.12 | Bourne | Brighter Black theme reading text                                            | live     |
+| 2.1.3.13 | Bourne | Spread drops a large web-address stamp too                                   | live     |
+| 2.1.3.14 | Bourne | Spread skips a page that holds only the stamp (was drawn as a scan)          | reserved |
+| 2.1.3.15 | Bond   | Spread running heads etc. (shipped as 2.1.3.17: 2.1.3.16 landed first)       | skipped  |
+| 2.1.3.16 | Bourne | Light paper in Spread a warmer white (#fcf9f2)                               | live     |
+| 2.1.3.17 | Bond   | Spread running heads, folios, sunk chapter openers (small-caps first line)   | live     |
+| 2.1.3.18 | Bourne | Spread Light paper halfway back to white (#fefcf9)                           | live     |
+| 2.1.3.19 | Bourne | Spread: no running head over the page (folio and chapter openers kept)       | live     |
+| 2.2.0    | Bourne | Navigation: Classic scrubber toggle + browser zoom, Spread page shuttle      | live     |
+| 2.2.1    | Bourne | Spread book riffle: hold the folio, pages tied to the finger                 | reserved |
+| 2.2.2    | Bourne | Haptics the Kiron way: real invisible switches on folio, back chip, Scrubber | live     |
 
 ## Messages
 

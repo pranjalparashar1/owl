@@ -16,6 +16,7 @@ import ChapterMenu from './ChapterMenu';
 import { chapterLabel, chapterLevel, chapterTitleAt } from '../lib/chapters';
 import Scrubber, { type ScrubSpeed } from './Scrubber';
 import { ErrorScreen } from './ErrorBoundary';
+import { HapticSwitch } from './HapticSwitch';
 import type { OutlineItem, ReaderHandle } from './readerTypes';
 import { BackIcon, ChevronDown, GearIcon, ScissorsIcon } from './icons';
 
@@ -568,6 +569,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         >
           <BackIcon size={15} />
           {backTo.label}
+          <HapticSwitch />
         </button>
       )}
       {selection.text && !lookupReq && !clip && !exportRange && (

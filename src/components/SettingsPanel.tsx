@@ -4,6 +4,7 @@ import type { ReaderTheme } from '../types';
 import { TEXT_SIZES, DEFAULT_TEXT_SIZE, type ReadingMode, type Settings } from '../lib/settings';
 import { ChevronRight, ExternalIcon, MinusIcon, PlusIcon, ScissorsIcon } from './icons';
 import { haptic } from '../lib/haptics';
+import { HapticSwitch } from './HapticSwitch';
 
 const THEMES: Array<{ id: ReaderTheme; label: string; swatch: string; ink: string }> = [
   { id: 'light', label: 'Light', swatch: '#ffffff', ink: '#1c1917' },
@@ -188,10 +189,11 @@ export default function SettingsPanel(props: Props) {
                   haptic('tick');
                   onScrubber(!settings.scrubber);
                 }}
-                className="flex h-11 w-full items-center rounded-xl bg-fill px-3.5 text-left text-[15px] font-medium active:bg-fill-strong"
+                className="relative flex h-11 w-full items-center rounded-xl bg-fill px-3.5 text-left text-[15px] font-medium active:bg-fill-strong"
               >
                 <span className="flex-1">Scrubber</span>
                 <span className="owl-switch" data-on={settings.scrubber || undefined} aria-hidden />
+                <HapticSwitch />
               </button>
             )}
             {onOpenInBrowser && (

@@ -22,6 +22,7 @@ import { readOutline } from '../../lib/outline';
 import { prefersReducedMotion } from '../../hooks/useFocusTrap';
 import { clearTextSelection } from '../../hooks/useTextSelection';
 import { haptic } from '../../lib/haptics';
+import { HapticSwitch } from '../../components/HapticSwitch';
 import { chapterLevel, chapterTitleAt } from '../../lib/chapters';
 import type { OutlineItem, ReaderHandle, ReaderProps } from '../../components/readerTypes';
 import type { ReaderTheme } from '../../types';
@@ -959,17 +960,29 @@ const SpreadReader = memo(
       const noZoom = (e: Event) => e.preventDefault();
       el.addEventListener('gesturestart', noZoom);
       // 2.2: no text selection or Look up from a press on the folio. iOS picks the nearest words
-      // under a long press even on unselectable chrome (Learnings §7), so the grip's touches are
-      // kept from it. Pointer events still arrive; the view has touch-action none, so nothing
-      // scrolls to wait on this one non-passive listener.
-      const noSelect = (e: Event) => e.cancelable && e.preventDefault();
-      grip?.addEventListener('touchstart', noSelect, { passive: false });
-      grip?.addEventListener('contextmenu', noSelect);
+      // under a long press even on unselectable chrome (Learnings §7). 2.2.2: the touch can't be
+      // cancelled any more (the grip's switch must get it, for its haptic), so a selection that
+      // starts while a finger is on the grip is refused instead.
+      let onGrip = false;
+      const gripDown = () => (onGrip = true);
+      const gripUp = () => window.setTimeout(() => (onGrip = false), 50);
+      const noSelect = (e: Event) => {
+        if (onGrip || mode === 'hold' || mode === 'shuttle') e.preventDefault();
+      };
+      const noMenu = (e: Event) => e.preventDefault();
+      grip?.addEventListener('touchstart', gripDown, { passive: true });
+      window.addEventListener('touchend', gripUp, { passive: true });
+      window.addEventListener('touchcancel', gripUp, { passive: true });
+      document.addEventListener('selectstart', noSelect);
+      grip?.addEventListener('contextmenu', noMenu);
       return () => {
         cancelHold();
         sh = null;
-        grip?.removeEventListener('touchstart', noSelect);
-        grip?.removeEventListener('contextmenu', noSelect);
+        grip?.removeEventListener('touchstart', gripDown);
+        window.removeEventListener('touchend', gripUp);
+        window.removeEventListener('touchcancel', gripUp);
+        document.removeEventListener('selectstart', noSelect);
+        grip?.removeEventListener('contextmenu', noMenu);
         el.removeEventListener('gesturestart', noZoom);
         el.removeEventListener('pointerdown', down);
         el.removeEventListener('pointermove', move);
@@ -996,7 +1009,7 @@ const SpreadReader = memo(
     // keyboard
     useEffect(() => {
       const onKey = (e: KeyboardEvent) => {
-        if ((e.target as HTMLElement)?.closest?.('input, textarea')) return;
+        if ((e.target as HTMLElement)?.closest?.('input:not(.hx), textarea')) return;
         if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') next();
         else if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev();
       };
@@ -1104,7 +1117,10 @@ const SpreadReader = memo(
           <div ref={trackRef} className="sp-track" />
         </div>
         <div className="sp-edges" aria-hidden />
-        <div ref={gripRef} data-part="Folio grip" className="sp-grip" aria-hidden />
+        {/* 2.2.2: a real, invisible iOS switch under the finger (Kiron's way): the phone ticks when a finger flips it */}
+        <div ref={gripRef} data-part="Folio grip" className="sp-grip" aria-hidden>
+          <HapticSwitch />
+        </div>
         <div ref={cardRef} className="sp-shuttle" aria-hidden>
           <div className="sp-shuttle-n" />
           <div className="sp-shuttle-c" />

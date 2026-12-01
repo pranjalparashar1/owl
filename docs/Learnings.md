@@ -247,11 +247,14 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     slide mid-flight. Pages not laid out yet clamp until `tend` builds them. Letting go stays put
     and the shell's back chip returns to the start (`onRiffled`). iOS long-presses select the
     nearest words even off unselectable chrome, so the grip cancels its own `touchstart`.
-    **Haptics on iOS are out of reach here** (pranjal felt none in 2.2): the hidden
-    `<input switch>` trick plays only on a real user activation (WebKit bug 285120, fixed Jan 2025),
-    and ios-haptics says Apple closed it altogether in iOS 26.5. A hold, a drag or a timer is never a
-    click, so `lib/haptics.ts` still tries (Android's `navigator.vibrate`, older iOS) but nothing
-    on a current iPhone will tick. Riffling also found a bug normal turning hit: a section that
+    **Haptics the Kiron way** (2.2.2, pranjal: "they've been done in Kiron"): a page can't call
+    a vibration on iOS, and the hidden `<input switch>` clicked from script (2.2.0) plays nothing:
+    WebKit needs the user's own activation (bug 285120). What works is a real, invisible switch
+    stretched over the control (`HapticSwitch`, `.hx`, opacity 0, never `appearance: none`), so the
+    finger itself flips it and the tap carries on to the control. That ticks on taps only: the
+    folio grip, the back chip, the Scrubber switch. A hold, a drag or a timer never flips it, so the
+    riffle's start and its pages can't tick. The grip can no longer cancel its `touchstart` (the
+    switch needs the touch); a `selectstart` while a finger is on it is refused instead. Riffling also found a bug normal turning hit: a section that
     ended on its run's last words made the next section empty, so the book stopped (fixed in
     2.2.0's `build`). Classic's scrubber switch (off) shows the native scroll indicator and never
     caps iOS's fling.

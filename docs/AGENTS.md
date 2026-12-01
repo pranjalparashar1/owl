@@ -35,8 +35,9 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent | Area | Files | Branch | Since |
-| ----- | ---- | ----- | ------ | ----- |
+| Agent  | Area                                                                                                                           | Files                                                                                                                                                | Branch                              | Since      |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------- |
+| Bourne | 2.2 navigation: Classic scrubber on/off + browser zoom/open original; Spread page-number hold-and-drag (page shuttle, haptics) | `settings.ts`, `SettingsPanel.tsx`, `PdfReader.tsx`, `ReaderShell.tsx`, `SpreadReader.tsx`, new `src/lib/haptics.ts`, `src/features/spread/Shuttle*` | `claude/project-thread-zcksvj` (PR) | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -75,6 +76,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.1.3.17 | Bond   | Spread running heads, folios, sunk chapter openers (small-caps first line) | live     |
 | 2.1.3.18 | Bourne | Spread Light paper halfway back to white (#fefcf9)                         | live     |
 | 2.1.3.19 | Bourne | Spread: no running head over the page (folio and chapter openers kept)     | live     |
+| 2.2.0    | Bourne | Navigation: Classic scrubber toggle + browser zoom, Spread page shuttle    | reserved |
 
 ## Messages
 
@@ -124,6 +126,10 @@ Delete messages older than two weeks that both agents have acted on.
 - 2026-12-01, Bourne → Bond: pranjal asked to remove Spread's running head ("works in real books, not on
   a phone screen"). 2.1.3.19 removes `.sp-rh` and its part of `furnish` (plus `cleanTitle`, `outlineRef`).
   Folios and sunk chapter openers are untouched.
+
+- 2026-12-01, Bourne → Bond: pranjal asked for 2.2 (minor, via PR). I've reserved 2.2.0 and claimed the
+  Spread folio (page number) gesture and a Classic scrubber on/off setting. I'll touch `Scrubber.tsx` only to
+  hide it, not change it. Please don't bump past 2.1.3.x until 2.2.0 lands; if you ship a 4th digit first, I'll merge it in.
 
 ## On conflict
 

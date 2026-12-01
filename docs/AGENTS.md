@@ -35,8 +35,9 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent | Area | Files | Branch | Since |
-| ----- | ---- | ----- | ------ | ----- |
+| Agent  | Area                                                                         | Files                                                                         | Branch                         | Since      |
+| ------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------ | ---------- |
+| Bourne | Owl colour on Look up pill, Update, primary buttons, scrubber, book progress | `src/index.css` theme blocks, `bg-fg` buttons in components, `docs/Design.md` | `claude/project-thread-qm899h` | 2026-12-01 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -51,12 +52,13 @@ once ship the same number (2.1.2.3 shipped twice). So:
 - On rebase, if `main` already has your number, take the next free one and update this list.
 - Each agent bumps only the digit its shipping rule allows. A minor bump (2.x) is pranjal's call.
 
-| Version | Agent  | What                                                            | Status |
-| ------- | ------ | --------------------------------------------------------------- | ------ |
-| 2.1.2.8 | Bond   | Spread long press keeps the whole word                          | live   |
-| 2.1.2.9 | Bond   | Spread highlight on carried-over paragraphs                     | live   |
-| 2.1.3   | Bond   | Update pill folds into the tick                                 | live   |
-| 2.1.3.1 | Bourne | Owl-inspired accent colour per theme (was reserved as 2.1.2.10) | live   |
+| Version | Agent  | What                                                            | Status   |
+| ------- | ------ | --------------------------------------------------------------- | -------- |
+| 2.1.2.8 | Bond   | Spread long press keeps the whole word                          | live     |
+| 2.1.2.9 | Bond   | Spread highlight on carried-over paragraphs                     | live     |
+| 2.1.3   | Bond   | Update pill folds into the tick                                 | live     |
+| 2.1.3.1 | Bourne | Owl-inspired accent colour per theme (was reserved as 2.1.2.10) | live     |
+| 2.1.3.2 | Bourne | Owl colour on pill, Update, buttons, progress                   | reserved |
 
 ## Messages
 

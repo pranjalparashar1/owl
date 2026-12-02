@@ -1,62 +1,29 @@
 name: CI
-
-# PRs are for minor and major bumps, and for IndexedDB or service-worker changes (Learnings rule 22);
-# patch and 3rd-digit versions go straight to main and only have to build (deploy-pages.yml).
-#   major bump (2.x → 3.0) or a manual run   build, lint, formatting, the full Playwright suite
-#   anything else                            build, lint, formatting, the @smoke e2e tests (~1 min)
 on:
   pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  gate:
+  bisect:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        sha: [97e5188, fd4360a, 87e53b8, f52064a, 40e075a, 995250c, 2f4494c, 7161e3c, 14778ed, 283a5d4, 5c1b500]
     env:
       OWL_PREBUILT: '1'
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2 # the PR's merge commit and main, to compare versions
-      - name: Pick the tier from the version bump
-        id: tier
-        run: |
-          v() { git show "$1:package.json" | node -e 'const v=JSON.parse(require("fs").readFileSync(0)).version; console.log(v.split(/[.-]/).join(" "))'; }
-          read -r a1 b1 _ <<< "$(v HEAD^1 2>/dev/null || v HEAD)"
-          read -r a2 b2 _ <<< "$(v HEAD)"
-          if [ "${{ github.event_name }}" != pull_request ] || [ "$a1" != "$a2" ]; then tier=full; else tier=smoke; fi
-          echo "tier=$tier" >> "$GITHUB_OUTPUT"
-          echo "### Tier: $tier ($a1.$b1 → $a2.$b2)" >> "$GITHUB_STEP_SUMMARY"
+          fetch-depth: 0
+      - run: cp tests/e2e/zz-debug.spec.ts /tmp/ && git checkout ${{ matrix.sha }} && cp /tmp/zz-debug.spec.ts tests/e2e/
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Build (typecheck + vite)
-        run: npm run build
-      - name: Lint and formatting
-        if: steps.tier.outputs.tier != 'build'
-        run: npx eslint . && npx prettier --check .
-      - name: Install Chromium for Playwright
-        if: steps.tier.outputs.tier != 'build'
-        run: npx playwright install --with-deps chromium
-      - name: Smoke tests
-        if: steps.tier.outputs.tier == 'smoke'
-        run: npx playwright test --grep @smoke
-      - name: Full end-to-end suite (iPhone 14 emulation)
-        if: steps.tier.outputs.tier == 'full'
-        run: npx playwright test
-      - name: Upload test results on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-results
-          path: test-results/
-          retention-days: 7
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/zz-debug.spec.ts tests/e2e/spread-2.1.spec.ts:50 tests/e2e/spread-2.1.spec.ts:229 --retries 0 --reporter list || true

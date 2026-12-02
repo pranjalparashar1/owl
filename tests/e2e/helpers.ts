@@ -219,7 +219,7 @@ export async function dragScrubber(page: Page, target: number, steps = 30) {
   };
 }
 
-/** 2.1.3.3: press the scrubber at page `n` (fine scrubbing onto it, finger 200 px up, if a pixel is more than a page), let go. */
+/** 2.1.3.3: press the scrubber at page `n` (walking onto it by fractions of a pixel when a pixel is more than a page), let go. */
 export async function scrubTo(page: Page, n: number) {
   const { box, x } = await scrubX(page);
   let px = x(n);
@@ -228,13 +228,13 @@ export async function scrubTo(page: Page, n: number) {
   await expect.poll(() => page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.scrubber'), [px, y])).toBe(true);
   await page.mouse.move(px, y);
   await page.mouse.down();
-  // on a long book a pixel is more than a page: lift into fine scrub and walk onto it
-  if ((await scrubValue(page)) !== n) await page.mouse.move(px, y - 200);
+  const max = Number(await page.locator('.scrubber').getAttribute('aria-valuemax'));
+  const pxPerPage = (box.width - 18) / Math.max(1, max - 1);
   for (let i = 0; i < 12; i++) {
     const v = await scrubValue(page);
     if (v === n) break;
-    px += (n - v) * 10;
-    await page.mouse.move(px, y - 200);
+    px += (n - v) * pxPerPage;
+    await page.mouse.move(px, y);
   }
   expect(await scrubValue(page)).toBe(n);
   await page.mouse.up();

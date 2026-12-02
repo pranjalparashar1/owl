@@ -16,11 +16,20 @@ export interface Settings {
   /** 2.2: Classic shows the scrubber in the bottom bar; off, the page column scrolls with the
    * device's own scrolling (its scroll indicator, its momentum, no fling cap). */
   scrubber: boolean;
+  /** 2.2.9.13: Spread shows the scrubber; off, there is none (pranjal: on purpose, to watch how
+   * people navigate without it). Its own switch, so Classic keeps its choice. */
+  spreadScrubber: boolean;
 }
 
 const KEY = 'owl.settings.v1';
 const THEME_COLOR: Record<ReaderTheme, string> = { light: '#faf7f2', sepia: '#efe5cf', dark: '#161616', black: '#000000' };
-const DEFAULTS: Settings = { theme: 'light', readingMode: 'classic', textSize: DEFAULT_TEXT_SIZE, scrubber: true };
+const DEFAULTS: Settings = {
+  theme: 'light',
+  readingMode: 'classic',
+  textSize: DEFAULT_TEXT_SIZE,
+  scrubber: true,
+  spreadScrubber: true,
+};
 
 function load(): Settings {
   try {
@@ -34,6 +43,7 @@ function load(): Settings {
       if (Number.isInteger(saved.textSize) && saved.textSize >= 0 && saved.textSize < TEXT_SIZES.length)
         out.textSize = saved.textSize;
       if (saved.scrubber === false) out.scrubber = false;
+      if (saved.spreadScrubber === false) out.spreadScrubber = false;
       return out;
     }
   } catch {

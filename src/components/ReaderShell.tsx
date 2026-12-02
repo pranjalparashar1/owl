@@ -14,7 +14,7 @@ import LookupDrawer, { type LookupRequest } from './LookupDrawer';
 import SettingsPanel from './SettingsPanel';
 import ChapterMenu from './ChapterMenu';
 import { chapterLabel, chapterLevel, chapterTitleAt } from '../lib/chapters';
-import Scrubber, { type ScrubSpeed } from './Scrubber';
+import Scrubber from './Scrubber';
 import { ErrorScreen } from './ErrorBoundary';
 import { HapticSwitch } from './HapticSwitch';
 import type { OutlineItem, ReaderHandle } from './readerTypes';
@@ -47,7 +47,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const [barsParked, setBarsParked] = useState(false);
   const [location, setLocation] = useState<ReaderLocation | null>(null);
   const [scrub, setScrub] = useState<number | null>(null);
-  const [scrubSpeed, setScrubSpeed] = useState<ScrubSpeed>(1);
   const [lookupReq, setLookupReq] = useState<LookupRequest | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const readerRef = useRef<ReaderHandle>(null);
@@ -265,8 +264,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     nativeScroll: !settings.scrubber,
     onRiffled,
   };
-  // 2.2: Classic without the scrubber scrolls with the device's own scrolling
-  const showScrubber = spread || settings.scrubber;
+  // 2.2: Classic without the scrubber scrolls with the device's own scrolling; 2.2.9.13: Spread
+  // without it has none, and nothing in its place (pranjal is watching how people navigate)
+  const showScrubber = spread ? settings.spreadScrubber : settings.scrubber;
   /** 2.2: in a browser tab (not the Home Screen app, where a new window opens Safari's in-app sheet,
    * Learnings 35), the PDF itself in the browser's own viewer, for its zoom, find and print. */
   const inBrowser = !(matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone);
@@ -281,18 +281,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 
   const pageCount = location?.pageCount ?? 0;
 
-  // ---- 2.1.3.3 chapter ticks: chapter starts on the scrubber (none closer than 1.5% of the book)
   const level = useMemo(() => chapterLevel(outline), [outline]);
-  const ticks = useMemo(() => {
-    const out: number[] = [];
-    const gap = Math.max(2, pageCount * 0.015);
-    for (const c of level) {
-      if (c.page <= 1 || c.page > pageCount) continue;
-      if (out.length && c.page - out[out.length - 1] < gap) continue;
-      out.push(c.page);
-    }
-    return out;
-  }, [level, pageCount]);
 
   // ---- 2.1.3.3 back chip: after a jump (scrubber or chapter menu), "‹ 40" goes back to the exact
   // spot. It waits for the reader to land near the target, then the next page change clears it.
@@ -361,10 +350,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       thumbHost.current?.setAttribute('data-page', String(n));
     });
   }, []);
-  const onScrubInput = (n: number, speed: ScrubSpeed = 1) => {
+  const onScrubInput = (n: number) => {
     if (scrubRef.current === null) thumbHost.current?.replaceChildren(); // new drag: no stale page
     setScrub(n);
-    setScrubSpeed(speed);
     wantThumb.current = n;
     const wait = THUMB_THROTTLE_MS - (performance.now() - lastThumbAt.current);
     if (wait <= 0) fireThumb();
@@ -536,16 +524,12 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               <div className="truncate text-center text-[11px] text-muted">
                 {chapterTitleAt(level, scrubValue) ?? `${pageCount ? Math.round((scrubValue / pageCount) * 100) : 0}%`}
               </div>
-              {scrubSpeed !== 1 && (
-                <span className="scrub-speed">{scrubSpeed === 0.5 ? '½×' : scrubSpeed === 0.25 ? '¼×' : 'Fine'}</span>
-              )}
             </div>
             {showScrubber && (
               <Scrubber
                 value={scrubValue}
                 max={scrubMax}
                 disabled={!location || pageCount < 2}
-                ticks={ticks}
                 onInput={onScrubInput}
                 onCommit={commitScrub}
                 label={`Page ${scrubValue} of ${pageCount}`}
@@ -586,7 +570,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         onZoom={(dir) => readerRef.current?.zoom(dir)}
         onMode={onMode}
         onTextSize={onTextSize}
-        onScrubber={(on) => onSettings({ scrubber: on })}
+        onScrubber={(on) => onSettings(spread ? { spreadScrubber: on } : { scrubber: on })}
         onOpenInBrowser={inBrowser && file ? openInBrowser : undefined}
         onClose={() => setSettingsOpen(false)}
         onClips={() => {

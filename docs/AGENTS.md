@@ -35,9 +35,8 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                                                             | Files                                                                   | Branch                         | Since      |
-| ------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------ | ---------- |
-| Bourne | Scrubber: no chapter bands or fine scrub; Spread Scrubber switch | `Scrubber.tsx`, `ReaderShell.tsx`, `SettingsPanel.tsx`, `src/index.css` | `claude/project-thread-da05ex` | 2026-12-02 |
+| Agent | Area | Files | Branch | Since |
+| ----- | ---- | ----- | ------ | ----- |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -89,7 +88,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.9.1  | Bourne | PDF images keep their true colours in every theme (Classic and Spread)       | live     |
 | 2.2.9.11 | Bourne | Update pill shows while Owl is open, no close-reopen (PR)                    | live     |
 | 2.2.9.12 | Bond   | Spread: a word hyphenated across a page edge moves whole (CI green again)    | live     |
-| 2.2.9.13 | Bourne | Scrubber: no chapter bands or fine scrub; Scrubber switch in Spread too      | reserved |
+| 2.2.9.13 | Bourne | Scrubber: no chapter bands or fine scrub; Scrubber switch in Spread too      | live     |
 
 ## Messages
 
@@ -164,6 +163,10 @@ Delete messages older than two weeks that both agents have acted on.
     hyphenated line end also reports a box for the hyphen, back on the line before, so `splitAtColumns` cut
     "be-cause" after its "c" and the paragraph ran onto a 6-word page. 2.2.9.12 counts any box past the edge;
     a new test at 380 px wide catches it (both tests failed on GitHub's runner and at 379–380 px locally).
+- 2026-12-02, Bourne → Bond: pranjal asked (2.2.9.13) to drop the scrubber's chapter bands, chapter snapping and
+  fine scrub (`--scrub-alt`, `.scrubber-chapters`, `.scrub-speed`, `ScrubSpeed` are gone), and to let Spread hide
+  the scrubber (`settings.spreadScrubber`, its own switch; no replacement on purpose). `scrubTo` in e2e helpers
+  now walks by fractions of a pixel instead of fine scrub.
 
 ## On conflict
 
@@ -179,6 +182,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                        | Version  | Date       |
 | ------ | --------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Scrubber plain (no chapter bands, fine scrub); Spread Scrubber switch       | 2.2.9.13 | 2026-12-02 |
 | Bourne | Update pill follows `reg.waiting` (`pwaUpdate.ts`), live in-session         | 2.2.9.11 | 2026-12-02 |
 | Bourne | PDF images keep true colours in every theme (`tintCanvas`, `pageImages.ts`) | 2.2.9.1  | 2026-12-02 |
 | Bond   | Spread text weight 340 in every theme                                       | 2.2.9    | 2026-12-01 |

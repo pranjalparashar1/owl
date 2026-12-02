@@ -30,7 +30,7 @@ interface Props {
   /** Spread's text size: 1 = bigger, -1 = smaller, 0 = the default. Shown in Spread instead of Zoom. */
   onTextSize?: (dir: 1 | -1 | 0) => void;
   onClose: () => void;
-  /** 2.2, Classic: show or hide the scrubber (off = the device's own scrolling). */
+  /** 2.2: show or hide the scrubber (Classic off = the device's own scrolling; 2.2.9.13: Spread too, its own setting). */
   onScrubber?: (on: boolean) => void;
   /** 2.2, Classic in a browser tab: the PDF itself in the browser's own viewer (its zoom, find, print). */
   onOpenInBrowser?: () => void;
@@ -60,6 +60,7 @@ export default function SettingsPanel(props: Props) {
     onOpenInBrowser,
   } = props;
   const spread = settings.readingMode === 'spread';
+  const scrubberOn = spread ? settings.spreadScrubber : settings.scrubber;
   const sizePct = Math.round((TEXT_SIZES[settings.textSize] / TEXT_SIZES[DEFAULT_TEXT_SIZE]) * 100);
   useEffect(() => {
     if (!open) return;
@@ -178,25 +179,25 @@ export default function SettingsPanel(props: Props) {
           </>
         )}
 
-        {!spread && (onScrubber || onOpenInBrowser) && (
+        {(onScrubber || (!spread && onOpenInBrowser)) && (
           <div className="mt-4 flex flex-col gap-1">
             {onScrubber && (
               <button
                 data-part="Scrubber switch"
                 role="switch"
-                aria-checked={settings.scrubber}
+                aria-checked={scrubberOn}
                 onClick={() => {
                   haptic('tick');
-                  onScrubber(!settings.scrubber);
+                  onScrubber(!scrubberOn);
                 }}
                 className="relative flex h-11 w-full items-center rounded-xl bg-fill px-3.5 text-left text-[15px] font-medium active:bg-fill-strong"
               >
                 <span className="flex-1">Scrubber</span>
-                <span className="owl-switch" data-on={settings.scrubber || undefined} aria-hidden />
+                <span className="owl-switch" data-on={scrubberOn || undefined} aria-hidden />
                 <HapticSwitch />
               </button>
             )}
-            {onOpenInBrowser && (
+            {!spread && onOpenInBrowser && (
               <button
                 data-part="Open in browser row"
                 onClick={onOpenInBrowser}

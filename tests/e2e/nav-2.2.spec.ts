@@ -97,6 +97,23 @@ test('Classic: the scrubber switch hides the scrubber and shows the native scrol
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('owl.settings.v1')!).scrubber)).toBe(false);
 });
 
+test('Spread: its own scrubber switch hides the scrubber, and Classic keeps its choice (2.2.9.13)', async ({ page }) => {
+  await openInSpread(page, 'novel.pdf');
+  await page.mouse.click(195, 420); // the reader bars back
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-part="Scrubber"]')).toHaveCount(1);
+  await openSettings(page);
+  const sw = page.getByRole('switch', { name: 'Scrubber' });
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: 'Open in browser' })).toHaveCount(0);
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('[data-part="Scrubber"]')).toHaveCount(0);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('owl.settings.v1')!));
+  expect(saved.spreadScrubber).toBe(false);
+  expect(saved.scrubber).toBe(true);
+});
+
 test('dragging left riffles forward, right goes back (2.2.4: left and right only)', async ({ page }) => {
   await openInSpread(page, 'novel.pdf');
   // start a few pages in, so there is room to go back

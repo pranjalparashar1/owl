@@ -982,6 +982,11 @@ body:has(.reader-shell) {
   text-wrap: wrap;
   orphans: 2;
   widows: 2;
+  /* 2.4: optical margins, as printed books set them. Safari only (the iPhone): full stops, commas
+     and quotes at a line's end hang just past the right edge, and an opening quote just before the
+     left, so the letters, not the marks, make the straight edges. book.ts's HANG lets a page's
+     first quote start left of its column */
+  hanging-punctuation: first force-end last;
   font-kerning: normal;
   font-variant-numeric: oldstyle-nums proportional-nums;
   font-feature-settings: 'liga', 'kern';

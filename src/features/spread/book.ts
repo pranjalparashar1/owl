@@ -370,9 +370,16 @@ function bodyPts(flow: PageFlow): number {
  * line where it was. The first part keeps its last line justified (a word hyphenated at the cut
  * goes whole to the next page); the second starts its page.
  */
+/**
+ * 2.4: how far a box may start left of its column and still belong to it. Safari hangs an opening
+ * quote outside the column (`hanging-punctuation` on `.sp-flow`), so a page's first quote starts a
+ * few px before the page does. Was 1 px. Must stay under the gap between columns (44 px or more).
+ */
+const HANG = 16;
+
 export function splitAtColumns(host: HTMLElement, pitch: number): void {
   const h = host.getBoundingClientRect();
-  const colAt = (x: number) => Math.floor((x - h.left + 1) / pitch);
+  const colAt = (x: number) => Math.floor((x - h.left + HANG) / pitch);
   const rg = range?.();
   if (!rg) return;
   let el = host.firstElementChild as HTMLElement | null;
@@ -388,7 +395,7 @@ export function splitAtColumns(host: HTMLElement, pitch: number): void {
       continue;
     }
     // the first character laid out past the paragraph's first column
-    const edge = h.left + (colAt(rects[0].left) + 1) * pitch - 1;
+    const edge = h.left + (colAt(rects[0].left) + 1) * pitch - HANG;
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let cut: { node: Text; i: number } | null = null;
     for (let n = walker.nextNode() as Text | null; n && !cut; n = walker.nextNode() as Text | null) {
@@ -477,7 +484,7 @@ export function keepTogether(host: HTMLElement, pitch: number): void {
   const h = host.getBoundingClientRect();
   const rg = range?.();
   if (!rg) return;
-  const colAt = (x: number) => Math.floor((x - h.left + 1) / pitch);
+  const colAt = (x: number) => Math.floor((x - h.left + HANG) / pitch);
   let el = host.firstElementChild;
   while (el) {
     if (!keepsNext(el)) {
@@ -563,7 +570,7 @@ export const marks = (host: HTMLElement) => [...host.querySelectorAll<HTMLElemen
 export const posOf = (el: HTMLElement): Pos => ({ page: +el.dataset.p!, b: +el.dataset.b!, c: +el.dataset.c! });
 
 /** Column index (from the host's left) of a client rect. */
-const colOf = (host: DOMRect, r: DOMRect, pitch: number) => Math.floor((r.left - host.left + 1) / pitch);
+const colOf = (host: DOMRect, r: DOMRect, pitch: number) => Math.floor((r.left - host.left + HANG) / pitch);
 
 /** How many columns the section's content fills. */
 export function columnCount(host: HTMLElement, pitch: number): number {
@@ -635,7 +642,7 @@ export function atColumnTop(host: HTMLElement, p: Pos): boolean {
 /** The place at the top of column `col`: the first character laid out there. */
 export function posAtColumn(host: HTMLElement, col: number, pitch: number): Pos | null {
   const h = host.getBoundingClientRect();
-  const left = h.left + col * pitch - 1;
+  const left = h.left + col * pitch - HANG;
   const right = left + pitch;
   for (const el of marks(host)) {
     const rects = [...el.getClientRects()];

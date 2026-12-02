@@ -311,6 +311,21 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     check and every worker state change. Reproduced in Chromium by starting the update before the
     app registers, with precache downloads slowed.
 
+42. **A page lands from where it is, at the finger's speed** (2.4, pranjal: Linear's playbook study).
+    A released swipe always ran the same 340 ms curve, so a flick slowed the instant it was let go,
+    and a touch mid-turn jumped to the turn's end. `landing()` sizes a turn by the square root of
+    what's left (a tap's full turn is unchanged) and steepens the curve's first control point so it
+    leaves at the finger's speed; `interrupt()` holds a running turn where it is on screen. A turn
+    stopped by a touch is reported when the next landing ends.
+
+43. **Opening a book lands on the word, not the paragraph** (2.4). Spread saved only `pdfY`
+    (rounded to 3 decimals), so reopening turned it back into a paragraph's start, often a page
+    early. `progress.spot` keeps the exact block and character with the `pdfY` it was saved with;
+    Spread uses it while page and `pdfY` still match. `spot-2.4.spec.ts` checks the first words on
+    screen survive bars, theme, text size, rotation and reopening. Safari's `hanging-punctuation`
+    hangs a page's first quote a few px left of its column, so every column test in `book.ts`
+    allows `HANG` (16 px; was 1).
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

@@ -463,6 +463,7 @@ const SpreadReader = memo(
     );
 
     const place = (s: Sec) => {
+      leaves(chain.current);
       if (s.wrap) {
         if (s.wrap.parentNode !== trackRef.current) trackRef.current?.appendChild(s.wrap); // from the stage
         s.wrap.style.transform = `translateX(${s.first * geo.current.vw}px)`;
@@ -1221,6 +1222,49 @@ const SpreadReader = memo(
   }),
 );
 export default SpreadReader;
+
+/** 2.3 (pranjal: tapping on from 576 showed 576 again): a PDF page that takes several screens
+ * shows them as dots before its folio, iOS's page control in miniature: the folio still says
+ * which page of the PDF this is, and the dots say which part of it, and how much is left.
+ * Runs of screens with the same folio, across sections; past MAX_DOTS, a short line with a
+ * moving segment. A page that fits one screen shows its number alone, as before. */
+function leaves(chain: Sec[]) {
+  const items: Array<{ el: HTMLElement | undefined; folio: number }> = [];
+  for (const s of chain) {
+    const els = s.wrap ? [...s.wrap.querySelectorAll<HTMLElement>(':scope > .sp-folio')] : [];
+    s.folios.forEach((folio, k) => items.push({ el: els[k], folio }));
+  }
+  for (let i = 0; i < items.length;) {
+    let j = i + 1;
+    while (j < items.length && items[j].folio === items[i].folio) j++;
+    for (let k = i; k < j; k++) {
+      const el = items[k].el;
+      const key = `${k - i}/${j - i}`;
+      if (!el || el.dataset.leaf === key) continue;
+      el.dataset.leaf = key;
+      el.replaceChildren(String(items[k].folio));
+      if (j - i > 1) el.prepend(leafMark(k - i, j - i));
+    }
+    i = j;
+  }
+}
+
+/** 2.3: up to this many screens of one page show as dots; more as a line with a segment. */
+const MAX_DOTS = 6;
+/** The dots (or line) before a folio: screen `i` of the `n` its PDF page takes. */
+function leafMark(i: number, n: number) {
+  const m = document.createElement('span');
+  if (n <= MAX_DOTS) {
+    m.className = 'sp-leaf';
+    for (let k = 0; k < n; k++) m.appendChild(document.createElement('i')).className = k === i ? 'on' : '';
+  } else {
+    m.className = 'sp-leaf sp-leaf-line';
+    const seg = m.appendChild(document.createElement('i'));
+    seg.className = 'on';
+    Object.assign(seg.style, { left: `${(i / n) * 100}%`, width: `${100 / n}%` });
+  }
+  return m;
+}
 
 /** A word's letters and the soft hyphens inside it; an apostrophe only between letters (Musk’s). */
 const IN_WORD = /[\p{L}\p{N}\u00ad]/u;

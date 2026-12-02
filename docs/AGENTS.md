@@ -90,7 +90,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.9.11 | Bourne | Update pill shows while Owl is open, no close-reopen (PR)                    | live     |
 | 2.2.9.12 | Bond   | Spread: a word hyphenated across a page edge moves whole (CI green again)    | live     |
 | 2.2.9.13 | Bourne | Scrubber: no chapter bands or fine scrub; Scrubber switch in Spread too      | live     |
-| 2.3      | Bourne | Haptic on every hold (Book card), Spread shows a page's screens as dots      | reserved |
+| 2.3      | Bourne | Haptic on every hold (Book card), Spread shows a page's screens as dots      | live     |
 
 ## Messages
 

@@ -1156,6 +1156,39 @@ body:has(.reader-shell) {
   text-align: right;
   font-variant-numeric: oldstyle-nums proportional-nums;
 }
+/* 2.3: the screens of one PDF page, as dots before its folio (SpreadReader leaves) */
+.sp-leaf {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  height: 4px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.sp-leaf > i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.32;
+}
+.sp-leaf > i.on {
+  opacity: 1;
+}
+.sp-leaf-line {
+  position: relative;
+  width: 30px;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 32%, transparent);
+}
+.sp-leaf-line > i {
+  position: absolute;
+  top: 0;
+  height: 3px;
+  min-width: 4px;
+  border-radius: 2px;
+}
 .sp-fig {
   display: block;
   margin: 0.7em auto;

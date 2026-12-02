@@ -6,7 +6,9 @@
  * on a real tap only: a hold, a drag or a timer is never a flip (WebKit requires the user's own
  * activation), so nothing can tick mid-gesture. Where there is no tick, nothing else changes.
  */
-export function HapticSwitch() {
+export function HapticSwitch({ ref }: { ref?: React.Ref<HTMLInputElement> }) {
   // `switch` isn't in React's input types yet; passed through as a plain attribute
-  return <input data-part="Haptic switch" className="hx" type="checkbox" tabIndex={-1} aria-hidden {...{ switch: '' }} />;
+  return (
+    <input ref={ref} data-part="Haptic switch" className="hx" type="checkbox" tabIndex={-1} aria-hidden {...{ switch: '' }} />
+  );
 }

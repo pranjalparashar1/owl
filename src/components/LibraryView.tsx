@@ -9,6 +9,8 @@ import { importBook } from '../services/importBook';
 import { prefersReducedMotion, useFocusTrap } from '../hooks/useFocusTrap';
 import SettingsPanel from './SettingsPanel';
 import { GearIcon, MoreIcon, OwlMark, PlusIcon, TrashIcon } from './icons';
+import { HapticSwitch } from './HapticSwitch';
+import { holdTick } from '../lib/holdTick';
 
 interface Props {
   onOpen: (book: BookRecord) => void;
@@ -49,10 +51,22 @@ function Cover({ book }: { book: BookRecord }) {
 function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => void; onMenu: () => void }) {
   const pressTimer = useRef<number | undefined>(undefined);
   const longPressed = useRef(false);
-  const start = () => {
+  const pressAt = useRef({ x: 0, y: 0 });
+  // 2.3: the hold ticks, from the card's own switch (lib/holdTick)
+  const hxRef = useRef<HTMLInputElement>(null);
+  const tick = useRef<ReturnType<typeof holdTick> | null>(null);
+  useEffect(() => {
+    if (!hxRef.current) return;
+    const t = holdTick(hxRef.current);
+    tick.current = t;
+    return () => t.dispose();
+  }, []);
+  const start = (e: React.PointerEvent) => {
     longPressed.current = false;
+    pressAt.current = { x: e.clientX, y: e.clientY };
     pressTimer.current = window.setTimeout(() => {
       longPressed.current = true;
+      tick.current?.arm();
       navigator.vibrate?.(10);
       onMenu();
     }, 550);
@@ -66,8 +80,11 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
         data-part="Book card"
         className="no-callout block w-full text-left"
         onPointerDown={start}
+        onPointerMove={(e) => {
+          // a press that wanders isn't a hold (the switch under it can move off the card)
+          if (Math.hypot(e.clientX - pressAt.current.x, e.clientY - pressAt.current.y) > 10) cancel();
+        }}
         onPointerUp={cancel}
-        onPointerLeave={cancel}
         onPointerCancel={cancel}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -82,6 +99,7 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
       >
         <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-fill shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-line transition-transform group-active:scale-[0.98]">
           <Cover book={book} />
+          <HapticSwitch ref={hxRef} />
           {pct > 0 && (
             <div className="absolute inset-x-0 bottom-0 h-1 bg-bg/70">
               <div className="h-full bg-accent" style={{ width: `${pct}%` }} />

@@ -37,6 +37,7 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
+| Bond | Spread page cuts at a hyphenated word (CI red) | `src/features/spread/book.ts`, `tests/e2e/spread-2.1.spec.ts` | `claude/project-thread-is4zr7` | 2026-12-02 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -87,6 +88,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.9    | Bond   | Spread text weight 340 in every theme (Dark's line breaks everywhere)        | live     |
 | 2.2.9.1  | Bourne | PDF images keep their true colours in every theme (Classic and Spread)       | live     |
 | 2.2.9.11 | Bourne | Update pill shows while Owl is open, no close-reopen (PR)                    | live     |
+| 2.2.9.12 | Bond   | Spread: a word hyphenated across a page edge moves whole (CI green again)    | reserved |
 
 ## Messages
 

@@ -347,6 +347,14 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     Book card and opened the book. Only small controls and the folio (no scroll there anyway) keep
     a switch. The Book card hold has no tick, as before 2.3; `lib/holdTick.ts` is gone.
 
+46. **A run built backward reads on into the next; it doesn't stop at its PDF page** (2.4.4, pranjal:
+    four lines of a paragraph on a page, the rest over the page). Spread opens (a reopen, a jump, a new
+    text size) laying out from the start of a run of PDF pages, and since 2.1 the run before it was
+    built to end exactly there, so its last page held only the words before that PDF page and stopped
+    short, mid-paragraph. Now it's laid out reading on, kept to the pages that start before the next
+    run (`build(…, upTo)`), so its last page is full; when that page runs past where the next section
+    begins, `tend` lays the sections after it out again from its end as a turn heads into it.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

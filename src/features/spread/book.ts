@@ -403,8 +403,11 @@ export function splitAtColumns(host: HTMLElement, pitch: number): void {
         rg.setEnd(n, mid + 1);
         // a soft hyphen's box is empty but still placed: count it by where it is, or the search
         // isn't ordered and can land a page late
-        const r = rg.getClientRects()[0] ?? rg.getBoundingClientRect();
-        if (r.left >= edge) hi = mid;
+        // 2.2.9.12: the first letter after a hyphenated line end also gets a box for the hyphen,
+        // back on the line before; any box past the edge puts it on the next page
+        const rs = [...rg.getClientRects()];
+        if (!rs.length) rs.push(rg.getBoundingClientRect());
+        if (rs.some((r) => r.left >= edge)) hi = mid;
         else lo = mid + 1;
       }
       cut = { node: n, i: lo };

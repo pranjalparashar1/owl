@@ -437,7 +437,7 @@ const SpreadReader = memo(
     /** Lays out a section: from `start`, to `end` when known, else to its run's end (plus the
      * next run's start, to fill the last page). */
     const build = useCallback(
-      async (start: Pos, end: Pos | null, g0: number): Promise<Sec | null> => {
+      async (start: Pos, end: Pos | null, g0: number, upTo?: Pos): Promise<Sec | null> => {
         const g = geo.current;
         const last = end ? (end.b === 0 && end.c === 0 ? end.page - 1 : end.page) : chunkEnd(start.page);
         const look = !end && last < numPages && !chapters.current.has(last + 1);
@@ -474,6 +474,17 @@ const SpreadReader = memo(
             keep = n;
             next = { page: last + 2, b: 0, c: 0 };
           } else next = posAtColumn(flow, keep, g.pitch) ?? { page: last + 2, b: 0, c: 0 };
+        }
+        if (upTo) {
+          // 2.4.4: only the pages that start before `upTo` (where the section after this one starts)
+          for (let k = 1; k < keep; k++) {
+            const top = posAtColumn(flow, k, g.pitch);
+            if (top && cmpPos(top, upTo) >= 0) {
+              keep = g.cols === 2 && k % 2 ? k + 1 : k;
+              next = (keep < n && posAtColumn(flow, keep, g.pitch)) || next;
+              break;
+            }
+          }
         }
         keep = Math.max(1, keep);
         const folios = furnish(wrap, flow, keep, next, g);
@@ -597,8 +608,14 @@ const SpreadReader = memo(
 
     /** Lays out the neighbours of the current section and drops sections two away. */
     const tending = useRef(false);
+    /** 2.4.4: a call that came while tending runs once it's done (a turn's landing must be seen) */
+    const tendAgain = useRef(false);
+    const tendRef = useRef<() => Promise<void>>(async () => {});
     const tend = useCallback(async () => {
-      if (tending.current) return;
+      if (tending.current) {
+        tendAgain.current = true;
+        return;
+      }
       tending.current = true;
       const g0 = gen.current;
       try {
@@ -608,6 +625,23 @@ const SpreadReader = memo(
           const cur = secAt(screen.current);
           if (!cur) return;
           const i = ch.indexOf(cur);
+          // 2.4.4: a section built backward (below) ends where its own pages run out, past where
+          // the section after it starts. Once a turn heads into it, the sections after it are laid
+          // out again from its end, so the book pages run on without a short page between (pranjal:
+          // a paragraph stopped after four lines and went on over the page). The page turning away
+          // is then already the one that follows. The old pages stay up until the new ones are in.
+          const nx = ch[i + 1];
+          if (nx && cmpPos(cur.end, nx.start) !== 0) {
+            const old = ch.splice(i + 1);
+            const b = await build(cur.end, null, g0);
+            for (const s of old) s.wrap?.remove();
+            if (!b || g0 !== gen.current) return;
+            b.first = cur.first + cur.screens;
+            ch.push(b);
+            place(b);
+            void drawSec(b, themeRef.current);
+            continue;
+          }
           // mount what's next to the reader, forward first
           const want = [ch[i + 1], ch[i - 1]].filter((s): s is Sec => !!s && !s.wrap);
           if (want.length) {
@@ -633,8 +667,17 @@ const SpreadReader = memo(
           if (i === 0 && cmpPos(cur.start, { page: 1, b: 0, c: 0 }) > 0) {
             // the run before the page this section starts on (it takes in this page's start)
             const startPage = chunkStart(Math.max(1, cur.start.page - 1));
-            const b = await build({ page: startPage, b: 0, c: 0 }, cur.start, g0);
+            // 2.4.4: laid out as if read on, not stopped at `cur.start`. Stopped there, its last
+            // page held only what came before that PDF page's first word, and the rest of the
+            // paragraph started a fresh page. Now its last page is full; when it runs past
+            // `cur.start`, `cur` is laid out again from its end as a turn heads into it (above).
+            let b = await build({ page: startPage, b: 0, c: 0 }, null, g0, cur.start);
+            if (b && cmpPos(b.end, cur.start) < 0) {
+              b.wrap?.remove();
+              b = await build({ page: startPage, b: 0, c: 0 }, cur.start, g0);
+            }
             if (!b || g0 !== gen.current) return;
+            b.last = false;
             b.first = cur.first - b.screens;
             ch.unshift(b);
             place(b);
@@ -655,8 +698,13 @@ const SpreadReader = memo(
         });
       } finally {
         tending.current = false;
+        if (tendAgain.current) {
+          tendAgain.current = false;
+          window.setTimeout(() => void tendRef.current(), 0);
+        }
       }
     }, [build, chunkStart, drawSec]);
+    tendRef.current = tend;
 
     /** Lays the book out afresh with `target` on screen (open, jump, new text size or screen). */
     const openAt = useCallback(

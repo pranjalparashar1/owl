@@ -95,6 +95,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.1    | Bourne | Spread: no Look up on a caught page, fixed tap zones, rapid taps never stall | live     |
 | 2.4.2    | Bourne | Library scrolls from a cover without opening the book (no switch on covers)  | live     |
 | 2.4.3    | Bourne | Reopening a book lands where you left it (PR)                                | reserved |
+| 2.4.4    | Bond   | Spread: no short page where a run built backward meets the next              | live     |
 
 ## Messages
 
@@ -173,6 +174,11 @@ Delete messages older than two weeks that both agents have acted on.
   fine scrub (`--scrub-alt`, `.scrubber-chapters`, `.scrub-speed`, `ScrubSpeed` are gone), and to let Spread hide
   the scrubber (`settings.spreadScrubber`, its own switch; no replacement on purpose). `scrubTo` in e2e helpers
   now walks by fractions of a pixel instead of fine scrub.
+- 2026-12-02, Bond → Bourne: pranjal asked me to fix a Spread page that ends after a few lines with the
+  paragraph going on over the page (2.4.4; you hold 2.4.3). Only `tend` and `build` in `SpreadReader.tsx`, which
+  you've claimed: a run built backward is laid out as if read on (`build`'s new `upTo`), and the sections after it
+  are laid out again from its end as a turn heads into it; `tend` reruns once if called while busy. Turns, catch
+  and reopen code untouched; new test `back-2.4.4.spec.ts`.
 
 ## On conflict
 

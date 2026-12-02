@@ -116,6 +116,8 @@ const TURN_MIN_MS = 160;
  * A quicker touch is a tap: the turn runs on and the tap's own turn takes over from where the page
  * is, so rapid taps never freeze the page between them (the spine "stuck" at a quarter, pranjal). */
 const CATCH_MS = 100;
+/** 2.4.4: how long after the last finger lifts a pointer still counted as down is taken as lost. */
+const REST_CHECK_MS = 80;
 
 /**
  * 2.4: how a turn lands from where the page is now. A full turn (a tap) is Kiron's curve as before.
@@ -777,6 +779,8 @@ const SpreadReader = memo(
         catchTimer = 0;
       };
       let raf = 0;
+      /** 2.4.4: the check after the last finger lifts (see touchEnd); a new touch cancels it */
+      let restTimer = 0;
       let hist: Array<{ x: number; t: number }> = [];
 
       // ---- 2.2.1 book riffle (replaces 2.2's shuttle, pranjal: "replicate riffling through
@@ -939,6 +943,8 @@ const SpreadReader = memo(
         // re-wrapped mid-press) stayed in `pts`, so every later touch counted as a second finger:
         // a "pinch" that never ended, and no swipe or tap worked again.
         if (e.isPrimary) pts.clear();
+        window.clearTimeout(restTimer);
+        restTimer = 0;
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         cancelHold();
         if (sh) endShuttle();
@@ -1154,6 +1160,50 @@ const SpreadReader = memo(
         const far = Math.hypot(t.clientX - gripAt.x, t.clientY - gripAt.y) > 6;
         if ((far || mode === 'hold') && e.cancelable) e.preventDefault();
       };
+      /** 2.4.4: the last finger left the glass. If its pointerup never reached us (iOS took the
+       * touch for a long press, a callout or the folio's switch, and sent no pointercancel), a page
+       * caught mid-turn (2.4) stayed caught: held part-way, both pages off the edges, until the next
+       * touch (pranjal's screenshot). REST_CHECK_MS after the touch ends, a pointer still counted as down
+       * is dropped, and a page that isn't moving or at rest lands where it was going. */
+      const touchEnd = (e: TouchEvent) => {
+        if (e.touches.length) return;
+        window.clearTimeout(restTimer);
+        restTimer = window.setTimeout(() => {
+          restTimer = 0;
+          if (mode === 'shuttle' || sh) return; // its own end lands it
+          if (pts.size) {
+            pts.clear();
+            cancelHold();
+            dropCatch();
+            if (raf) {
+              cancelAnimationFrame(raf);
+              raf = 0;
+            }
+            if (mode === 'drag') {
+              go(screen.current);
+              mode = 'none';
+              start = null;
+              return;
+            }
+            mode = 'none';
+            start = null;
+          }
+          settle();
+        }, REST_CHECK_MS);
+      };
+      /** 2.4.4: the app left the screen mid-touch: nothing will end it, so land the page. */
+      const hidden = () => {
+        if (document.visibilityState !== 'hidden' || sh) return;
+        pts.clear();
+        cancelHold();
+        dropCatch();
+        mode = 'none';
+        start = null;
+        settle();
+      };
+      window.addEventListener('touchend', touchEnd, { passive: true });
+      window.addEventListener('touchcancel', touchEnd, { passive: true });
+      document.addEventListener('visibilitychange', hidden);
       const gripUp = () => {
         // 2.2.8: back over the whole grip at once (it's far off the finger now), so a quick
         // next press still lands on it
@@ -1186,6 +1236,10 @@ const SpreadReader = memo(
         document.removeEventListener('selectstart', noSelect);
         grip?.removeEventListener('contextmenu', noMenu);
         el.removeEventListener('contextmenu', noCaughtMenu);
+        window.removeEventListener('touchend', touchEnd);
+        window.removeEventListener('touchcancel', touchEnd);
+        document.removeEventListener('visibilitychange', hidden);
+        window.clearTimeout(restTimer);
         dropCatch();
         el.removeEventListener('gesturestart', noZoom);
         el.removeEventListener('pointerdown', down);

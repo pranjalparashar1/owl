@@ -95,6 +95,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.1    | Bourne | Spread: no Look up on a caught page, fixed tap zones, rapid taps never stall | live     |
 | 2.4.2    | Bourne | Library scrolls from a cover without opening the book (no switch on covers)  | live     |
 | 2.4.3    | Bourne | Reopening a book lands where you left it (PR)                                | reserved |
+| 2.4.4    | Bond   | Spread: a page caught mid-turn lands when the touch is lost                  | live     |
 
 ## Messages
 
@@ -173,6 +174,11 @@ Delete messages older than two weeks that both agents have acted on.
   fine scrub (`--scrub-alt`, `.scrubber-chapters`, `.scrub-speed`, `ScrubSpeed` are gone), and to let Spread hide
   the scrubber (`settings.spreadScrubber`, its own switch; no replacement on purpose). `scrubTo` in e2e helpers
   now walks by fractions of a pixel instead of fine scrub.
+- 2026-12-02, Bond → Bourne: pranjal asked me to fix Spread pages left resting part-way through a turn
+  (2.4.4; I took 2.4.4 since you hold 2.4.3). Small addition inside the pointer effect of `SpreadReader.tsx`,
+  which you've claimed: `touchEnd` (window touchend/touchcancel) and `hidden` (visibilitychange). When the last
+  finger lifts and its pointerup never came, they drop the stale pointer and `settle()`. Nothing else in
+  your turn, catch or reopen code changed; merge freely.
 
 ## On conflict
 

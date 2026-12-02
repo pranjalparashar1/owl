@@ -347,6 +347,13 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     Book card and opened the book. Only small controls and the folio (no scroll there anyway) keep
     a switch. The Book card hold has no tick, as before 2.3; `lib/holdTick.ts` is gone.
 
+46. **A caught page must land even when its touch is lost** (2.4.4, pranjal: Spread at rest with
+    the left page off the left edge and the right one off the right). Since 2.4 a touch on a moving page
+    holds it (`interrupt`) and only the touch's `up` lands it again. iOS sometimes sends no pointerup or
+    pointercancel (a long press, a callout, the folio's switch; see 2.1.2.4), so the page stayed held
+    part-way until the next touch. `touchEnd` now checks REST_CHECK_MS after the last finger lifts:
+    a pointer still counted as down is dropped and the page lands; `visibilitychange` does the same.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

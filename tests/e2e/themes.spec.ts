@@ -58,7 +58,7 @@ for (const [theme, bg] of [
   ['Dark', 31],
   ['Black', 0],
 ] as const) {
-  test(`${theme}: photos keep their colours, page and white-background figures go dark`, async ({ page }) => {
+  test(`${theme}: photos and figures keep their true colours, the page goes dark (2.2.9.1)`, async ({ page }) => {
     await openFigures(page);
     await setTheme(page, theme);
     await expect.poll(async () => (await pixels(page, 1, [PAGE]))?.[0][0]).toBe(bg);
@@ -70,8 +70,8 @@ for (const [theme, bg] of [
     // the sun stays red (a negative would be cyan)
     expect(sun[0]).toBeGreaterThan(150);
     expect(sun[1]).toBeLessThan(80);
-    // the chart's white background inverts with the page
-    expect(Math.max(...chartBg)).toBeLessThan(60);
+    // the chart is an image too: its white background stays white (2.2.9.1, Learnings rule 40)
+    expect(Math.min(...chartBg)).toBeGreaterThan(240);
     // no CSS filter on the page bitmap (iOS guardrail)
     await expect(page.locator('.pdf-page[data-page="1"] .pdf-canvas')).toHaveCSS('filter', 'none');
   });

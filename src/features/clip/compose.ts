@@ -146,7 +146,7 @@ export async function originalContent(
     const r = await render(doc, t.page, scale);
     blankFurniture(r.canvas, t.layout);
     // each page is tinted on its own so its photos can be kept (see tint.ts)
-    const imgs = isInverted(theme) ? toCanvasSpace(await pageImageMatrices(r.page, r.task), r.transform) : [];
+    const imgs = theme !== 'light' ? toCanvasSpace(await pageImageMatrices(r.page, r.task), r.transform) : [];
     const page = tintCanvas(r.canvas, theme, imgs);
     const pw = page.width;
     const ph = page.height;

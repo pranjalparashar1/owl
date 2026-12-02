@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { pdfjs, type PDFDocumentProxy } from '../lib/pdfjs';
 import { pageTextFromItems } from '../lib/terms';
 import type { ReaderTheme } from '../types';
-import { PAGE_BG, isInverted, tintCanvas } from '../lib/tint';
+import { PAGE_BG, tintCanvas } from '../lib/tint';
 import { pageImageMatrices, toCanvasSpace } from '../lib/pageImages';
 import { PreviewCache, encodeJpeg, encodePreview } from '../lib/previews';
 import { getThumbs, putThumbs, type ThumbRecord } from '../db/libraryDb';
@@ -101,9 +101,9 @@ async function findTextBox(doc: PDFDocumentProxy, from: number): Promise<TextBox
 /** Part of a page: `x`, `y` in page CSS px, `w`, `h` in canvas pixels. */
 type Crop = { x: number; y: number; w: number; h: number };
 
-/** Theme a page thumb is stored under. Dark and Black thumbs from before 2.0.3.2 may show photos
- * as negatives (Learnings R12, R13) or older, dimmer ink, so they're stored under a new name and the old ones go unread. */
-const storedTheme = (t: ReaderTheme) => (isInverted(t) ? `${t}|photos6` : t);
+/** Theme a page thumb is stored under. Thumbs from before 2.2.9.1 show images tinted with the
+ * theme (Learnings R12, R13, rule 40), so they're stored under a new name and the old ones go unread. */
+const storedTheme = (t: ReaderTheme) => (t !== 'light' ? `${t}|images7` : t);
 
 /** Renders one page (or the `crop` of it) into a fresh canvas with the theme baked in (see tint.ts). */
 async function drawPage(
@@ -141,8 +141,8 @@ async function drawPage(
     canvas.width = 0;
     return null;
   }
-  // dark/black: find the page's photos so they keep their colours (see tint.ts)
-  const imgs = isInverted(theme) ? toCanvasSpace(await pageImageMatrices(p, task), viewport.transform, ratio, dx, dy) : [];
+  // find the page's images so they keep their true colours (see tint.ts)
+  const imgs = theme !== 'light' ? toCanvasSpace(await pageImageMatrices(p, task), viewport.transform, ratio, dx, dy) : [];
   if (isCancelled()) {
     canvas.width = 0;
     return null;
@@ -1188,7 +1188,7 @@ const PdfReader = memo(
           canvas.width = 0;
           return null;
         }
-        const imgs = isInverted(forTheme) ? toCanvasSpace(await pageImageMatrices(p, task), vp.transform) : [];
+        const imgs = forTheme !== 'light' ? toCanvasSpace(await pageImageMatrices(p, task), vp.transform) : [];
         canvas = tintCanvas(canvas, forTheme, imgs);
         return canvas;
       },

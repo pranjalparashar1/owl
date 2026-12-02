@@ -8,7 +8,7 @@
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Sets globalThis.pdfjsWorker, so pdf.js parses in this thread instead of spawning another worker.
 import * as pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
-import { isInverted, tintCanvas } from '../lib/tint';
+import { tintCanvas } from '../lib/tint';
 import { pageImageMatrices, toCanvasSpace } from '../lib/pageImages';
 import type { PDFPageProxy } from '../lib/pdfjs';
 import { flowOf } from '../features/spread/flowPage';
@@ -124,7 +124,7 @@ async function draw(p: PDFPageProxy, m: RenderRequest): Promise<ImageBitmap> {
   await task.promise;
   tasks.delete(m.id);
   if (cancelled.delete(m.id)) throw new Error('cancelled');
-  const imgs = isInverted(m.theme) ? toCanvasSpace(await pageImageMatrices(p, task), viewport.transform, r, dx, dy) : [];
+  const imgs = m.theme !== 'light' ? toCanvasSpace(await pageImageMatrices(p, task), viewport.transform, r, dx, dy) : [];
   canvas = tintCanvas(canvas, m.theme, imgs);
   return canvas.transferToImageBitmap();
 }

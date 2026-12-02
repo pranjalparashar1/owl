@@ -292,6 +292,15 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     the track in `place`; the landed page is read after the book's 320 ms return. Any future
     zoom or scale on the reader must keep layout out of it.
 
+40. **The theme is for the page and its text, never its pictures** (2.2.9.1, pranjal: image colours
+    changed with the theme in Classic and Spread). `tintCanvas` inverted every image the photo test
+    called a "figure" (charts, diagrams, colour art on white) with the page, Sepia multiplied every
+    image warm, and kept photos were dimmed. Now every raster image is copied back from the untinted
+    render in every non-Light theme, undimmed. Only an image covering 70% or more of the page that
+    isn't a photo (a scan: the image _is_ the page) takes the theme. Image masks are ink and still
+    invert; vector drawings are page, not images, so they follow the theme too. Thumbs re-keyed
+    `images7`.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

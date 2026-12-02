@@ -39,20 +39,24 @@ export const isInverted = (theme: ReaderTheme) => theme === 'dark' || theme === 
  * Bakes the reading theme into a rendered page.
  *
  * Dark ≈ CSS `invert(0.88) hue-rotate(180deg)`: invert, pull the contrast in, then put the
- * original hues back with the `hue` blend mode. That's right for text, rules and line art,
- * but a photo with only its lightness flipped still reads as a negative, so `images` (where
- * the page painted raster images, in canvas pixels; see `pageImages.ts`) are copied back from
- * the untinted render, slightly dimmed, unless they look like a scan or a white-background
- * figure, which invert with the page. Black is the same with a pure #000 page for OLED. Page
- * ink stays neutral white: warm white is for the chrome only (2.0.3.1).
- * Sepia multiplies by the paper colour. Every step is a GPU canvas op, no `ctx.filter`. Photo or
- * figure is usually already decided from the image's own pixels (`pageImages.ts`); otherwise a
- * 32×32 sample of the render decides.
+ * original hues back with the `hue` blend mode. That's right for text, rules and line art.
+ * Black is the same with a pure #000 page for OLED. Page ink stays neutral white: warm white is
+ * for the chrome only (2.0.3.1). Sepia multiplies by the paper colour.
+ *
+ * 2.2.9.1: the theme is for the page and its text only. Every raster image the page paints
+ * (`images`, in canvas pixels; see `pageImages.ts`) is copied back from the untinted render in
+ * its true colours, in every theme: photos, charts and diagrams alike (before, figures inverted
+ * with the page, sepia tinted everything, and photos were dimmed). One exception: an image that
+ * covers most of the page (`page`) and isn't a photo is a scan, i.e. the page itself, so it
+ * takes the theme. Image masks aren't in `images`: they're ink, like text. Every step is a GPU
+ * canvas op, no `ctx.filter`.
  */
 export function tintCanvas<C extends AnyCanvas>(canvas: C, theme: ReaderTheme, images: PageImage[] = []): C {
   if (theme === 'light') return canvas;
   const { width: w, height: h } = canvas;
-  if (theme === 'sepia') {
+  // decide what to keep before the page is touched (a scan's fallback sample reads the original)
+  const keep = images.filter((i) => !i.page || (i.photo ?? isPhoto(canvas, i.m))).map((i) => i.m);
+  if (theme === 'sepia' && !keep.length) {
     const ctx = ctx2d(canvas)!;
     ctx.globalCompositeOperation = 'multiply';
     ctx.fillStyle = PAGE_BG.sepia;
@@ -60,37 +64,40 @@ export function tintCanvas<C extends AnyCanvas>(canvas: C, theme: ReaderTheme, i
     ctx.globalCompositeOperation = 'source-over';
     return canvas;
   }
-  // decide which images to keep before the page is touched (the sample reads the original)
-  const photos = images.filter((i) => i.photo ?? isPhoto(canvas, i.m)).map((i) => i.m);
 
   const out = newCanvas(w, h) as C;
   const ctx = ctx2d(out)!;
   ctx.drawImage(canvas, 0, 0);
-  ctx.globalCompositeOperation = 'difference';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, w, h); // invert
-  ctx.globalCompositeOperation = 'source-over';
-  if (theme === 'dark') {
-    ctx.globalAlpha = 0.24;
-    ctx.fillStyle = '#808080';
-    ctx.fillRect(0, 0, w, h); // white→#1f1f1f, black→#e0e0e0 (the 0.88 in invert(0.88))
+  if (theme === 'sepia') {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = PAGE_BG.sepia;
+    ctx.fillRect(0, 0, w, h);
   } else {
-    // 2.0.3.2: pure white ink, and anti-aliased edges lifted (screen the page over itself, 60%:
-    // x → x + 0.6·x·(1 − x)), so glyphs read as full-weight white on black, like ReadEra. 2.0.2
-    // capped ink at #e0e0e0, and light-on-black edges blended in sRGB look thinner than the same
-    // glyph dark-on-white, so text looked grey and spindly. Black stays #000; photos are redrawn
-    // from the original below.
-    ctx.globalCompositeOperation = 'screen';
-    ctx.globalAlpha = BLACK_EDGE_LIFT;
-    ctx.drawImage(out, 0, 0);
+    ctx.globalCompositeOperation = 'difference';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h); // invert
+    ctx.globalCompositeOperation = 'source-over';
+    if (theme === 'dark') {
+      ctx.globalAlpha = 0.24;
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, w, h); // white→#1f1f1f, black→#e0e0e0 (the 0.88 in invert(0.88))
+    } else {
+      // 2.0.3.2: pure white ink, and anti-aliased edges lifted (screen the page over itself, 60%:
+      // x → x + 0.6·x·(1 − x)), so glyphs read as full-weight white on black, like ReadEra. 2.0.2
+      // capped ink at #e0e0e0, and light-on-black edges blended in sRGB look thinner than the same
+      // glyph dark-on-white, so text looked grey and spindly. Black stays #000.
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = BLACK_EDGE_LIFT;
+      ctx.drawImage(out, 0, 0);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'hue';
+    ctx.drawImage(canvas, 0, 0); // original hue, inverted lightness
   }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'hue';
-  ctx.drawImage(canvas, 0, 0); // original hue, inverted lightness
   ctx.globalCompositeOperation = 'source-over';
 
-  // photos: the original pixels, dimmed a little so they don't glare against the dark page
-  for (const m of photos) {
+  // images: the original pixels, untouched
+  for (const m of keep) {
     ctx.save();
     ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
     ctx.beginPath();
@@ -98,8 +105,6 @@ export function tintCanvas<C extends AnyCanvas>(canvas: C, theme: ReaderTheme, i
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clip();
     ctx.drawImage(canvas, 0, 0);
-    ctx.fillStyle = theme === 'dark' ? 'rgb(0 0 0 / 0.1)' : 'rgb(0 0 0 / 0.16)';
-    ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
   canvas.width = 0; // free the untinted bitmap

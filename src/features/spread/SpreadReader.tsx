@@ -16,7 +16,7 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { pdfjs, type PDFDocumentProxy } from '../../lib/pdfjs';
 import { RenderPool, bitmapCanvas } from '../../lib/renderPool';
-import { isInverted, tintCanvas } from '../../lib/tint';
+import { tintCanvas } from '../../lib/tint';
 import { pageImageMatrices, toCanvasSpace } from '../../lib/pageImages';
 import { readOutline } from '../../lib/outline';
 import { prefersReducedMotion } from '../../hooks/useFocusTrap';
@@ -1276,7 +1276,7 @@ async function drawCrop(
   const dy = crop ? -crop.y * ratio : 0;
   const task = p.render({ canvas, viewport, transform: [ratio, 0, 0, ratio, dx, dy], background: '#ffffff' });
   await task.promise;
-  const imgs = isInverted(theme) ? toCanvasSpace(await pageImageMatrices(p, task), viewport.transform, ratio, dx, dy) : [];
+  const imgs = theme !== 'light' ? toCanvasSpace(await pageImageMatrices(p, task), viewport.transform, ratio, dx, dy) : [];
   const out = tintCanvas(canvas, theme, imgs);
   out.className = 'sp-img';
   return out;

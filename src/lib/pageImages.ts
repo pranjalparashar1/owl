@@ -38,6 +38,9 @@ const mul = (m: Matrix, n: ArrayLike<number>): Matrix => [
 export interface PageImage {
   m: Matrix;
   photo?: boolean;
+  /** Covers most of the page (a scanned page, a full-page plate): themed like the page unless
+   * it's a photo (2.2.9.1). */
+  page?: boolean;
   /** pdf.js object id (XObject images) or the inline image data. Dropped by `toCanvasSpace`. */
   src?: string | object;
 }
@@ -135,14 +138,29 @@ function decoded(page: PDFPageProxy, src: string | object): ImageSource | null {
 /** Photo or figure for each image, from the image's own pixels (same answer at any zoom or crop). */
 function judge(page: PDFPageProxy, list: PageImage[]): PageImage[] {
   const seen = new Map<string | object, boolean | undefined>();
+  const [vx0, vy0, vx1, vy1] = page.view;
+  const area = Math.abs((vx1 - vx0) * (vy1 - vy0)) || 1;
   return list.map(({ m, src }) => {
-    if (!src) return { m };
+    const big = boxArea(m, page.view) / area >= PAGE_COVER;
+    if (!src) return { m, page: big };
     if (!seen.has(src)) {
       const img = decoded(page, src);
       seen.set(src, img ? photoFromPixels(img) : undefined);
     }
-    return { m, photo: seen.get(src) };
+    return { m, page: big, photo: seen.get(src) };
   });
+}
+
+/** Share of the page an image must cover to count as the page itself (a scan), not a picture on it. */
+const PAGE_COVER = 0.7;
+
+/** Area of a unit-square placement's bounding box, clipped to the page's `view` box. */
+function boxArea(m: Matrix, view: number[]): number {
+  const xs = [m[4], m[0] + m[4], m[2] + m[4], m[0] + m[2] + m[4]];
+  const ys = [m[5], m[1] + m[5], m[3] + m[5], m[1] + m[3] + m[5]];
+  const w = Math.min(Math.max(...xs), Math.max(view[0], view[2])) - Math.max(Math.min(...xs), Math.min(view[0], view[2]));
+  const h = Math.min(Math.max(...ys), Math.max(view[1], view[3])) - Math.max(Math.min(...ys), Math.min(view[1], view[3]));
+  return Math.max(0, w) * Math.max(0, h);
 }
 
 const cache = new WeakMap<PDFPageProxy, PageImage[]>();
@@ -173,5 +191,5 @@ export async function pageImageMatrices(page: PDFPageProxy, renderTask?: unknown
  */
 export function toCanvasSpace(list: PageImage[], viewportTransform: number[], ratio = 1, dx = 0, dy = 0): PageImage[] {
   const base = mul([ratio, 0, 0, ratio, dx, dy], viewportTransform);
-  return list.map(({ m, photo }) => ({ m: mul(base, m), photo }));
+  return list.map(({ m, photo, page }) => ({ m: mul(base, m), photo, page }));
 }

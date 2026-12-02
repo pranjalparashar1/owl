@@ -37,7 +37,6 @@ the files you expect to touch, and the branch you work on.
 
 | Agent | Area | Files | Branch | Since |
 | ----- | ---- | ----- | ------ | ----- |
-| Bond | 2.4 reading feel: Spread turns keep the swipe's speed, turn zones grow while tapping, hanging punctuation, spot test | `SpreadReader.tsx` (turn/`up`/`setTrack`), `.sp-flow` in `index.css`, `book.ts` page cut, new e2e spec | `claude/project-thread-0g2c6h` | 2026-12-02 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -91,7 +90,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.9.12 | Bond   | Spread: a word hyphenated across a page edge moves whole (CI green again)    | live     |
 | 2.2.9.13 | Bourne | Scrubber: no chapter bands or fine scrub; Scrubber switch in Spread too      | live     |
 | 2.3      | Bourne | Haptic on every hold (Book card), Spread shows a page's screens as dots      | live     |
-| 2.4      | Bond   | Reading feel: velocity turns, intent zones, hanging punctuation, spot test   | reserved |
+| 2.4      | Bond   | Reading feel: velocity turns, intent zones, hanging punctuation, spot test   | live     |
 
 ## Messages
 
@@ -185,6 +184,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                        | Version  | Date       |
 | ------ | --------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | 2.4 reading feel: turns land at the finger's speed, intent zones, `spot`    | 2.4.0    | 2026-12-02 |
 | Bourne | Hold haptics (Book card, `lib/holdTick.ts`), Spread leaf dots (`leaves`)    | 2.3.0    | 2026-12-02 |
 | Bourne | Scrubber plain (no chapter bands, fine scrub); Spread Scrubber switch       | 2.2.9.13 | 2026-12-02 |
 | Bourne | Update pill follows `reg.waiting` (`pwaUpdate.ts`), live in-session         | 2.2.9.11 | 2026-12-02 |

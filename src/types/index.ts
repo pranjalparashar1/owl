@@ -21,6 +21,10 @@ export interface ReadingProgress {
   pdfPage?: number; // 1-indexed current page
   /** 2.1: how far down pdfPage the reader is (0 = top), so Classic and Spread open at the same place */
   pdfY?: number;
+  /** 2.4: Spread's exact place (block and character on `page`), saved with the `pdfY` it was
+   * saved with. pdfY alone is rounded and lands Spread on the paragraph, often a page early on
+   * reopening; Spread uses this while page and y still match (Classic hasn't moved since). */
+  spot?: { page: number; b: number; c: number; y: number };
 }
 
 export interface LookupCandidate {

@@ -110,6 +110,29 @@ const TURN_MS = 340;
 /** A tap this far in from either edge (fraction of the width) turns the page; the middle shows the bars. */
 const TURN_ZONE = 0.25;
 const TURN_EASE = 'cubic-bezier(.22,.8,.24,1)';
+/** 2.4: the shortest landing, for a page already nearly over when the finger lifts. */
+const TURN_MIN_MS = 160;
+/** 2.4: after a page turn, that side's turn zone grows to this for TURN_STREAK_MS, so a thumb
+ * tapping through pages that drifts toward the middle keeps turning instead of showing the bars. */
+const TURN_ZONE_STREAK = 0.45;
+const TURN_STREAK_MS = 1200;
+
+/**
+ * 2.4: how a turn lands from where the page is now. A full turn (a tap) is Kiron's curve as before.
+ * Part of a turn takes less time (by the square root of what's left), and a finger lifted while
+ * moving hands its speed to the page: the curve starts at that speed, so a flick never slows down
+ * the moment it's let go. `v` is the track's speed toward the target, px per ms.
+ */
+function landing(dist: number, vw: number, v: number): { ms: number; ease: string } {
+  const d = Math.abs(dist);
+  if (d < 1 || vw <= 0) return { ms: TURN_MIN_MS, ease: TURN_EASE };
+  const ms = Math.round(Math.min(TURN_MS, Math.max(TURN_MIN_MS, TURN_MS * Math.sqrt(d / vw))));
+  // starting slope of TURN_EASE (0.8 / 0.22), in "the whole distance per the whole duration"
+  const k = (Math.max(0, v) * ms) / d;
+  if (k <= 0.8 / 0.22) return { ms, ease: TURN_EASE };
+  // steeper first control point, the same 0.8 rise: the curve leaves at the finger's speed
+  return { ms, ease: `cubic-bezier(${(0.8 / Math.min(k, 16)).toFixed(3)},.8,.24,1)` };
+}
 const LINE = 1.5;
 
 /** 2.2 hold the folio this long (no haptic before it), then riffle. */
@@ -532,9 +555,11 @@ const SpreadReader = memo(
           pageCount: numPages,
           label: `Page ${shown} of ${numPages}`,
         });
+        const ry = Math.round(y * 1000) / 1000;
         p.onProgressChange({
           pdfPage: page,
-          pdfY: Math.round(y * 1000) / 1000,
+          pdfY: ry,
+          spot: { page, b: pos.b, c: pos.c, y: ry },
           percentage: Math.round((page / numPages) * 1000) / 10,
         });
         if (turned) p.onPageTurn();
@@ -545,11 +570,29 @@ const SpreadReader = memo(
     const posRef = useRef<Pos | null>(null);
     const anchorRef = useRef<Pos | null>(null);
 
-    const setTrack = (x: number, animate: boolean, ms = TURN_MS) => {
+    /** Where the track was last sent (the end of a running turn, not where it is now). */
+    const trackX = useRef(0);
+    const animating = useRef(false);
+    const setTrack = (x: number, animate: boolean, ms = TURN_MS, ease = TURN_EASE) => {
       const t = trackRef.current;
       if (!t) return;
-      t.style.transition = animate && !prefersReducedMotion() ? `transform ${ms}ms ${TURN_EASE}` : 'none';
+      t.style.transition = animate && !prefersReducedMotion() ? `transform ${ms}ms ${ease}` : 'none';
       t.style.transform = `translate3d(${-x}px,0,0)`;
+      trackX.current = x;
+    };
+    /** 2.4: where the track is on screen right now, mid-turn too. */
+    const liveX = () => {
+      const t = trackRef.current;
+      if (!t || !animating.current) return trackX.current;
+      const m = getComputedStyle(t).transform;
+      return m && m !== 'none' ? -new DOMMatrixReadOnly(m).m41 : trackX.current;
+    };
+    /** 2.4: lands the track on `x` from where it is, carrying the finger's speed `v` (px/ms, track direction). */
+    const landTrack = (x: number, v = 0) => {
+      const from = trackX.current;
+      const l = landing(x - from, geo.current.vw, Math.sign(x - from) * v);
+      setTrack(x, true, l.ms, l.ease);
+      return l.ms;
     };
 
     /** Lays out the neighbours of the current section and drops sections two away. */
@@ -655,37 +698,59 @@ const SpreadReader = memo(
       const target = opened.current && posRef.current ? posRef.current : null;
       opened.current = true;
       const page = Math.min(Math.max(1, at.page), doc.numPages);
+      // 2.4: the exact spot saved last time, while Classic hasn't moved since
+      const sp = p.book.progress.spot;
+      const exact = !p.startAt && sp && sp.page === page && sp.y === (p.book.progress.pdfY ?? 0) ? sp : null;
       if (target) void openAt(target);
+      else if (exact) void openAt({ page, b: exact.b, c: exact.c });
       else void getFlow(page).then((f) => openAt(f ? posFromY(f, at.y) : { page, b: 0, c: 0 }));
       // re-runs on a new text size or screen size: same place, new pages
     }, [doc, pool, outline, size.w, size.h, fontPx, openAt, getFlow]);
 
     // ---- turning
-    const animating = useRef(false);
+    const turnTimer = useRef(0);
+    /** the running turn changes the page (reported when it lands) */
+    const turning = useRef(false);
+    /** 2.4: a turn stopped by a touch before it landed; the next landing reports it */
+    const stopped = useRef(false);
+    /** 2.4: holds a running turn where it is on screen (a touch, or a new turn, takes over from there). */
+    const interrupt = useCallback(() => {
+      if (!animating.current) return;
+      setTrack(liveX(), false);
+      window.clearTimeout(turnTimer.current);
+      turnTimer.current = 0;
+      animating.current = false;
+      stopped.current ||= turning.current;
+    }, []);
     const go = useCallback(
-      (to: number) => {
+      (to: number, v = 0) => {
+        interrupt();
         const target = secAt(to);
         if (!target?.wrap) {
           // not laid out yet (or the book's edge): a small bounce shows it's there or the end
-          setTrack(screen.current * geo.current.vw, true);
-          if (!target) return;
-          void tend();
-          return;
+          to = screen.current;
+          if (target) void tend();
         }
-        const turned = to !== screen.current;
+        const turned = to !== screen.current || stopped.current;
+        stopped.current = false;
+        turning.current = turned;
         if (turned) anchorRef.current = null;
         screen.current = to;
         animating.current = true;
-        setTrack(to * geo.current.vw, true);
+        const ms = landTrack(to * geo.current.vw, v);
         const done = () => {
+          turnTimer.current = 0;
           animating.current = false;
+          turning.current = false;
           report(turned);
           void tend();
         };
         if (prefersReducedMotion()) done();
-        else window.setTimeout(done, TURN_MS + 20);
+        else turnTimer.current = window.setTimeout(done, ms + 20);
       },
-      [report, tend],
+      // landTrack only reads refs
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [report, tend, interrupt],
     );
     const next = useCallback(() => go(screen.current + 1), [go]);
     const prev = useCallback(() => go(screen.current - 1), [go]);
@@ -697,6 +762,10 @@ const SpreadReader = memo(
       let start: { x: number; y: number; t: number } | null = null;
       let mode: 'none' | 'drag' | 'pinch' | 'scroll' | 'hold' | 'shuttle' = 'none';
       let dx = 0;
+      /** 2.4: where the track was when this touch began (mid-turn, not a page's edge) */
+      let base = 0;
+      /** 2.4: the side of the last turn and when its zone stops being wide */
+      let streak = { dir: 0, until: 0 };
       let raf = 0;
       let hist: Array<{ x: number; t: number }> = [];
 
@@ -851,7 +920,7 @@ const SpreadReader = memo(
         // past the first or last page the page resists, like iOS's rubber band
         const edge = (dx > 0 && !secAt(screen.current - 1)?.wrap) || (dx < 0 && !secAt(screen.current + 1)?.wrap);
         const d = edge ? Math.sign(dx) * Math.pow(Math.abs(dx), 0.7) : dx;
-        setTrack(screen.current * geo.current.vw - d, false);
+        setTrack(base - d, false);
       };
       const down = (e: PointerEvent) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -866,15 +935,15 @@ const SpreadReader = memo(
         if (pts.size >= 2) {
           // 2.1.1.1 (pranjal): no pinch in Spread; two fingers only put a half-done swipe back.
           // Text size is the stepper's job.
-          if (mode === 'drag') setTrack(screen.current * geo.current.vw, true);
+          if (mode === 'drag') go(screen.current);
           mode = 'pinch';
           start = null;
           return;
         }
-        if (animating.current) {
-          // a touch mid-turn lands the turn at once and starts from there
-          setTrack(screen.current * geo.current.vw, false);
-        }
+        // 2.4: a touch mid-turn holds the page where it is and goes on from there (it used to jump
+        // to the turn's end); every way this touch ends lands it again (`up`)
+        interrupt();
+        base = trackX.current;
         start = { x: e.clientX, y: e.clientY, t: performance.now() };
         hist = [{ x: e.clientX, t: start.t }];
         mode = 'none';
@@ -937,39 +1006,62 @@ const SpreadReader = memo(
           if (pts.size) return; // wait for the last finger
           mode = 'none';
           start = null;
+          settle();
           return;
         }
         if (!start || e.type === 'pointercancel') {
-          if (mode === 'drag') setTrack(screen.current * geo.current.vw, true);
+          if (mode === 'drag' || !pts.size) settle();
           start = null;
           return;
         }
         const s = start;
         start = null;
+        const vw = geo.current.vw;
         if (mode === 'drag') {
           const h0 = hist[0];
           const h1 = hist[hist.length - 1];
-          const v = (h1.x - h0.x) / Math.max(1, h1.t - h0.t); // px per ms
-          const far = Math.abs(dx) > geo.current.vw * 0.22;
-          const fast = Math.abs(v) > 0.3 && Math.sign(v) === Math.sign(dx);
-          if (far || fast) go(screen.current + (dx < 0 ? 1 : -1));
-          else setTrack(screen.current * geo.current.vw, true);
+          const v = (h1.x - h0.x) / Math.max(1, h1.t - h0.t); // px per ms, the finger's
+          // how far the page is from resting, toward the next page (+) or the one before (-)
+          const off = base - dx - screen.current * vw;
+          const far = Math.abs(off) > vw * 0.22;
+          const fast = Math.abs(v) > 0.3 && Math.sign(v) === -Math.sign(off);
+          const dir = off > 0 ? 1 : -1;
+          // 2.4: the page lands at the finger's speed (the track moves against the finger)
+          if (far || fast) {
+            go(screen.current + dir, Math.abs(v));
+            streak = { dir, until: performance.now() + TURN_STREAK_MS };
+          } else go(screen.current, Math.abs(v));
           return;
         }
-        if (mode !== 'none') return;
+        if (mode !== 'none') return settle();
         const moved = Math.hypot(e.clientX - s.x, e.clientY - s.y);
-        if (moved > 10 || performance.now() - s.t > 450) return;
+        if (moved > 10 || performance.now() - s.t > 450) return settle();
         if (hasSelection()) {
           // this tap puts the selection away. 2.1.2.4: Owl does it, not iOS: under touch-action
           // none iOS can leave it up, and while it stays every swipe and tap is ignored
           clearTextSelection();
-          return;
+          return settle();
         }
         const x = e.clientX / Math.max(1, el.clientWidth);
-        // 2.1.3.9: 30% -> 20% (taps meant for the bars turned pages); 2.1.3.11: 25%, 20% was too little
-        if (x < TURN_ZONE) go(screen.current - 1);
-        else if (x > 1 - TURN_ZONE) go(screen.current + 1);
-        else propsRef.current.onTap();
+        // 2.1.3.9: 30% -> 20% (taps meant for the bars turned pages); 2.1.3.11: 25%, 20% was too little.
+        // 2.4: for a moment after a turn, that side's zone is wider (TURN_ZONE_STREAK), so a thumb
+        // tapping through pages that creeps inward keeps turning them
+        const hot = performance.now() < streak.until ? streak.dir : 0;
+        const zl = hot < 0 ? TURN_ZONE_STREAK : TURN_ZONE;
+        const zr = hot > 0 ? TURN_ZONE_STREAK : TURN_ZONE;
+        const dir = x < zl ? -1 : x > 1 - zr ? 1 : 0;
+        if (dir) {
+          go(screen.current + dir);
+          streak = { dir, until: performance.now() + TURN_STREAK_MS };
+        } else {
+          settle();
+          streak = { dir: 0, until: 0 };
+          propsRef.current.onTap();
+        }
+      };
+      /** 2.4: a page held mid-turn by a touch that didn't turn it lands where it was going. */
+      const settle = () => {
+        if (!animating.current && trackX.current !== screen.current * geo.current.vw) go(screen.current);
       };
       el.addEventListener('pointerdown', down, { passive: true });
       el.addEventListener('pointermove', move, { passive: true });
@@ -1077,7 +1169,7 @@ const SpreadReader = memo(
         window.removeEventListener('pointercancel', up);
         cancelAnimationFrame(raf);
       };
-    }, [go, tend, report, getFlow, numPages]);
+    }, [go, tend, report, getFlow, numPages, interrupt]);
 
     // 2.1.2.8: a long press selects the whole word. iOS ends a word at the soft hyphens Spread puts
     // in for justified lines (2.1.2.1), so a press selected one syllable; 2.1.2.7 widened the

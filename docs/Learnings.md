@@ -301,6 +301,16 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     invert; vector drawings are page, not images, so they follow the theme too. Thumbs re-keyed
     `images7`.
 
+41. **Read the update state from the registration, not from events** (2.2.9.11, pranjal: updates
+    only showed after a close and reopen). workbox-window's `waiting` event fires only for installs
+    it saw start. On iPhone, WebKit starts its own update as the app launches and the 6 MB precache
+    takes seconds to download, so the install was already running when Owl registered: it
+    finished unseen, later checks found nothing newer, and only the next launch (a worker already
+    waiting) showed the pill. Workbox also stops listening after its first "external" update, so a
+    third release in one session never showed. `pwaUpdate.ts` now reads `reg.waiting` after every
+    check and every worker state change. Reproduced in Chromium by starting the update before the
+    app registers, with precache downloads slowed.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

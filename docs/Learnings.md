@@ -326,6 +326,18 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     hangs a page's first quote a few px left of its column, so every column test in `book.ts`
     allows `HANG` (16 px; was 1).
 
+44. **A tap never freezes a moving page; a burst never outruns the layout** (2.4.1, pranjal: the
+    spine looked "stuck" at a quarter or three quarters while tapping fast, and taps stopped working
+    until the thumb paused). 2.4 held a running turn still the moment any finger touched it, so in
+    a burst the page sat frozen for every tap's ~70 ms down time and moved between them: a strobe
+    at the same phase each time (Chromium: 56 of 122 mid-turn frames still, at 0.62/0.75 of the
+    width; 0 after). Now a touch catches a moving page only after `CATCH_MS` (100 ms) or when it
+    starts to drag; a tap retargets the turn from where it is. Separately `go` only called `tend`
+    when a turn landed, and each tap restarts the turn, so a burst ran off the end of the built
+    sections (screen 27 of 35 on novel.pdf) and every tap bounced. `go` now tends at once. A touch
+    that lands on a moving page (`caught`) can't select, call up a menu or unhyphenate a word, so
+    no Look up from catching a page.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

@@ -112,10 +112,10 @@ const TURN_ZONE = 0.25;
 const TURN_EASE = 'cubic-bezier(.22,.8,.24,1)';
 /** 2.4: the shortest landing, for a page already nearly over when the finger lifts. */
 const TURN_MIN_MS = 160;
-/** 2.4: after a page turn, that side's turn zone grows to this for TURN_STREAK_MS, so a thumb
- * tapping through pages that drifts toward the middle keeps turning instead of showing the bars. */
-const TURN_ZONE_STREAK = 0.45;
-const TURN_STREAK_MS = 1200;
+/** 2.4.1: a finger that lands on a moving page and stays this long catches it (holds it still).
+ * A quicker touch is a tap: the turn runs on and the tap's own turn takes over from where the page
+ * is, so rapid taps never freeze the page between them (the spine "stuck" at a quarter, pranjal). */
+const CATCH_MS = 100;
 
 /**
  * 2.4: how a turn lands from where the page is now. A full turn (a tap) is Kiron's curve as before.
@@ -709,6 +709,9 @@ const SpreadReader = memo(
 
     // ---- turning
     const turnTimer = useRef(0);
+    /** 2.4.1: the last touch landed on a page that was moving: no selection or Look up from it
+     * (set again by every touch, so it holds until the next one) */
+    const caught = useRef(false);
     /** the running turn changes the page (reported when it lands) */
     const turning = useRef(false);
     /** 2.4: a turn stopped by a touch before it landed; the next landing reports it */
@@ -729,7 +732,6 @@ const SpreadReader = memo(
         if (!target?.wrap) {
           // not laid out yet (or the book's edge): a small bounce shows it's there or the end
           to = screen.current;
-          if (target) void tend();
         }
         const turned = to !== screen.current || stopped.current;
         stopped.current = false;
@@ -745,6 +747,10 @@ const SpreadReader = memo(
           report(turned);
           void tend();
         };
+        // 2.4.1: lay out what's next now, not when the turn lands. A burst of taps restarts the turn
+        // before it lands, so the pages past the next section were never built and taps did nothing
+        // until the thumb paused (pranjal: "have to stop for a second")
+        void tend();
         if (prefersReducedMotion()) done();
         else turnTimer.current = window.setTimeout(done, ms + 20);
       },
@@ -764,8 +770,12 @@ const SpreadReader = memo(
       let dx = 0;
       /** 2.4: where the track was when this touch began (mid-turn, not a page's edge) */
       let base = 0;
-      /** 2.4: the side of the last turn and when its zone stops being wide */
-      let streak = { dir: 0, until: 0 };
+      /** 2.4.1: pending catch of a page that was moving when this touch began */
+      let catchTimer = 0;
+      const dropCatch = () => {
+        window.clearTimeout(catchTimer);
+        catchTimer = 0;
+      };
       let raf = 0;
       let hist: Array<{ x: number; t: number }> = [];
 
@@ -940,9 +950,21 @@ const SpreadReader = memo(
           start = null;
           return;
         }
-        // 2.4: a touch mid-turn holds the page where it is and goes on from there (it used to jump
-        // to the turn's end); every way this touch ends lands it again (`up`)
-        interrupt();
+        // 2.4: a touch mid-turn holds the page where it is and goes on from there; every way this
+        // touch ends lands it again (`up`). 2.4.1: only once it has stayed CATCH_MS or starts to
+        // drag; a quick tap leaves the page moving. Nothing on a moving page can be selected or
+        // looked up (caught.current): it's a page being turned, not one being read.
+        dropCatch();
+        caught.current = animating.current;
+        if (animating.current) {
+          catchTimer = window.setTimeout(() => {
+            catchTimer = 0;
+            if (start && (mode === 'none' || mode === 'hold')) {
+              interrupt();
+              base = trackX.current;
+            }
+          }, CATCH_MS);
+        }
         base = trackX.current;
         start = { x: e.clientX, y: e.clientY, t: performance.now() };
         hist = [{ x: e.clientX, t: start.t }];
@@ -979,6 +1001,12 @@ const SpreadReader = memo(
           else if (Math.abs(my) > 12) mode = 'scroll';
         }
         if (mode === 'drag') {
+          if (catchTimer || animating.current) {
+            // a drag that begins on a moving page catches it where it is now
+            dropCatch();
+            interrupt();
+            base = trackX.current + mx;
+          }
           dx = mx;
           hist.push({ x: e.clientX, t: performance.now() });
           if (hist.length > 6) hist.shift();
@@ -995,6 +1023,7 @@ const SpreadReader = memo(
           raf = 0;
         }
         cancelHold();
+        dropCatch();
         if (mode === 'shuttle') {
           endShuttle();
           mode = 'none';
@@ -1027,10 +1056,8 @@ const SpreadReader = memo(
           const fast = Math.abs(v) > 0.3 && Math.sign(v) === -Math.sign(off);
           const dir = off > 0 ? 1 : -1;
           // 2.4: the page lands at the finger's speed (the track moves against the finger)
-          if (far || fast) {
-            go(screen.current + dir, Math.abs(v));
-            streak = { dir, until: performance.now() + TURN_STREAK_MS };
-          } else go(screen.current, Math.abs(v));
+          if (far || fast) go(screen.current + dir, Math.abs(v));
+          else go(screen.current, Math.abs(v));
           return;
         }
         if (mode !== 'none') return settle();
@@ -1044,18 +1071,11 @@ const SpreadReader = memo(
         }
         const x = e.clientX / Math.max(1, el.clientWidth);
         // 2.1.3.9: 30% -> 20% (taps meant for the bars turned pages); 2.1.3.11: 25%, 20% was too little.
-        // 2.4: for a moment after a turn, that side's zone is wider (TURN_ZONE_STREAK), so a thumb
-        // tapping through pages that creeps inward keeps turning them
-        const hot = performance.now() < streak.until ? streak.dir : 0;
-        const zl = hot < 0 ? TURN_ZONE_STREAK : TURN_ZONE;
-        const zr = hot > 0 ? TURN_ZONE_STREAK : TURN_ZONE;
-        const dir = x < zl ? -1 : x > 1 - zr ? 1 : 0;
-        if (dir) {
-          go(screen.current + dir);
-          streak = { dir, until: performance.now() + TURN_STREAK_MS };
-        } else {
+        // 2.4.1: the 2.4 zones that widened after a turn are gone (pranjal), back to a fixed 25%
+        if (x < TURN_ZONE) go(screen.current - 1);
+        else if (x > 1 - TURN_ZONE) go(screen.current + 1);
+        else {
           settle();
-          streak = { dir: 0, until: 0 };
           propsRef.current.onTap();
         }
       };
@@ -1143,8 +1163,11 @@ const SpreadReader = memo(
         }, 50);
       };
       const noSelect = (e: Event) => {
-        if (onGrip || mode === 'hold' || mode === 'shuttle') e.preventDefault();
+        if (onGrip || caught.current || mode === 'hold' || mode === 'shuttle') e.preventDefault();
       };
+      // 2.4.1: nor a callout from a press that caught a moving page
+      const noCaughtMenu = (e: Event) => caught.current && e.preventDefault();
+      el.addEventListener('contextmenu', noCaughtMenu);
       const noMenu = (e: Event) => e.preventDefault();
       grip?.addEventListener('touchstart', gripDown, { passive: true });
       // not passive, to keep the switch from sliding; the view has touch-action none, so no scroll waits on it
@@ -1162,6 +1185,8 @@ const SpreadReader = memo(
         window.removeEventListener('touchcancel', gripUp);
         document.removeEventListener('selectstart', noSelect);
         grip?.removeEventListener('contextmenu', noMenu);
+        el.removeEventListener('contextmenu', noCaughtMenu);
+        dropCatch();
         el.removeEventListener('gesturestart', noZoom);
         el.removeEventListener('pointerdown', down);
         el.removeEventListener('pointermove', move);
@@ -1179,7 +1204,9 @@ const SpreadReader = memo(
       const el = viewRef.current;
       if (!el) return;
       const down = (e: PointerEvent) => {
-        if (e.isPrimary && !gripRef.current?.contains(e.target as Node)) unhyphenateAt(el, e.clientX, e.clientY);
+        // 2.4.1: not on a moving page, where nothing is selected (`caught`, set by the earlier listener)
+        if (e.isPrimary && !caught.current && !gripRef.current?.contains(e.target as Node))
+          unhyphenateAt(el, e.clientX, e.clientY);
       };
       el.addEventListener('pointerdown', down, { passive: true });
       return () => el.removeEventListener('pointerdown', down);

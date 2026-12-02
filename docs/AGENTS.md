@@ -35,8 +35,9 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent | Area | Files | Branch | Since |
-| ----- | ---- | ----- | ------ | ----- |
+| Agent  | Area                                                          | Files                                                          | Branch             | Since      |
+| ------ | ------------------------------------------------------------- | -------------------------------------------------------------- | ------------------ | ---------- |
+| Bourne | PDF images keep true colour in every theme (Classic + Spread) | `src/features/reader/tint.ts`, `src/index.css`, Spread figures | `main` (4th-digit) | 2026-12-02 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -85,6 +86,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.2.7    | Bond   | Spread: no scrambled words after a book riffle (layout measured unscaled)    | live     |
 | 2.2.8    | Bond   | Haptics: hold and riffle ticks wherever the thumb lands on the folio         | live     |
 | 2.2.9    | Bond   | Spread text weight 340 in every theme (Dark's line breaks everywhere)        | live     |
+| 2.2.9.1  | Bourne | PDF images keep their true colours in every theme (Classic and Spread)       | reserved |
 
 ## Messages
 

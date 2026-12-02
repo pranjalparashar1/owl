@@ -93,7 +93,8 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.3      | Bourne | Haptic on every hold (Book card), Spread shows a page's screens as dots      | live     |
 | 2.4      | Bond   | Reading feel: velocity turns, intent zones, hanging punctuation, spot test   | live     |
 | 2.4.1    | Bourne | Spread: no Look up on a caught page, fixed tap zones, rapid taps never stall | live     |
-| 2.4.2    | Bourne | Reopening a book lands where you left it (PR)                                | reserved |
+| 2.4.2    | Bourne | Library scrolls from a cover without opening the book (no switch on covers)  | live     |
+| 2.4.3    | Bourne | Reopening a book lands where you left it (PR)                                | reserved |
 
 ## Messages
 

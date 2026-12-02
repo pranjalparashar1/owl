@@ -338,6 +338,15 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     that lands on a moving page (`caught`) can't select, call up a menu or unhyphenate a word, so
     no Look up from catching a page.
 
+45. **Never put a haptic switch where a scroll can start** (2.4.2, pranjal: scrolling the library
+    kept opening books). 2.3 put an invisible iOS switch over every book cover for the hold's tick.
+    WebKit's `CheckboxSwitch::handleTouchEvent` calls `setDefaultHandled()` on the touchstart, and
+    `EventHandler` counts a default-handled touch as swallowed (`defaultPrevented() ||
+defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns true unless the
+    thumb came back, and `CheckboxInputType` then dispatches a simulated click, which bubbled to the
+    Book card and opened the book. Only small controls and the folio (no scroll there anyway) keep
+    a switch. The Book card hold has no tick, as before 2.3; `lib/holdTick.ts` is gone.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

@@ -331,3 +331,24 @@ test('only the outer quarter of the page turns it; a tap a little further in sho
   await page.mouse.click(390 * 0.77, 420); // inside the quarter
   await expect.poll(screen).toBe(at + 1);
 });
+
+test('2.2.9.12: a word hyphenated across a page edge moves whole, so no paragraph runs over a page', async ({ page }) => {
+  // at 380 px the cut falls in "be-cause"; the letter after the hyphen also has a box for the hyphen
+  await page.setViewportSize({ width: 380, height: 664 });
+  await openInSpread(page, 'novel.pdf');
+  const got = await page.evaluate(() => {
+    const flow = document.querySelector<HTMLElement>('.sp-flow')!;
+    const h = flow.getBoundingClientRect();
+    const pitch = parseFloat(flow.style.columnWidth) + parseFloat(flow.style.columnGap);
+    const col = (r: DOMRect) => Math.floor((r.left - h.left + 1) / pitch);
+    const spans = [...flow.querySelectorAll('p')].filter((p) => {
+      const rs = [...p.getClientRects()].filter((r) => r.width > 0);
+      return rs.length && col(rs[0]) !== col(rs[rs.length - 1]);
+    }).length;
+    const cut = [...flow.querySelectorAll('p.sp-split')].some(
+      (p) => /\p{L}$/u.test(p.textContent!) && /^\p{L}/u.test(p.nextElementSibling?.textContent ?? ''),
+    );
+    return { spans, cut };
+  });
+  expect(got).toEqual({ spans: 0, cut: false });
+});

@@ -35,9 +35,8 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                                                                           | Files                                                                                          | Branch                         | Since      |
-| ------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------ | ---------- |
-| Bourne | Hold haptics (Book card long press), Spread folio leaves (screens of one page) | `LibraryView.tsx`, `lib/holdTick.ts`, `SpreadReader.tsx` (`furnish`, `place`), `src/index.css` | `claude/project-thread-mxx8ru` | 2026-12-02 |
+| Agent | Area | Files | Branch | Since |
+| ----- | ---- | ----- | ------ | ----- |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -184,6 +183,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                        | Version  | Date       |
 | ------ | --------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Hold haptics (Book card, `lib/holdTick.ts`), Spread leaf dots (`leaves`)    | 2.3.0    | 2026-12-02 |
 | Bourne | Scrubber plain (no chapter bands, fine scrub); Spread Scrubber switch       | 2.2.9.13 | 2026-12-02 |
 | Bourne | Update pill follows `reg.waiting` (`pwaUpdate.ts`), live in-session         | 2.2.9.11 | 2026-12-02 |
 | Bourne | PDF images keep true colours in every theme (`tintCanvas`, `pageImages.ts`) | 2.2.9.1  | 2026-12-02 |

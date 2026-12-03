@@ -36,6 +36,8 @@ const PdfReader = lazy(() => import('./PdfReader'));
 const SpreadReader = lazy(() => import('../features/spread/SpreadReader'));
 // Clip & Export (1.7) loads only when used: none of it is parsed during normal reading.
 const ClipMode = lazy(() => import('../features/clip/ClipMode'));
+// 2.4.5: Clip Mode in Spread (on the typeset words, not the PDF page)
+const ClipModeSpread = lazy(() => import('../features/clip/ClipModeSpread'));
 const ExportSheet = lazy(() => import('../features/clip/ExportSheet'));
 const ClipsSheet = lazy(() => import('../features/clip/ClipsSheet'));
 
@@ -154,7 +156,11 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
   /** One tap from a text selection: the Export sheet, with the selected lines already clipped. */
   const clipSelection = async () => {
-    const raw = pageHighlight.block ? pageHighlight.range.current : selectionRange();
+    const raw = spread
+      ? (await import('../features/clip/spreadText')).selectionClip(readerRef.current?.spreadClip)
+      : pageHighlight.block
+        ? pageHighlight.range.current
+        : selectionRange();
     clearTextSelection();
     clearPageHighlight();
     const doc = readerRef.current?.getDocument();
@@ -263,6 +269,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     textSize: TEXT_SIZES[settings.textSize],
     nativeScroll: !settings.scrubber,
     onRiffled,
+    clipping: !!clip,
   };
   // 2.2: Classic without the scrubber scrolls with the device's own scrolling; 2.2.9.13: Spread
   // without it has none, and nothing in its place (pranjal is watching how people navigate)
@@ -459,23 +466,21 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
           <div className="-mr-2 flex items-center">
             {/* 2.0.3: the one way in to Clip. With words selected (or a page highlighted) it clips
                 those; otherwise it opens Clip Mode. Pressing it mustn't collapse the selection. */}
-            {/* 2.1: Clip works on Classic's page layout; Spread gets it later */}
-            {!spread && (
-              <button
-                data-part="Clip button"
-                onPointerDown={(e) => e.preventDefault()}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() =>
-                  pageHighlight.block || document.getSelection()?.isCollapsed === false ? void clipSelection() : enterClip(null)
-                }
-                disabled={!location}
-                aria-label="Clip passage"
-                title="Clip"
-                className="flex h-11 w-9 items-center justify-center rounded-full text-tint active:opacity-50 disabled:opacity-40"
-              >
-                <ScissorsIcon size={21} />
-              </button>
-            )}
+            {/* 2.4.5: Spread too (ClipModeSpread) */}
+            <button
+              data-part="Clip button"
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() =>
+                pageHighlight.block || document.getSelection()?.isCollapsed === false ? void clipSelection() : enterClip(null)
+              }
+              disabled={!location}
+              aria-label="Clip passage"
+              title="Clip"
+              className="flex h-11 w-9 items-center justify-center rounded-full text-tint active:opacity-50 disabled:opacity-40"
+            >
+              <ScissorsIcon size={21} />
+            </button>
             <button
               data-part="Settings button"
               onClick={() => setSettingsOpen((o) => !o)}
@@ -590,7 +595,19 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         />
       )}
       <Suspense fallback={null}>
-        {clip && (
+        {clip && spread && (
+          <ClipModeSpread
+            reader={readerRef}
+            initial={clip.initial}
+            onCancel={() => setClip(null)}
+            onSave={saveClipRange}
+            onExport={(r) => {
+              setExportFrom('clip');
+              setExportRange(r);
+            }}
+          />
+        )}
+        {clip && !spread && (
           <ClipMode
             reader={readerRef}
             initial={clip.initial}

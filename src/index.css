@@ -717,6 +717,102 @@ body:has(.reader-shell) {
   top: -50px;
 }
 
+/* 2.4.5 Clip Mode in Spread: the clip painted on the words themselves, iOS-style handles on its
+   first and last word (a caret and a dot, the dot away from the text), and a chip at the screen's
+   edge for an end on another page */
+::highlight(owl-clip) {
+  background-color: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.sp-fig[data-clip] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.sp-view[data-clipping] {
+  -webkit-touch-callout: none;
+  background: var(--sp-table);
+}
+/* the page draws back a little, as in the riffle, so its last lines clear the Clip toolbar (a
+   Spread page can't scroll out from under it) and the mode reads at a glance */
+.sp-view[data-clipping] .sp-book {
+  transform-origin: 50% 4%;
+  transform: scale(0.93);
+  box-shadow: 0 12px 32px -6px rgb(0 0 0 / 0.35);
+}
+.spc-handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  will-change: transform;
+}
+.spc-caret {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: -1px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.spc-knob {
+  position: absolute;
+  left: -22px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  justify-content: center;
+  touch-action: none;
+  cursor: grab;
+}
+.spc-handle[data-handle='start'] .spc-knob {
+  top: -44px;
+  align-items: flex-end;
+}
+.spc-handle[data-handle='end'] .spc-knob {
+  top: 100%;
+  align-items: flex-start;
+}
+.spc-knob > i {
+  width: 12px;
+  height: 12px;
+  margin: -1px 0;
+  border-radius: 9999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--reader-bg);
+}
+/* in the page's top margin, out of the text */
+.spc-chip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 6px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-float);
+  outline: 1px solid var(--line);
+}
+.spc-chip[hidden] {
+  display: none;
+}
+.spc-chip[data-side='l'] {
+  left: calc(10px + env(safe-area-inset-left));
+}
+.spc-chip[data-side='l']::before {
+  content: '‹';
+}
+.spc-chip[data-side='r'] {
+  right: calc(10px + env(safe-area-inset-right));
+}
+.spc-chip[data-side='r']::after {
+  content: '›';
+}
+
 /* ---- Motion (1.8.2). iOS-like curves; only transform and opacity animate, so every
    animation runs on the compositor. */
 :root {

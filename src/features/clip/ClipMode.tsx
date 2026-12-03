@@ -26,7 +26,6 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
   const [range, setRange] = useState<ClipRange | null>(initial);
   const rangeRef = useRef(range);
   rangeRef.current = range;
-  const [saved, setSaved] = useState(false);
   const tintRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -252,51 +251,69 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
           {knob('end')}
         </div>
       </div>
-      <div
-        role="toolbar"
-        aria-label="Clip toolbar"
-        className="pb-safe fixed inset-x-0 bottom-0 z-[38] border-t border-line bg-chrome"
-      >
-        <div className="px-safe flex items-center gap-2 py-2.5">
-          <button
-            data-part="Clip toolbar"
-            type="button"
-            onClick={onCancel}
-            className="rounded-full px-3 py-2 text-[15px] active:bg-fill"
-          >
-            Cancel
-          </button>
-          <div className="min-w-0 flex-1 text-center">
-            <div className="text-[15px] font-semibold tabular-nums" data-testid="clip-span">
-              {range ? spanLabel(range) : '…'}
-            </div>
-          </div>
-          <button
-            data-part="Clip toolbar"
-            type="button"
-            disabled={!range || saved}
-            onClick={async () => {
-              if (!range) return;
-              await onSave(range);
-              setSaved(true);
-              window.setTimeout(() => setSaved(false), 1600);
-            }}
-            className="rounded-full px-3 py-2 text-[15px] font-medium active:bg-fill disabled:opacity-60"
-          >
-            {saved ? 'Saved' : 'Save'}
-          </button>
-          <button
-            data-part="Clip toolbar"
-            type="button"
-            disabled={!range}
-            onClick={() => range && onExport(range)}
-            className="rounded-full bg-cta px-4 py-2 text-[15px] font-semibold text-cta-fg disabled:opacity-50"
-          >
-            Export…
-          </button>
-        </div>
-      </div>
+      <ClipToolbar range={range} onCancel={onCancel} onSave={onSave} onExport={onExport} />
     </>
+  );
+}
+
+/** The bar at the bottom of Clip Mode (Classic and Spread): Cancel, the pages, Save, Export… */
+export function ClipToolbar({
+  range,
+  onCancel,
+  onSave,
+  onExport,
+}: {
+  range: ClipRange | null;
+  onCancel: () => void;
+  onSave: (range: ClipRange) => Promise<void>;
+  onExport: (range: ClipRange) => void;
+}) {
+  const [saved, setSaved] = useState(false);
+  return (
+    <div
+      role="toolbar"
+      aria-label="Clip toolbar"
+      className="pb-safe fixed inset-x-0 bottom-0 z-[38] border-t border-line bg-chrome"
+    >
+      <div className="px-safe flex items-center gap-2 py-2.5">
+        <button
+          data-part="Clip toolbar"
+          type="button"
+          onClick={onCancel}
+          className="rounded-full px-3 py-2 text-[15px] active:bg-fill"
+        >
+          Cancel
+        </button>
+        <div className="min-w-0 flex-1 text-center">
+          <div className="text-[15px] font-semibold tabular-nums" data-testid="clip-span">
+            {range ? spanLabel(range) : '…'}
+          </div>
+        </div>
+        <button
+          data-part="Clip toolbar"
+          type="button"
+          disabled={!range || saved}
+          onClick={async () => {
+            if (!range) return;
+            await onSave(range);
+            setSaved(true);
+            window.setTimeout(() => setSaved(false), 1600);
+          }}
+          className="rounded-full px-3 py-2 text-[15px] font-medium active:bg-fill disabled:opacity-60"
+        >
+          {saved ? 'Saved' : 'Save'}
+        </button>
+        <button
+          data-part="Clip toolbar"
+          type="button"
+          disabled={!range}
+          onClick={() => range && onExport(range)}
+          className="rounded-full bg-cta px-4 py-2 text-[15px] font-semibold text-cta-fg disabled:opacity-50"
+        >
+          Export…
+        </button>
+      </div>
+    </div>
   );
 }
 

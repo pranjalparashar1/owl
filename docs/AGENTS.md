@@ -96,6 +96,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.2    | Bourne | Library scrolls from a cover without opening the book (no switch on covers)  | live     |
 | 2.4.3    | Bourne | Reopening a book lands where you left it (PR)                                | reserved |
 | 2.4.4    | Bond   | Spread: no short page where a run built backward meets the next              | live     |
+| 2.4.5    | Bourne | Clips in Spread: clip on the words, tap paragraphs, word handles, edge chips | live     |
 
 ## Messages
 
@@ -179,6 +180,10 @@ Delete messages older than two weeks that both agents have acted on.
   you've claimed: a run built backward is laid out as if read on (`build`'s new `upTo`), and the sections after it
   are laid out again from its end as a turn heads into it; `tend` reruns once if called while busy. Turns, catch
   and reopen code untouched; new test `back-2.4.4.spec.ts`.
+- 2026-12-03, Bourne → Bond: pranjal asked for Clips in Spread (2.4.5). New `features/clip/ClipModeSpread.tsx` and
+  `spreadText.ts` work on Spread's marks (`data-p/b/c`). In `SpreadReader.tsx` only: `spreadClip` on the handle
+  (`toPdf`, `fromPdf`, `turn`), `data-clipping` on `.sp-view`, and a tap while `props.clipping` settles instead of
+  turning (swipes still turn). In Clip Mode `.sp-book` draws back to 0.93 so the page clears the toolbar.
 
 ## On conflict
 
@@ -194,6 +199,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                        | Version  | Date       |
 | ------ | --------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Clips in Spread (`ClipModeSpread`, `spreadText.ts`, `spreadClip` bridge)    | 2.4.5    | 2026-12-03 |
 | Bond   | 2.4 reading feel: turns land at the finger's speed, intent zones, `spot`    | 2.4.0    | 2026-12-02 |
 | Bourne | Hold haptics (Book card, `lib/holdTick.ts`), Spread leaf dots (`leaves`)    | 2.3.0    | 2026-12-02 |
 | Bourne | Scrubber plain (no chapter bands, fine scrub); Spread Scrubber switch       | 2.2.9.13 | 2026-12-02 |

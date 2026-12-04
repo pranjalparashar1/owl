@@ -36,10 +36,9 @@ const PdfReader = lazy(() => import('./PdfReader'));
 const SpreadReader = lazy(() => import('../features/spread/SpreadReader'));
 // Clip & Export (1.7) loads only when used: none of it is parsed during normal reading.
 const ClipMode = lazy(() => import('../features/clip/ClipMode'));
-// 2.4.5: Clip Mode in Spread (on the typeset words, not the PDF page)
-const ClipModeSpread = lazy(() => import('../features/clip/ClipModeSpread'));
 const ExportSheet = lazy(() => import('../features/clip/ExportSheet'));
 const ClipsSheet = lazy(() => import('../features/clip/ClipsSheet'));
+const noop = () => {};
 
 export default function ReaderShell({ book, settings, onSettings, onBack }: Props) {
   const [file, setFile] = useState<{ data: ArrayBuffer; name: string } | null>(null);
@@ -52,6 +51,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const [lookupReq, setLookupReq] = useState<LookupRequest | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const readerRef = useRef<ReaderHandle>(null);
+  /** 2.4.5.1: Classic's reader that Clip Mode runs on while reading in Spread */
+  const clipReaderRef = useRef<ReaderHandle>(null);
   const orientation = useOrientation();
   const selection = useTextSelection();
   const pageHighlight = usePageHighlight();
@@ -148,7 +149,15 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     const b = pointAt(last.bottom - 1);
     return a && b && comparePoints(a, b) <= 0 ? { start: a, end: b } : null;
   };
+  /** 2.4.5.1: in Spread, Clip Mode runs on the book's real PDF pages (Classic's reader, over the
+   * Spread pages, which stay as they were), opened where the Spread page is. */
+  const [clipAt, setClipAt] = useState<BookPoint | null>(null);
   const enterClip = (initial: ClipRange | null) => {
+    if (spread && !clip) {
+      const at = initial?.start ?? readerRef.current?.getPosition();
+      // a little above the spot, clear of the band behind the clock (as Clips sheet jumps do)
+      setClipAt(at ? { page: at.page, y: Math.max(0, at.y - 0.06) } : null);
+    }
     setSettingsOpen(false);
     setBarsOpen(false);
     setExportRange(null);
@@ -156,11 +165,16 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
   /** One tap from a text selection: the Export sheet, with the selected lines already clipped. */
   const clipSelection = async () => {
-    const raw = spread
-      ? (await import('../features/clip/spreadText')).selectionClip(readerRef.current?.spreadClip)
-      : pageHighlight.block
-        ? pageHighlight.range.current
-        : selectionRange();
+    if (spread) {
+      // 2.4.5.1: the selected words' PDF lines, to start Clip Mode on (seen and adjusted on the PDF page)
+      const raw = (await import('../features/clip/spreadText')).selectionClip(readerRef.current?.spreadClip);
+      clearTextSelection();
+      const doc = readerRef.current?.getDocument();
+      if (!raw || !doc) return enterClip(raw);
+      const { lineBounds } = await import('../features/clip/layout');
+      return enterClip(await lineBounds(doc, raw).catch(() => raw));
+    }
+    const raw = pageHighlight.block ? pageHighlight.range.current : selectionRange();
     clearTextSelection();
     clearPageHighlight();
     const doc = readerRef.current?.getDocument();
@@ -269,7 +283,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     textSize: TEXT_SIZES[settings.textSize],
     nativeScroll: !settings.scrubber,
     onRiffled,
-    clipping: !!clip,
   };
   // 2.2: Classic without the scrubber scrolls with the device's own scrolling; 2.2.9.13: Spread
   // without it has none, and nothing in its place (pranjal is watching how people navigate)
@@ -400,7 +413,22 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         <Suspense fallback={null}>
           {readerProps &&
             (spread ? (
-              <SpreadReader key="spread" ref={readerRef} {...readerProps} />
+              <>
+                <SpreadReader key="spread" ref={readerRef} {...readerProps} />
+                {clip && (
+                  <div className="absolute inset-0" style={{ background: 'var(--reader-bg)' }}>
+                    <PdfReader
+                      key="clip-pages"
+                      ref={clipReaderRef}
+                      {...readerProps}
+                      startAt={clipAt}
+                      onProgressChange={noop}
+                      onLocation={noop}
+                      onPageTurn={noop}
+                    />
+                  </div>
+                )}
+              </>
             ) : (
               <PdfReader key="classic" ref={readerRef} {...readerProps} />
             ))}
@@ -466,7 +494,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
           <div className="-mr-2 flex items-center">
             {/* 2.0.3: the one way in to Clip. With words selected (or a page highlighted) it clips
                 those; otherwise it opens Clip Mode. Pressing it mustn't collapse the selection. */}
-            {/* 2.4.5: Spread too (ClipModeSpread) */}
+            {/* 2.4.5.1: Spread too, on the PDF pages (clipAt) */}
             <button
               data-part="Clip button"
               onPointerDown={(e) => e.preventDefault()}
@@ -595,21 +623,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         />
       )}
       <Suspense fallback={null}>
-        {clip && spread && (
-          <ClipModeSpread
-            reader={readerRef}
-            initial={clip.initial}
-            onCancel={() => setClip(null)}
-            onSave={saveClipRange}
-            onExport={(r) => {
-              setExportFrom('clip');
-              setExportRange(r);
-            }}
-          />
-        )}
-        {clip && !spread && (
+        {clip && (
           <ClipMode
-            reader={readerRef}
+            reader={spread ? clipReaderRef : readerRef}
             initial={clip.initial}
             onCancel={() => setClip(null)}
             onSave={saveClipRange}

@@ -1117,8 +1117,6 @@ const SpreadReader = memo(
           clearTextSelection();
           return settle();
         }
-        // 2.4.5: in Clip Mode a tap picks a paragraph (ClipModeSpread); swipes still turn
-        if (propsRef.current.clipping) return settle();
         const x = e.clientX / Math.max(1, el.clientWidth);
         // 2.1.3.9: 30% -> 20% (taps meant for the bars turned pages); 2.1.3.11: 25%, 20% was too little.
         // 2.4.1: the 2.4 zones that widened after a turn are gone (pranjal), back to a fixed 25%
@@ -1362,26 +1360,16 @@ const SpreadReader = memo(
           if (!p) return null;
           return { page: p.page, y: yFromPos(flowsDone.current.get(p.page), p) };
         },
-        // 2.4.5: Clip Mode in Spread (features/clip/ClipModeSpread.tsx)
+        // 2.4.5.1: a Spread selection's place on the PDF page, to start Clip Mode there
         spreadClip: {
-          toPdf: (p) => {
-            const f = flowsDone.current.get(p.page);
-            const blk = f && !f.scanned ? f.blocks[p.b] : undefined;
-            if (blk?.k === 'fig' && p.c > 0) return { page: p.page, y: blk.y1 };
-            return { page: p.page, y: yFromPos(f, p) };
-          },
-          fromPdf: async (b) => {
-            const f = await getFlow(b.page);
-            return f ? posFromY(f, b.y) : { page: b.page, b: 0, c: 0 };
-          },
-          turn: (dir) => go(screen.current + dir),
+          toPdf: (p) => ({ page: p.page, y: yFromPos(flowsDone.current.get(p.page), p) }),
         },
       }),
-      [doc, getFlow, openAt, previewUrl, getPageText, outline, prepareTheme, go],
+      [doc, getFlow, openAt, previewUrl, getPageText, outline, prepareTheme],
     );
 
     return (
-      <div ref={viewRef} className="sp-view" data-busy={busy || undefined} data-clipping={props.clipping || undefined}>
+      <div ref={viewRef} className="sp-view" data-busy={busy || undefined}>
         <div ref={probeRef} className="safe-probe sp-probe" aria-hidden />
         <div className="sp-book">
           <div ref={trackRef} className="sp-track" />

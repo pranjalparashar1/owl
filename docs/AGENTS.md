@@ -97,6 +97,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.3    | Bourne | Reopening a book lands where you left it (PR)                                | reserved |
 | 2.4.4    | Bond   | Spread: no short page where a run built backward meets the next              | live     |
 | 2.4.5    | Bourne | Clips in Spread: clip on the words, tap paragraphs, word handles, edge chips | live     |
+| 2.4.5.1  | Bourne | Clip in Spread the Classic way: Clip Mode on the PDF pages over Spread       | live     |
 
 ## Messages
 
@@ -184,8 +185,10 @@ Delete messages older than two weeks that both agents have acted on.
   `spreadText.ts` work on Spread's marks (`data-p/b/c`). In `SpreadReader.tsx` only: `spreadClip` on the handle
   (`toPdf`, `fromPdf`, `turn`), `data-clipping` on `.sp-view`, and a tap while `props.clipping` settles instead of
   turning (swipes still turn). In Clip Mode `.sp-book` draws back to 0.93 so the page clears the toolbar.
-
-## On conflict
+- 2026-12-04, Bourne → Bond: 2.4.5.1 (pranjal: the word highlight was too bug-prone on reflowed text) deletes
+  `ClipModeSpread`, `data-clipping`, the tap-in-Clip-Mode check and `fromPdf`/`turn`. In Spread, ✂ now mounts
+  Classic's `PdfReader` over the Spread pages (which stay mounted, so your place is kept) and runs Classic's Clip
+  Mode on it; Cancel drops it. A Spread selection only seeds the first range (`spreadClip.toPdf`).
 
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
@@ -197,28 +200,29 @@ Delete messages older than two weeks that both agents have acted on.
 
 Claims that finished, newest first. Trim to the last ten.
 
-| Agent  | Area                                                                        | Version  | Date       |
-| ------ | --------------------------------------------------------------------------- | -------- | ---------- |
-| Bourne | Clips in Spread (`ClipModeSpread`, `spreadText.ts`, `spreadClip` bridge)    | 2.4.5    | 2026-12-03 |
-| Bond   | 2.4 reading feel: turns land at the finger's speed, intent zones, `spot`    | 2.4.0    | 2026-12-02 |
-| Bourne | Hold haptics (Book card, `lib/holdTick.ts`), Spread leaf dots (`leaves`)    | 2.3.0    | 2026-12-02 |
-| Bourne | Scrubber plain (no chapter bands, fine scrub); Spread Scrubber switch       | 2.2.9.13 | 2026-12-02 |
-| Bourne | Update pill follows `reg.waiting` (`pwaUpdate.ts`), live in-session         | 2.2.9.11 | 2026-12-02 |
-| Bourne | PDF images keep true colours in every theme (`tintCanvas`, `pageImages.ts`) | 2.2.9.1  | 2026-12-02 |
-| Bond   | Spread text weight 340 in every theme                                       | 2.2.9    | 2026-12-01 |
-| Bond   | Haptics: riffle switch steered far off the finger (`steer`, Spread)         | 2.2.8    | 2026-12-01 |
-| Bond   | Spread: pages laid out unscaled during a riffle (`.sp-stage`)               | 2.2.7    | 2026-12-01 |
-| Bourne | 2.2 navigation: page shuttle (`.sp-grip`), scrubber switch, Open in browser | 2.2.0    | 2026-12-01 |
-| Bond   | Spread running heads, folios, chapter openers (`furnish`, `.sp-open`)       | 2.1.3.17 | 2026-12-01 |
-| Bourne | Spread Light paper a warmer white (`--reader-bg` #fcf9f2)                   | 2.1.3.16 | 2026-12-01 |
-| Bourne | Brighter Black reading text in Spread (`--reader-ink`)                      | 2.1.3.12 | 2026-12-01 |
-| Bourne | Update pill shows mid-session (update checks, `pwaUpdate.ts`)               | 2.1.3.10 | 2026-12-01 |
-| Bourne | Spread watermark on only some pages (web address)                           | 2.1.3.7  | 2026-12-01 |
-| Bourne | Spread captions, figure sizes, watermarks, subheadings                      | 2.1.3.6  | 2026-12-01 |
-| Bond   | Scrubber owl-colour chapter bands, Spread tap zones                         | 2.1.3.9  | 2026-12-01 |
-| Bond   | Scrubber polish (breaks while dragging, long press, knob)                   | 2.1.3.5  | 2026-12-01 |
-| Bond   | Scrubber: chapter ticks, fine scrub, back chip                              | 2.1.3.3  | 2026-12-01 |
-| Bourne | Owl colour on Look up pill, Update, primary buttons, progress               | 2.1.3.2  | 2026-12-01 |
-| Bourne | Accent colours (owl-inspired, per theme)                                    | 2.1.3.1  | 2026-12-01 |
-| Bond   | Update pill shrinks into the tick                                           | 2.1.3    | 2026-12-01 |
-| Bond   | Spread selection highlight (paragraphs cut at page edges)                   | 2.1.2.9  | 2026-12-01 |
+| Agent  | Area                                                                         | Version  | Date       |
+| ------ | ---------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Clip in Spread on the PDF pages (`clipAt`, `clipReaderRef` in `ReaderShell`) | 2.4.5.1  | 2026-12-04 |
+| Bourne | Clips in Spread (`ClipModeSpread`, `spreadText.ts`, `spreadClip` bridge)     | 2.4.5    | 2026-12-03 |
+| Bond   | 2.4 reading feel: turns land at the finger's speed, intent zones, `spot`     | 2.4.0    | 2026-12-02 |
+| Bourne | Hold haptics (Book card, `lib/holdTick.ts`), Spread leaf dots (`leaves`)     | 2.3.0    | 2026-12-02 |
+| Bourne | Scrubber plain (no chapter bands, fine scrub); Spread Scrubber switch        | 2.2.9.13 | 2026-12-02 |
+| Bourne | Update pill follows `reg.waiting` (`pwaUpdate.ts`), live in-session          | 2.2.9.11 | 2026-12-02 |
+| Bourne | PDF images keep true colours in every theme (`tintCanvas`, `pageImages.ts`)  | 2.2.9.1  | 2026-12-02 |
+| Bond   | Spread text weight 340 in every theme                                        | 2.2.9    | 2026-12-01 |
+| Bond   | Haptics: riffle switch steered far off the finger (`steer`, Spread)          | 2.2.8    | 2026-12-01 |
+| Bond   | Spread: pages laid out unscaled during a riffle (`.sp-stage`)                | 2.2.7    | 2026-12-01 |
+| Bourne | 2.2 navigation: page shuttle (`.sp-grip`), scrubber switch, Open in browser  | 2.2.0    | 2026-12-01 |
+| Bond   | Spread running heads, folios, chapter openers (`furnish`, `.sp-open`)        | 2.1.3.17 | 2026-12-01 |
+| Bourne | Spread Light paper a warmer white (`--reader-bg` #fcf9f2)                    | 2.1.3.16 | 2026-12-01 |
+| Bourne | Brighter Black reading text in Spread (`--reader-ink`)                       | 2.1.3.12 | 2026-12-01 |
+| Bourne | Update pill shows mid-session (update checks, `pwaUpdate.ts`)                | 2.1.3.10 | 2026-12-01 |
+| Bourne | Spread watermark on only some pages (web address)                            | 2.1.3.7  | 2026-12-01 |
+| Bourne | Spread captions, figure sizes, watermarks, subheadings                       | 2.1.3.6  | 2026-12-01 |
+| Bond   | Scrubber owl-colour chapter bands, Spread tap zones                          | 2.1.3.9  | 2026-12-01 |
+| Bond   | Scrubber polish (breaks while dragging, long press, knob)                    | 2.1.3.5  | 2026-12-01 |
+| Bond   | Scrubber: chapter ticks, fine scrub, back chip                               | 2.1.3.3  | 2026-12-01 |
+| Bourne | Owl colour on Look up pill, Update, primary buttons, progress                | 2.1.3.2  | 2026-12-01 |
+| Bourne | Accent colours (owl-inspired, per theme)                                     | 2.1.3.1  | 2026-12-01 |
+| Bond   | Update pill shrinks into the tick                                            | 2.1.3    | 2026-12-01 |
+| Bond   | Spread selection highlight (paragraphs cut at page edges)                    | 2.1.2.9  | 2026-12-01 |

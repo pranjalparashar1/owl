@@ -86,6 +86,15 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
   const [highlights, setHighlights] = useState<ReadonlySet<number>>(new Set());
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
+  // 2.4.5.7 (pranjal: every tap made Owl flash): a redraw (highlight, colour, theme) takes a moment,
+  // and dimming the preview and the Share/Download buttons for it blinked the sheet on each tap. The
+  // busy look shows only when the wait is long enough to notice.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) return setSlow(false);
+    const t = window.setTimeout(() => setSlow(true), 400);
+    return () => window.clearTimeout(t);
+  }, [busy]);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -139,7 +148,17 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
             type: 'image/png',
           }),
       );
-      setResult({ format: 'image', files, urls: files.map((f) => URL.createObjectURL(f)), hits, sizes });
+      const urls = files.map((f) => URL.createObjectURL(f));
+      // decoded before it's shown, so the preview swaps in place instead of blanking (2.4.5.7)
+      await Promise.all(
+        urls.map((u) => {
+          const im = new Image();
+          im.src = u;
+          return im.decode().catch(() => {});
+        }),
+      );
+      if (!alive) return urls.forEach((u) => URL.revokeObjectURL(u));
+      setResult({ format: 'image', files, urls, hits, sizes });
     })()
       .catch((e) => {
         if (!alive) return;
@@ -377,12 +396,12 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
             )}
             {!error && slides.length > 0 && (
               <div
-                className={`flex snap-x snap-mandatory gap-2 overflow-x-auto ${slides.length > 1 ? 'p-2' : ''} ${busy ? 'opacity-70' : ''}`}
+                className={`flex snap-x snap-mandatory gap-2 overflow-x-auto ${slides.length > 1 ? 'p-2' : ''} ${slow ? 'opacity-70' : ''}`}
                 data-testid="slides"
               >
                 {slides.map((u, i) => (
                   <div
-                    key={u}
+                    key={i}
                     className={`relative shrink-0 snap-center overflow-y-auto ${slides.length > 1 ? 'w-[82%]' : 'w-full'} max-h-[46dvh]`}
                   >
                     <img
@@ -423,7 +442,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 data-part="Export actions"
                 onClick={copy}
                 disabled={busy || !result}
-                className="flex-1 rounded-xl bg-cta py-3 text-[15px] font-semibold text-cta-fg disabled:opacity-50"
+                className={`flex-1 rounded-xl bg-cta py-3 text-[15px] font-semibold text-cta-fg ${slow || !result ? 'opacity-50' : ''}`}
               >
                 {copied ? 'Copied' : 'Copy as Markdown'}
               </button>
@@ -433,7 +452,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 data-part="Export actions"
                 disabled={busy}
                 onClick={() => shareFile(files, `${book.title}, ${label}`)}
-                className="flex-1 rounded-xl bg-cta py-3 text-[15px] font-semibold text-cta-fg disabled:opacity-50"
+                className={`flex-1 rounded-xl bg-cta py-3 text-[15px] font-semibold text-cta-fg ${slow ? 'opacity-50' : ''}`}
               >
                 {files.length > 1 ? `Share ${files.length} images…` : 'Share…'}
               </button>
@@ -443,7 +462,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 data-part="Export actions"
                 onClick={downloadAll}
                 disabled={busy}
-                className={`flex-1 rounded-xl py-3 text-[15px] font-semibold disabled:opacity-50 ${share ? 'bg-fill' : 'bg-cta text-cta-fg'}`}
+                className={`flex-1 rounded-xl py-3 text-[15px] font-semibold ${slow ? 'opacity-50' : ''} ${share ? 'bg-fill' : 'bg-cta text-cta-fg'}`}
               >
                 Download all
               </button>
@@ -455,7 +474,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 aria-disabled={busy || !result}
                 className={`flex flex-1 items-center justify-center rounded-xl py-3 text-[15px] font-semibold ${
                   share || format === 'markdown' ? 'bg-fill' : 'bg-cta text-cta-fg'
-                } ${busy || !result ? 'pointer-events-none opacity-50' : ''}`}
+                } ${busy || !result ? 'pointer-events-none' : ''} ${slow || !result ? 'opacity-50' : ''}`}
               >
                 Download
               </a>

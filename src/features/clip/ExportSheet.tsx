@@ -1,6 +1,6 @@
 /**
  * Export studio for a clip: an image (the book's own pages, or an Editorial typeset card, in any
- * theme and aspect ratio, split into a carousel when it's too tall, with tapped sentences
+ * theme, with tapped sentences
  * highlighted), a cropped PDF, or Markdown. Loaded on demand; pdf-lib is imported only
  * when a PDF is actually made.
  */
@@ -11,13 +11,12 @@ import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import type { BookRecord, ClipRange, ReaderTheme } from '../../types';
 import { CloseIcon } from '../../components/icons';
 import {
-  contentWidth,
+  CONTENT_WIDTH,
   editorialContent,
   frames,
   originalContent,
   slideBlobs,
   type Content,
-  type Ratio,
   type Slide,
   type Style,
 } from './compose';
@@ -52,30 +51,22 @@ interface Result {
 const PREFS = 'owl.export.v1';
 interface Prefs {
   style: Style;
-  ratio: Ratio;
 }
 function loadPrefs(): Prefs {
-  const d: Prefs = { style: 'original', ratio: 'auto' };
+  const d: Prefs = { style: 'original' };
   try {
     const p = JSON.parse(localStorage.getItem(PREFS) ?? '{}');
     if (p.style === 'original' || p.style === 'editorial') d.style = p.style;
-    if (p.ratio === 'auto' || p.ratio === '4:5' || p.ratio === '9:16') d.ratio = p.ratio;
   } catch {
     /* storage unavailable */
   }
   return d;
 }
 
-const RATIOS: Array<[Ratio, string]> = [
-  ['auto', 'Auto'],
-  ['4:5', '4:5 Feed'],
-  ['9:16', '9:16 Story'],
-];
-
 export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust, onSave }: Props) {
   const [format, setFormat] = useState<Format>('image');
   const [prefs, setPrefs] = useState(loadPrefs);
-  const { style, ratio } = prefs;
+  const { style } = prefs;
   const setPref = (patch: Partial<Prefs>) =>
     setPrefs((p) => {
       const next = { ...p, ...patch };
@@ -106,7 +97,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
   }, [onClose]);
 
   // ---- image: the content is built once per style, theme and width (the slow part: rendering
-  // pages or setting type), then framed again for every ratio or highlight change.
+  // pages or setting type), then framed again for every highlight change.
   const built = useRef<{ key: string; content: Promise<Content> } | null>(null);
   useEffect(
     () => () => {
@@ -120,7 +111,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
     setBusy(true);
     setError(null);
     (async () => {
-      const width = contentWidth(ratio);
+      const width = CONTENT_WIDTH;
       const key = `${style}|${imgTheme}|${width}`;
       if (built.current?.key !== key) {
         // free the old bitmap once nothing is drawing from it (iOS counts canvas memory tightly)
@@ -133,7 +124,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
       }
       const content = await built.current.content;
       if (!alive) return;
-      const slides = frames(content, { ratio, footer: citationText(cite), highlights });
+      const slides = frames(content, { footer: citationText(cite), highlights });
       const hits = slides.map((sl) => sl.hits);
       const sizes = slides.map((sl) => ({ w: sl.canvas.width, h: sl.canvas.height }));
       const blobs = await slideBlobs(slides);
@@ -155,7 +146,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
     return () => {
       alive = false;
     };
-  }, [format, style, imgTheme, ratio, highlights, doc, range, cite, book.title, label]);
+  }, [format, style, imgTheme, highlights, doc, range, cite, book.title, label]);
   useEffect(() => setHighlights(new Set()), [style, range]);
 
   // ---- PDF and Markdown
@@ -340,20 +331,6 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                     className={seg(imgTheme === t)}
                   >
                     {themeName(t)}
-                  </button>
-                ))}
-              </div>
-              <div className="seg grid-cols-3" role="radiogroup" aria-label="Size">
-                {RATIOS.map(([id, name]) => (
-                  <button
-                    data-part="Export options"
-                    key={id}
-                    role="radio"
-                    aria-checked={ratio === id}
-                    onClick={() => setPref({ ratio: id })}
-                    className={seg(ratio === id)}
-                  >
-                    {name}
                   </button>
                 ))}
               </div>

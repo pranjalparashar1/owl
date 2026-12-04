@@ -3,25 +3,23 @@
  *
  * 1. Content: the passage as one tall bitmap the width of the text block, either the book's own
  *    pages stitched by the void-eater ("Original") or the passage re-set in serif type on a plain
- *    card ("Editorial"). Alongside it: where it may be split (paragraph and line breaks) and where
- *    each sentence sits, so a tapped sentence can be highlighted.
- * 2. Frames: that bitmap placed on one or more output images with even margins all round, a
- *    footer, and the chosen aspect ratio. A passage taller than one 4:5 or 9:16 frame is split at
- *    paragraph breaks into a carousel (at most MAX_SLIDES, so it fits one post on X).
+ *    card ("Editorial"). Alongside it: where each sentence sits, so a tapped sentence can be
+ *    highlighted.
+ * 2. Frame: that bitmap placed on one image as tall as the passage, with even margins all round
+ *    and a footer. (2.4.5.5, pranjal: the 4:5 Feed and 9:16 Story sizes and their carousels are
+ *    gone, to keep it simple.)
  *
- * Content is built once per style/theme/ratio; changing the ratio or the highlights only redraws
- * the frames. Every step is plain 2D canvas drawing (no ctx.filter, which iOS Safari lacks).
+ * Content is built once per style/theme; changing the highlights only redraws the frame. Every step is plain 2D canvas drawing (no ctx.filter, which iOS Safari lacks).
  */
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import { PAGE_BG, isInverted, tintCanvas } from '../../lib/tint';
 import { pageImageMatrices, toCanvasSpace } from '../../lib/pageImages';
 import type { ClipRange, ReaderTheme } from '../../types';
 import { blankFurniture, gapBetween, render, trimSlices, type Trim } from './image';
-import { ENDS_SENTENCE, LIST, boundaries, type Line, type PageLayout } from './layout';
+import { ENDS_SENTENCE, LIST, type Line, type PageLayout } from './layout';
 import type { Block } from './text';
 
 export type Style = 'original' | 'editorial';
-export type Ratio = 'auto' | '4:5' | '9:16';
 
 export interface Rect {
   x: number;
@@ -42,24 +40,16 @@ export interface Content {
   bg: string;
   theme: ReaderTheme;
   style: Style;
-  /** Where the content may be split, in content pixels: 2 = between paragraphs, 1 = between lines. */
-  breaks: Array<{ y: number; strength: 1 | 2 }>;
   sentences: Sentence[];
 }
 
-/** Output size per ratio: width, and height (0 = as tall as the passage). */
-export const FRAME: Record<Ratio, { w: number; h: number }> = {
-  auto: { w: 1600, h: 0 },
-  '4:5': { w: 1440, h: 1800 },
-  '9:16': { w: 1440, h: 2560 },
-};
-export const MAX_SLIDES = 4; // X takes four images per post
+/** Output width; the image is as tall as the passage. */
+const FRAME_W = 1600;
 const MARGIN = 0.08; // of the frame width, on every side
-const STORY_SAFE = 0.12; // of a 9:16 frame's height, top and bottom: Stories puts its own UI there
 const MAX_PIXELS = 12_000_000; // iOS caps a canvas at 16.7 MP; leave room for the frame canvases
 
-/** Width the content is built at for a ratio (the frame minus its side margins). */
-export const contentWidth = (ratio: Ratio) => Math.round(FRAME[ratio].w * (1 - MARGIN * 2));
+/** Width the content is built at (the frame minus its side margins). */
+export const CONTENT_WIDTH = Math.round(FRAME_W * (1 - MARGIN * 2));
 
 // ---------------------------------------------------------------- sentences
 
@@ -138,7 +128,6 @@ export async function originalContent(
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, out.width, out.height);
 
-  const breaks: Content['breaks'] = [];
   const placed: Array<{ line: Line; layout: PageLayout; page: number; map: (x: number, y: number) => [number, number] }> = [];
   let y = 0;
   for (let i = 0; i < trims.length; i++) {
@@ -173,21 +162,15 @@ export async function originalContent(
       if (b <= a) continue;
       ctx.drawImage(page, left * pw, a * ph, sw, (b - a) * ph, 0, map(0, a)[1], sw, (b - a) * ph);
     }
-    for (const h of cut) if (h.drop) breaks.push({ y: map(0, (h.top + h.bottom) / 2)[1], strength: 2 });
     page.width = 0;
     const sh = map(0, t.bottom)[1] - oy;
-    const b = boundaries(t.layout);
-    const para = new Set(b.paragraphs);
-    for (const v of b.lines) if (v > t.top && v < t.bottom) breaks.push({ y: map(0, v)[1], strength: para.has(v) ? 2 : 1 });
     for (const line of t.layout.lines) {
       const mid = (line.top + line.bottom) / 2;
       if (mid >= t.top && mid <= t.bottom) placed.push({ line, layout: t.layout, page: t.page, map });
     }
     y += sh;
     if (i < gapsPt.length) {
-      const g = gapsPt[i] * scale;
-      breaks.push({ y: y + g / 2, strength: g > t.layout.pitch * t.layout.height * scale * 0.9 ? 2 : 1 });
-      y += g;
+      y += gapsPt[i] * scale;
     }
   }
 
@@ -227,7 +210,7 @@ export async function originalContent(
       if (rects.length) sentences.push({ id: sentences.length, text: text.slice(a, b), rects });
     }
   }
-  return { canvas: out, bg, theme, style: 'original', breaks, sentences };
+  return { canvas: out, bg, theme, style: 'original', sentences };
 }
 
 // ---------------------------------------------------------------- Editorial
@@ -301,7 +284,6 @@ export function editorialContent(blocks: Block[], theme: ReaderTheme, width: num
     const body = Math.round(width * 0.042 * f);
     const lead = body * 1.52;
     const lines: LaidLine[] = [];
-    const breaks: Content['breaks'] = [];
     const sentences: Array<{ text: string }> = [];
     let y = 0;
     let prevKind: Block['kind'] | null = null;
@@ -317,7 +299,6 @@ export function editorialContent(blocks: Block[], theme: ReaderTheme, width: num
             : b.kind === 'item' && prevKind === 'item'
               ? body * 0.45
               : body * 0.9;
-        breaks.push({ y: y + gap / 2, strength: 2 });
         y += gap;
       }
       prevKind = b.kind;
@@ -349,7 +330,6 @@ export function editorialContent(blocks: Block[], theme: ReaderTheme, width: num
       let cur: LaidWord[] = [];
       let x = 0;
       const flush = () => {
-        if (lines.length > startLine) breaks.push({ y, strength: 1 });
         lines.push({ y: y + lh * 0.78, top: y + lh * 0.12, bottom: y + lh * 0.98, words: cur });
         y += lh;
         cur = [];
@@ -377,7 +357,7 @@ export function editorialContent(blocks: Block[], theme: ReaderTheme, width: num
         });
       }
     }
-    return { lines, breaks, sentences, height: Math.ceil(y + body * 0.3) };
+    return { lines, sentences, height: Math.ceil(y + body * 0.3) };
   };
 
   let l = lay(1);
@@ -409,7 +389,7 @@ export function editorialContent(blocks: Block[], theme: ReaderTheme, width: num
     }
   }
   const sentences: Sentence[] = l.sentences.map((s, id) => ({ id, text: s.text, rects: rects.get(id) ?? [] }));
-  return { canvas: out, bg, theme, style: 'editorial', breaks: l.breaks, sentences };
+  return { canvas: out, bg, theme, style: 'editorial', sentences };
 }
 
 // ---------------------------------------------------------------- frames
@@ -418,7 +398,6 @@ const FOOTER_RULE: Record<ReaderTheme, string> = { light: '#e7e2da', sepia: '#d9
 const FOOTER_INK: Record<ReaderTheme, string> = { light: '#78716c', sepia: '#7a6a50', dark: '#a8a29e', black: '#a3a3a3' };
 
 export interface FrameOptions {
-  ratio: Ratio;
   /** Attribution text for the footer. */
   footer: string;
   highlights: ReadonlySet<number>;
@@ -428,21 +407,6 @@ export interface Slide {
   canvas: HTMLCanvasElement;
   /** Sentence boxes on this slide, in its pixels, for tap-to-highlight. */
   hits: Array<{ id: number } & Rect>;
-}
-
-/** Where to cut the content into pages of at most `room` px, preferring paragraph breaks. */
-export function splitPoints(height: number, room: number, breaks: Content['breaks']): number[] {
-  const cuts = [0];
-  let pos = 0;
-  while (height - pos > room) {
-    const window = breaks.filter((b) => b.y > pos + room * 0.4 && b.y <= pos + room);
-    const para = window.filter((b) => b.strength === 2);
-    const pick = (para.length ? para : window).at(-1)?.y ?? pos + room;
-    cuts.push(pick);
-    pos = pick;
-  }
-  cuts.push(height);
-  return cuts;
 }
 
 function paintHighlight(ctx: CanvasRenderingContext2D, theme: ReaderTheme, r: Rect, pad: number) {
@@ -457,78 +421,44 @@ function paintHighlight(ctx: CanvasRenderingContext2D, theme: ReaderTheme, r: Re
   ctx.restore();
 }
 
-/** The content laid onto output images: even margins, footer, ratio, highlights, slide numbers. */
+/** The content laid onto the output image: even margins, footer, highlights. */
 export function frames(content: Content, opts: FrameOptions): Slide[] {
-  const { w: W, h: fixedH } = FRAME[opts.ratio];
+  const W = FRAME_W;
   const c = content.canvas;
   const m = Math.round(W * MARGIN);
   const fontPx = Math.round(W * 0.019);
   const footerH = Math.round(fontPx * 3);
-  const vm = opts.ratio === '9:16' ? Math.round(fixedH * STORY_SAFE) : m;
-  const room = fixedH ? fixedH - vm * 2 - footerH : Infinity;
-
-  // fit the width; for a carousel, shrink a little if that keeps it within MAX_SLIDES
-  let f = Math.min(1, (W - m * 2) / c.width);
-  let cuts = Number.isFinite(room) ? splitPoints(c.height, room / f, content.breaks) : [0, c.height];
-  while (cuts.length - 1 > MAX_SLIDES && f > 0.55) {
-    f *= 0.9;
-    cuts = splitPoints(c.height, room / f, content.breaks);
-  }
-  if (cuts.length - 1 > MAX_SLIDES) {
-    f = Math.min(f, (room * MAX_SLIDES) / c.height);
-    cuts = splitPoints(c.height, room / f, content.breaks);
-  }
-  const n = cuts.length - 1;
+  const f = Math.min(1, (W - m * 2) / c.width);
   const cw = c.width * f;
+  const sh = c.height * f;
   const x0 = (W - cw) / 2;
-  const slides: Slide[] = [];
-  for (let i = 0; i < n; i++) {
-    const a = cuts[i];
-    const b = cuts[i + 1];
-    const sh = (b - a) * f;
-    const H = fixedH || Math.round(sh + m * 2 + footerH);
-    const out = document.createElement('canvas');
-    out.width = W;
-    out.height = H;
-    const ctx = out.getContext('2d')!;
-    ctx.fillStyle = content.bg;
-    ctx.fillRect(0, 0, W, H);
-    // a single frame is centred in its space; a carousel's frames all start at the same height
-    const y0 = fixedH && n === 1 ? vm + (room - sh) / 2 : vm;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(c, 0, a, c.width, b - a, x0, y0, cw, sh);
-    const hits: Slide['hits'] = [];
-    for (const s of content.sentences) {
-      for (const r of s.rects) {
-        const mid = r.y + r.h / 2;
-        if (mid < a || mid >= b) continue;
-        const rr = { x: x0 + r.x * f, y: y0 + (r.y - a) * f, w: r.w * f, h: r.h * f };
-        hits.push({ id: s.id, ...rr });
-        if (opts.highlights.has(s.id)) paintHighlight(ctx, content.theme, rr, rr.h * 0.14);
-      }
+  const H = Math.round(sh + m * 2 + footerH);
+  const out = document.createElement('canvas');
+  out.width = W;
+  out.height = H;
+  const ctx = out.getContext('2d')!;
+  ctx.fillStyle = content.bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(c, 0, 0, c.width, c.height, x0, m, cw, sh);
+  const hits: Slide['hits'] = [];
+  for (const s of content.sentences) {
+    for (const r of s.rects) {
+      const rr = { x: x0 + r.x * f, y: m + r.y * f, w: r.w * f, h: r.h * f };
+      hits.push({ id: s.id, ...rr });
+      if (opts.highlights.has(s.id)) paintHighlight(ctx, content.theme, rr, rr.h * 0.14);
     }
-    const fy = H - (fixedH ? vm : m) - footerH + fontPx * 0.6;
-    const ink = FOOTER_INK[content.theme];
-    ctx.font = `${content.style === 'editorial' ? 'italic ' : ''}${fontPx}px ${SERIF}`;
-    ctx.textBaseline = 'middle';
-    const counter = n > 1 ? `${i + 1}/${n}` : '';
-    const counterW = counter ? ctx.measureText(counter).width + fontPx : 0;
-    ctx.fillStyle = FOOTER_RULE[content.theme];
-    ctx.fillRect(m, fy, W - m * 2, Math.max(1, Math.round(W / 1000)));
-    ctx.fillStyle = ink;
-    let text = opts.footer;
-    const maxW = W - m * 2 - counterW;
-    while (ctx.measureText(text).width > maxW && text.length > 8) text = `${text.slice(0, -2).trimEnd()}…`;
-    ctx.fillText(text, m, fy + footerH / 2);
-    if (counter) {
-      ctx.fillStyle = ink;
-      ctx.textAlign = 'right';
-      ctx.fillText(counter, W - m, fy + footerH / 2);
-      ctx.textAlign = 'left';
-    }
-    slides.push({ canvas: out, hits });
   }
-  return slides;
+  const fy = H - m - footerH + fontPx * 0.6;
+  ctx.font = `${content.style === 'editorial' ? 'italic ' : ''}${fontPx}px ${SERIF}`;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = FOOTER_RULE[content.theme];
+  ctx.fillRect(m, fy, W - m * 2, Math.max(1, Math.round(W / 1000)));
+  ctx.fillStyle = FOOTER_INK[content.theme];
+  let text = opts.footer;
+  while (ctx.measureText(text).width > W - m * 2 && text.length > 8) text = `${text.slice(0, -2).trimEnd()}…`;
+  ctx.fillText(text, m, fy + footerH / 2);
+  return [{ canvas: out, hits }];
 }
 
 export async function slideBlobs(slides: Slide[]): Promise<Blob[]> {

@@ -214,48 +214,6 @@ test('Editorial card: re-set serif text on paper; tap a sentence to highlight it
   await dump(img, 'editorial-black');
 });
 
-test('4:5 and 9:16 split a long clip into a carousel at paragraph breaks', async ({ page }) => {
-  await importChronicle(page);
-  await openChronicle(page);
-  await goToPage(page, 3);
-  await showReaderBars(page);
-  await page.getByRole('button', { name: 'Clip passage' }).click();
-  const bar = page.getByRole('toolbar', { name: 'Clip toolbar' });
-  await tapText(page, 3, 'Chapter Two');
-  await tapText(page, 7, 'Nvidia opened new offices'); // the curtain stretches across pages 3–7
-  await expect(bar.getByTestId('clip-span')).toHaveText('pp. 3–7');
-  await bar.getByRole('button', { name: 'Export…' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Export pp. 3–7' });
-  await sheet.getByRole('radio', { name: 'Original' }).click();
-  await sheet.getByRole('radio', { name: '4:5 Feed' }).click();
-  const first = sheet.getByRole('img', { name: /^Clip preview 1 of \d$/ });
-  await expect(first).toBeVisible({ timeout: 15_000 });
-  const n = Number(/of (\d)/.exec((await first.getAttribute('alt'))!)![1]);
-  expect(n).toBeGreaterThanOrEqual(2);
-  expect(n).toBeLessThanOrEqual(4);
-  for (let i = 1; i <= n; i++) {
-    const s = await inspect(sheet.getByRole('img', { name: `Clip preview ${i} of ${n}` }));
-    expect([s.w, s.h]).toEqual([1440, 1800]);
-    await dump(sheet.getByRole('img', { name: `Clip preview ${i} of ${n}` }), `feed-${i}`);
-  }
-  const downloads: Download[] = [];
-  page.on('download', (d) => downloads.push(d));
-  await sheet.getByRole('button', { name: 'Download all' }).click();
-  await expect.poll(() => downloads.length).toBe(n);
-  expect(downloads.map((d) => d.suggestedFilename())).toEqual(
-    Array.from({ length: n }, (_, i) => expect.stringMatching(new RegExp(`-${i + 1}\\.png$`))),
-  );
-
-  await sheet.getByRole('radio', { name: '9:16 Story' }).click();
-  const story = sheet.getByRole('img', { name: /^Clip preview 1 of \d$/ });
-  await expect.poll(async () => [(await inspect(story)).w, (await inspect(story)).h], { timeout: 15_000 }).toEqual([1440, 2560]);
-  await dump(story, 'story-1');
-  // the choice is remembered next time
-  await page.keyboard.press('Escape');
-  await bar.getByRole('button', { name: 'Export…' }).click();
-  await expect(sheet.getByRole('radio', { name: '9:16 Story' })).toHaveAttribute('aria-checked', 'true');
-});
-
 test('Clips vault: combine clips from far-apart pages into one Mini-PDF', async ({ page }) => {
   await importChronicle(page);
   await openChronicle(page);

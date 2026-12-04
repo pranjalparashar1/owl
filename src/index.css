@@ -725,7 +725,8 @@ body:has(.reader-shell) {
   background: var(--sp-table);
 }
 /* 2.4.5.4: in Spread the knobs are small and hang inside the band, in the page's side margins,
-   pointing in: ▼ on its first line at the left, ▲ on its last at the right. A ▲ above the band sat in
+   pointing in: on its first line at the left, on its last at the right (2.4.5.41: a two-way diagonal
+   resize arrow on each). A ▲ above the band sat in
    the strip iOS blurs under the status bar. Each still takes a 44 px touch. */
 .clip-in-spread .clip-knob {
   top: 3px;

@@ -8,7 +8,7 @@
  *
  * - Opens on the page on screen; a tap on a paragraph clips it, a tap on another (on this page or
  *   after a swipe) stretches the band to it, as in Classic.
- * - Drag ▼ or ▲: it snaps to the line under the finger. 2.4.5.4 (pranjal): the knobs are small and
+ * - Drag a knob: it snaps to the line under the finger. 2.4.5.4 (pranjal): the knobs are small and
  *   hang inside the band in the page's side margins, pointing in (the ▲ above the band sat in the
  *   top strip iOS blurs), and dragging to the page's edge no longer turns it: swipe to turn.
  * - An end on another page parks its knob at the page's edge with "p. N"; tap it to go there.
@@ -258,7 +258,21 @@ export default function ClipModeSpread({ reader, initial, onCancel, onExport, on
         onPointerUp={onUp(which)}
         onPointerCancel={onUp(which)}
       >
-        <span aria-hidden>{which === 'start' ? '▼' : '▲'}</span>
+        {/* 2.4.5.41 (pranjal): a two-way diagonal arrow, as on a window's resize corner (the knobs sit at
+            the band's top-left and bottom-right corners) */}
+        <svg
+          aria-hidden
+          width="14"
+          height="14"
+          viewBox="0 0 14 14"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3.5 3.5 10.5 10.5M3.5 8V3.5H8M10.5 6v4.5H6" />
+        </svg>
       </button>
       <span className="clip-tag" aria-hidden />
     </div>

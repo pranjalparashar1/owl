@@ -29,8 +29,8 @@ export interface SpreadPos {
   c: number;
 }
 export interface SpreadClipBridge {
-  /** A text block's top (first line) and foot (last line) on its PDF page, as page fractions. */
-  blockY(page: number, b: number): { y0: number; y1: number } | null;
+  /** 2.4.5.3: the top and foot (page fractions) of the PDF line holding character `c` of text block `b`. */
+  lineY(page: number, b: number, c: number): { y0: number; y1: number } | null;
   /** Turns one page (a clip knob held past the page's edge). */
   turn(dir: 1 | -1): void;
 }

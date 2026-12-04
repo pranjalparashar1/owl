@@ -1364,10 +1364,15 @@ const SpreadReader = memo(
         },
         // 2.4.5.2: Clip Mode in Spread (features/clip/ClipModeSpread.tsx)
         spreadClip: {
-          blockY: (page, b) => {
+          lineY: (page, b, c) => {
             const f = flowsDone.current.get(page);
             const blk = f && !f.scanned ? f.blocks[b] : undefined;
-            return blk ? { y0: blk.y0, y1: blk.y1 } : null;
+            if (!blk) return null;
+            const ln = blk.k !== 'fig' ? blk.ln : undefined;
+            if (!ln?.length) return { y0: blk.y0, y1: blk.y1 };
+            let i = 0;
+            while (i + 3 < ln.length && ln[i + 3] <= c) i += 3;
+            return { y0: ln[i + 1], y1: ln[i + 2] };
           },
           turn: (dir) => go(screen.current + dir),
         },

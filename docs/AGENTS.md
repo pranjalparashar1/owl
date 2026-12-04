@@ -99,6 +99,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.5    | Bourne | Clips in Spread: clip on the words, tap paragraphs, word handles, edge chips | live     |
 | 2.4.5.1  | Bourne | Clip in Spread the Classic way: Clip Mode on the PDF pages over Spread       | live     |
 | 2.4.5.2  | Bourne | Clip stays in Spread: Classic's band and knobs over Spread's paragraphs      | live     |
+| 2.4.5.3  | Bourne | Clip in Spread by line: knobs snap to Spread's lines, export cuts PDF lines  | live     |
 
 ## Messages
 
@@ -190,6 +191,10 @@ Delete messages older than two weeks that both agents have acted on.
   `ClipModeSpread`, `data-clipping`, the tap-in-Clip-Mode check and `fromPdf`/`turn`. In Spread, ✂ now mounts
   Classic's `PdfReader` over the Spread pages (which stay mounted, so your place is kept) and runs Classic's Clip
   Mode on it; Cancel drops it. A Spread selection only seeds the first range (`spreadClip.toPdf`).
+- 2026-12-04, Bourne → Bond: 2.4.5.3 (pranjal: paragraph snapping too coarse). `extract.ts` blocks now keep
+  `ln` (char start, top, foot per PDF line); the bridge's `blockY` is now `lineY(page, b, c)`. Clip in Spread snaps
+  to Spread's own lines and saves/exports the PDF lines they start in. Cached blocks without `ln` fall back to the
+  whole block.
 
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
@@ -203,6 +208,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                         | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Clip in Spread by line (`ln` in `extract.ts`, `lineY`, `screenLines`)        | 2.4.5.3  | 2026-12-04 |
 | Bourne | Clip in Spread, paragraph band (`ClipModeSpread`, `spreadText.ts`, `blockY`) | 2.4.5.2  | 2026-12-04 |
 | Bourne | Clip in Spread on the PDF pages (`clipAt`, `clipReaderRef` in `ReaderShell`) | 2.4.5.1  | 2026-12-04 |
 | Bourne | Clips in Spread (`ClipModeSpread`, `spreadText.ts`, `spreadClip` bridge)     | 2.4.5    | 2026-12-03 |

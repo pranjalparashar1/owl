@@ -45,6 +45,9 @@ export interface TextBlock {
   num?: 1;
   /** a short rule is drawn under it */
   rule?: 1;
+  /** 2.4.5.3: its PDF lines, three numbers each: the character (in the block's text) the line starts
+   * at, and its top and foot as page fractions. Clip Mode in Spread cuts whole PDF lines from them. */
+  ln?: number[];
 }
 export interface FigureBlock {
   k: 'fig';
@@ -865,7 +868,10 @@ function toBlock(
     if (last && last.i === i && last.b === b && last.sup === s) last.t += t;
     else runs.push({ t, ...(i && { i }), ...(b && { b }), ...(s && { sup: s }) });
   };
+  const rawLen = () => runs.reduce((n, r) => n + r.t.length, 0);
+  const starts: number[] = [];
   lines.forEach((l, li) => {
+    starts.push(rawLen());
     let prev: Frag | null = null;
     for (const f of l.frags) {
       const sup = f.size < l.size * 0.85 && l.base - f.base > l.size * 0.15;
@@ -887,6 +893,14 @@ function toBlock(
     }
   });
   if (runs.length) runs[runs.length - 1].t = runs[runs.length - 1].t.trimEnd();
+  // 2.4.5.3: each line's first character, counted as the text will be (soft hyphens dropped below)
+  const raw = runs.map((r) => r.t).join('');
+  const ln: number[] = [];
+  lines.forEach((l, li) => {
+    const at = starts[li];
+    const shy = (raw.slice(0, at).match(/\u00ad/g) ?? []).length;
+    ln.push(at - shy, Math.round((l.top / H) * 1e4) / 1e4, Math.round((l.bottom / H) * 1e4) / 1e4);
+  });
   for (const r of runs) r.t = r.t.replace(/\u00ad/g, '');
   const size = median(lines.map((l) => l.size));
   const rel = size / body;
@@ -903,6 +917,7 @@ function toBlock(
     y0: clamp01(first.top / H),
     y1: clamp01(last.bottom / H),
     rel: Math.round(rel * 100) / 100,
+    ln,
   };
   if (rel >= 1.12 || (bold && lines.length <= 2 && textAll.length < 90 && !TERMINAL.test(textAll))) {
     block.k = 'h';

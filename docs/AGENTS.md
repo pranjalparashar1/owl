@@ -102,6 +102,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.5.3  | Bourne | Clip in Spread by line: knobs snap to Spread's lines, export cuts PDF lines  | live     |
 | 2.4.5.4  | Bourne | Clip in Spread: small inward knobs inside the band, no edge-drag page turn   | live     |
 | 2.4.5.41 | Bourne | Clip in Spread knobs: two-way diagonal resize arrows                         | live     |
+| 2.4.5.42 | Bourne | Clip in Spread knobs: two-way vertical arrows                                | live     |
 
 ## Messages
 
@@ -213,6 +214,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                            | Version  | Date       |
 | ------ | ------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Clip in Spread vertical-arrow knobs (`ClipModeSpread` svg)                      | 2.4.5.42 | 2026-12-04 |
 | Bourne | Clip in Spread resize-arrow knobs (`ClipModeSpread` svg)                        | 2.4.5.41 | 2026-12-04 |
 | Bourne | Clip in Spread knobs inward, no edge turn (`ClipModeSpread`, `.clip-in-spread`) | 2.4.5.4  | 2026-12-04 |
 | Bourne | Clip in Spread by line (`ln` in `extract.ts`, `lineY`, `screenLines`)           | 2.4.5.3  | 2026-12-04 |

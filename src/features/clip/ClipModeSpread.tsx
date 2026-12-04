@@ -258,8 +258,7 @@ export default function ClipModeSpread({ reader, initial, onCancel, onExport, on
         onPointerUp={onUp(which)}
         onPointerCancel={onUp(which)}
       >
-        {/* 2.4.5.41 (pranjal): a two-way diagonal arrow, as on a window's resize corner (the knobs sit at
-            the band's top-left and bottom-right corners) */}
+        {/* 2.4.5.42 (pranjal): a two-way vertical arrow, the way a knob moves (2.4.5.41's was diagonal) */}
         <svg
           aria-hidden
           width="14"
@@ -271,7 +270,7 @@ export default function ClipModeSpread({ reader, initial, onCancel, onExport, on
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          <path d="M3.5 3.5 10.5 10.5M3.5 8V3.5H8M10.5 6v4.5H6" />
+          <path d="M7 2v10M4 4.8 7 2l3 2.8M4 9.2 7 12l3-2.8" />
         </svg>
       </button>
       <span className="clip-tag" aria-hidden />

@@ -724,18 +724,45 @@ body:has(.reader-shell) {
   -webkit-touch-callout: none;
   background: var(--sp-table);
 }
-/* an end on another page: its knob waits at the page's top or foot, "‹ p. 41" beside it */
+/* 2.4.5.4: in Spread the knobs are small and hang inside the band, in the page's side margins,
+   pointing in: ▼ on its first line at the left, ▲ on its last at the right. A ▲ above the band sat in
+   the strip iOS blurs under the status bar. Each still takes a 44 px touch. */
+.clip-in-spread .clip-knob {
+  top: 3px;
+  right: max(8px, env(safe-area-inset-right));
+  width: 26px;
+  height: 26px;
+  font-size: 9px;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 3px 10px -3px rgb(0 0 0 / 0.45);
+}
+.clip-in-spread .clip-knob::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+.clip-in-spread .clip-handle[data-handle='start'] .clip-knob {
+  top: 3px;
+  left: max(8px, env(safe-area-inset-left));
+}
+.clip-in-spread .clip-handle[data-handle='end'] .clip-knob {
+  top: -29px;
+}
+/* an end on another page: its knob waits at the page's top or foot, "p. 41" under or over it in the margin */
 .clip-in-spread .clip-tag {
   transform: none;
+  font-size: 10px;
+  padding: 1px 5px;
 }
 .clip-in-spread .clip-handle[data-handle='start'] .clip-tag {
-  top: -38px;
-  left: calc(max(14px, env(safe-area-inset-left)) + 54px);
+  top: 34px;
+  left: max(4px, env(safe-area-inset-left));
 }
 .clip-in-spread .clip-handle[data-handle='end'] .clip-tag {
-  top: 18px;
+  top: -60px;
   left: auto;
-  right: calc(max(14px, env(safe-area-inset-right)) + 54px);
+  right: max(4px, env(safe-area-inset-right));
 }
 .sp-view[data-clipping] .sp-book {
   transform-origin: 50% 4%;

@@ -1374,10 +1374,9 @@ const SpreadReader = memo(
             while (i + 3 < ln.length && ln[i + 3] <= c) i += 3;
             return { y0: ln[i + 1], y1: ln[i + 2] };
           },
-          turn: (dir) => go(screen.current + dir),
         },
       }),
-      [doc, getFlow, openAt, previewUrl, getPageText, outline, prepareTheme, go],
+      [doc, getFlow, openAt, previewUrl, getPageText, outline, prepareTheme],
     );
 
     return (

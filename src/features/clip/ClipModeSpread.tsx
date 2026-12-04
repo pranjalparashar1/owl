@@ -8,9 +8,10 @@
  *
  * - Opens on the page on screen; a tap on a paragraph clips it, a tap on another (on this page or
  *   after a swipe) stretches the band to it, as in Classic.
- * - Drag ▲ or ▼: it snaps to the line under the finger. Held past the top or foot of the page, it
- *   turns the page back or on, and takes in that page.
- * - An end on another page parks its knob at the page's edge with "‹ p. N"; tap it to go there.
+ * - Drag ▼ or ▲: it snaps to the line under the finger. 2.4.5.4 (pranjal): the knobs are small and
+ *   hang inside the band in the page's side margins, pointing in (the ▲ above the band sat in the
+ *   top strip iOS blurs), and dragging to the page's edge no longer turns it: swipe to turn.
+ * - An end on another page parks its knob at the page's edge with "p. N"; tap it to go there.
  * - Swipes still turn the page; taps never do while clipping.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -28,11 +29,6 @@ interface Props {
   onExport: (range: ClipRange) => void;
   onSave: (range: ClipRange) => Promise<void>;
 }
-
-/** A knob held this far past the page's top or foot turns the page after HOLD_MS, then every AGAIN_MS. */
-const PAST = 6;
-const HOLD_MS = 450;
-const AGAIN_MS = 800;
 
 const tooLong = (s: Span) => s.z.page - s.a.page >= MAX_CLIP_PAGES;
 
@@ -190,13 +186,8 @@ export default function ClipModeSpread({ reader, initial, onCancel, onExport, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ---- dragging a knob: paragraph by paragraph; held past the page's edge, the page turns
-  const turnTimer = useRef(0);
-  const stopTurning = () => {
-    window.clearTimeout(turnTimer.current);
-    turnTimer.current = 0;
-  };
-  useEffect(() => stopTurning, []);
+  // ---- dragging a knob: line by line on the page on screen (pages turn by swiping, as when reading;
+  // a knob dragged to the page's edge stops at its first or last line, it doesn't turn the page)
   const set = (which: 'start' | 'end', u: Span) => {
     const s = spanRef.current;
     if (!s) return;
@@ -220,27 +211,6 @@ export default function ClipModeSpread({ reader, initial, onCancel, onExport, on
   const follow = (which: 'start' | 'end', y: number) => {
     const l = lineAtY(y);
     if (l) set(which, l);
-    // past the page's top (start) or foot (end): turn after a moment, and take in that page
-    const col = visibleColumn()?.rect;
-    const dir = !col ? 0 : which === 'start' && y < col.top - PAST ? -1 : which === 'end' && y > col.bottom + PAST ? 1 : 0;
-    if (!dir) return stopTurning();
-    if (turnTimer.current) return;
-    const fire = (ms: number) => {
-      turnTimer.current = window.setTimeout(() => {
-        const d = drag.current;
-        const b = bridge();
-        if (!d || !b) return stopTurning();
-        b.turn(dir as 1 | -1);
-        window.setTimeout(() => {
-          const seen = lines().lines;
-          const u2 = dir < 0 ? seen[0] : seen[seen.length - 1];
-          // the page turned for this knob, so it takes the page in even if the finger has just lifted
-          if (u2) set(which, u2);
-        }, 420);
-        fire(AGAIN_MS);
-      }, ms);
-    };
-    fire(HOLD_MS);
   };
   const onDown = (which: 'start' | 'end') => (e: React.PointerEvent) => {
     e.preventDefault();
@@ -253,12 +223,11 @@ export default function ClipModeSpread({ reader, initial, onCancel, onExport, on
     if (!d) return;
     if (Math.abs(e.clientY - d.y) > 6) d.moved = true;
     if (!d.moved) return;
-    // the knob sits above (▲) or below (▼) its line: follow the line, not the knob
-    follow(d.which, e.clientY + (d.which === 'start' ? 30 : -30));
+    // the knob hangs just inside the band, on its first (start) or last (end) line
+    follow(d.which, e.clientY);
   };
   const onUp = (which: 'start' | 'end') => () => {
     const d = drag.current;
-    stopTurning();
     // a tap on a knob parked at the page's edge goes to its end of the clip
     const parked = (which === 'start' ? startRef : endRef).current?.dataset.off;
     if (d && !d.moved && parked) jump(which);
@@ -289,7 +258,7 @@ export default function ClipModeSpread({ reader, initial, onCancel, onExport, on
         onPointerUp={onUp(which)}
         onPointerCancel={onUp(which)}
       >
-        <span aria-hidden>{which === 'start' ? '▲' : '▼'}</span>
+        <span aria-hidden>{which === 'start' ? '▼' : '▲'}</span>
       </button>
       <span className="clip-tag" aria-hidden />
     </div>
@@ -309,12 +278,13 @@ export default function ClipModeSpread({ reader, initial, onCancel, onExport, on
   );
 }
 
-/** Puts a knob on its line's edge, or parks it at the page's top or foot with "‹ p. N". */
+/** Puts a knob on its line's edge, or parks it at the page's top or foot with "p. N". */
 function placeKnob(el: HTMLDivElement | null, at: { y: number } | { side: 'before' | 'after' }, col: DOMRect, page: number) {
   if (!el) return;
   const side = 'side' in at ? at.side : null;
   el.style.transform = `translateY(${side ? (side === 'before' ? col.top + 2 : col.bottom - 2) : (at as { y: number }).y}px)`;
   el.dataset.off = side ? (side === 'before' ? 'above' : 'below') : '';
   const tag = el.querySelector('.clip-tag');
-  if (tag) tag.textContent = side ? (side === 'before' ? `‹ p. ${page}` : `p. ${page} ›`) : '';
+  // just "p. N": it fits the page's side margin, beside no text (the knob's place says which way)
+  if (tag) tag.textContent = side ? `p. ${page}` : '';
 }

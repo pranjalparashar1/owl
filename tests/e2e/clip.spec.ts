@@ -28,11 +28,23 @@ async function clipAcrossPages(page: Page) {
   await goToPage(page, 5);
   await selectWord(page, 'breakthrough', 5);
   await clipSelected(page);
-  // one tap from a selection goes straight to Export; Adjust opens the handles on the same range
+  // one tap from a selection goes straight to Export; (x) closes it (2.4.5.81: no Adjust)
   const sheet = page.getByRole('dialog', { name: 'Export p. 5' });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole('button', { name: 'Adjust' }).click();
+  await sheet.getByRole('button', { name: 'Close export' }).click();
+  // Clip Mode from the bars, then a tap on the paragraph clips it
+  await showReaderBars(page);
+  await page.getByRole('button', { name: 'Clip passage' }).click();
   const bar = page.getByRole('toolbar', { name: 'Clip toolbar' });
+  await expect(bar).toBeVisible();
+  const at = await page.evaluate(() => {
+    const s = [...document.querySelectorAll('.pdf-page[data-page="5"] .textLayer span')].find((e) =>
+      e.textContent?.includes('breakthrough'),
+    )!;
+    const r = s.getBoundingClientRect();
+    return { x: r.left + 4, y: r.top + r.height / 2 };
+  });
+  await page.mouse.click(at.x, at.y);
   await expect(bar.getByTestId('clip-span')).toHaveText('p. 5');
   // Clip Mode always clips in the vertical layout, so p. 6 is right below p. 5
   await page.evaluate(() => {

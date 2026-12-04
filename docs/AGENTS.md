@@ -107,6 +107,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.5.6  | Bourne | Export: three owl highlight colours (gold, rufous, slate)                    | live     |
 | 2.4.5.7  | Bourne | Export sheet no longer blinks on each tap (busy look only after 400 ms)      | live     |
 | 2.4.5.8  | Bourne | Save moves into Export as 'Save to clips'; no ellipses on Export/Share       | live     |
+| 2.4.5.81 | Bourne | Export sheet: no Adjust button ((x) closes)                                  | live     |
 
 ## Messages
 
@@ -218,6 +219,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Adjust removed (`onAdjust` gone from `ExportSheet`)                                | 2.4.5.81 | 2026-12-04 |
 | Bourne | Save to clips in Export (`ClipToolbar` has no Save; `onSave` gone from Clip Modes) | 2.4.5.8  | 2026-12-04 |
 | Bourne | Export sheet flash (`slow` in `ExportSheet`, decode before swap)                   | 2.4.5.7  | 2026-12-04 |
 | Bourne | Export highlight colours (`MARKS` in `compose.ts`, `ExportSheet`)                  | 2.4.5.6  | 2026-12-04 |

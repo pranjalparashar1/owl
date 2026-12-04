@@ -23,7 +23,7 @@ import { cmp, join, screenLines, spanOfClip, toClip, unitOf, visibleColumn, with
 
 interface Props {
   reader: React.RefObject<ReaderHandle | null>;
-  /** Start from this range (PDF coordinates: Export's Adjust), or from the page on screen when null. */
+  /** Start from this range (PDF coordinates), or from the page on screen when null. */
   initial: ClipRange | null;
   onCancel: () => void;
   onExport: (range: ClipRange) => void;

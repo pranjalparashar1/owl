@@ -1,7 +1,7 @@
 {
   "name": "owlreader",
   "private": true,
-  "version": "2.4.5.8",
+  "version": "2.4.5.81",
   "type": "module",
   "scripts": {
     "dev": "vite",

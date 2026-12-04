@@ -35,7 +35,6 @@ interface Props {
   theme: ReaderTheme;
   onClose: () => void;
   /** Back to Clip Mode with this range, to move the handles. */
-  onAdjust?: () => void;
   /** Offered when the clip isn't saved yet (it came straight from a text selection). */
   onSave?: (range: ClipRange) => Promise<void>;
 }
@@ -67,7 +66,7 @@ function loadPrefs(): Prefs {
   return d;
 }
 
-export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust, onSave }: Props) {
+export default function ExportSheet({ book, range, doc, theme, onClose, onSave }: Props) {
   const [format, setFormat] = useState<Format>('image');
   const [prefs, setPrefs] = useState(loadPrefs);
   const { style, mark } = prefs;
@@ -273,15 +272,6 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
           <h2 id="export-title" className="min-w-0 flex-1 truncate text-[17px] font-semibold">
             Export {label}
           </h2>
-          {onAdjust && (
-            <button
-              data-part="Export header"
-              onClick={onAdjust}
-              className="rounded-full px-3 py-1.5 text-[14px] font-medium active:bg-fill"
-            >
-              Adjust
-            </button>
-          )}
           {onSave && (
             <button
               data-part="Export header"

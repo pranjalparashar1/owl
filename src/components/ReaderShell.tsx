@@ -63,7 +63,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   /** Clip Mode: null = reading; otherwise the range to start from (null = what's on screen). */
   const [clip, setClip] = useState<{ initial: ClipRange | null } | null>(null);
   const [exportRange, setExportRange] = useState<ClipRange | null>(null);
-  /** Where the Export sheet was opened from: its Adjust button goes back to (or into) Clip Mode. */
+  /** Where the Export sheet was opened from (a saved clip's sheet has no Save to clips). */
   const [exportFrom, setExportFrom] = useState<'clip' | 'selection' | 'clips'>('clip');
   const [clipsOpen, setClipsOpen] = useState(false);
 
@@ -642,7 +642,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             doc={readerRef.current.getDocument()!}
             theme={settings.theme}
             onClose={() => setExportRange(null)}
-            onAdjust={() => (clip && exportFrom === 'clip' ? setExportRange(null) : enterClip(exportRange))}
             onSave={exportFrom === 'clips' ? undefined : saveClipRange}
           />
         )}

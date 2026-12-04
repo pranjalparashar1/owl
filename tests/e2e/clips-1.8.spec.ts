@@ -51,7 +51,15 @@ async function tapText(page: Page, n: number, text: string) {
 /** Decodes a preview image and reports its size, a few pixels and its blank margins. */
 const inspect = (img: Locator) =>
   img.evaluate(async (el: HTMLImageElement) => {
-    await el.decode();
+    // the preview swaps its src in place while a redraw lands (2.4.5.7): a decode of the old one fails
+    for (let k = 0; k < 30; k++) {
+      try {
+        await el.decode();
+        break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
     const c = document.createElement('canvas');
     c.width = el.naturalWidth;
     c.height = el.naturalHeight;
@@ -195,7 +203,15 @@ test('Editorial card: re-set serif text on paper; tap a sentence to highlight it
   await expect
     .poll(() =>
       img.evaluate(async (el: HTMLImageElement) => {
-        await el.decode();
+        // the preview swaps its src in place while a redraw lands (2.4.5.7): a decode of the old one fails
+        for (let k = 0; k < 30; k++) {
+          try {
+            await el.decode();
+            break;
+          } catch {
+            await new Promise((r) => setTimeout(r, 100));
+          }
+        }
         const c = document.createElement('canvas');
         c.width = el.naturalWidth;
         c.height = el.naturalHeight;

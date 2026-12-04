@@ -27,12 +27,11 @@ interface Props {
   initial: ClipRange | null;
   onCancel: () => void;
   onExport: (range: ClipRange) => void;
-  onSave: (range: ClipRange) => Promise<void>;
 }
 
 const tooLong = (s: Span) => s.z.page - s.a.page >= MAX_CLIP_PAGES;
 
-export default function ClipModeSpread({ reader, initial, onCancel, onExport, onSave }: Props) {
+export default function ClipModeSpread({ reader, initial, onCancel, onExport }: Props) {
   const [span, setSpan] = useState<Span | null>(null);
   const spanRef = useRef(span);
   spanRef.current = span;
@@ -286,7 +285,7 @@ export default function ClipModeSpread({ reader, initial, onCancel, onExport, on
           {knob('end')}
         </div>
       </div>
-      <ClipToolbar range={span && toClip(span)} onCancel={onCancel} onSave={(r) => onSave(r)} onExport={(r) => onExport(r)} />
+      <ClipToolbar range={span && toClip(span)} onCancel={onCancel} onExport={(r) => onExport(r)} />
     </>
   );
 }

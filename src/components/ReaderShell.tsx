@@ -605,7 +605,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             reader={readerRef}
             initial={clip.initial}
             onCancel={() => setClip(null)}
-            onSave={saveClipRange}
             onExport={(r) => {
               setExportFrom('clip');
               setExportRange(r);
@@ -617,7 +616,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             reader={readerRef}
             initial={clip.initial}
             onCancel={() => setClip(null)}
-            onSave={saveClipRange}
             onExport={(r) => {
               setExportFrom('clip');
               setExportRange(r);
@@ -645,7 +643,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             theme={settings.theme}
             onClose={() => setExportRange(null)}
             onAdjust={() => (clip && exportFrom === 'clip' ? setExportRange(null) : enterClip(exportRange))}
-            onSave={exportFrom === 'clip' || exportFrom === 'clips' ? undefined : saveClipRange}
+            onSave={exportFrom === 'clips' ? undefined : saveClipRange}
           />
         )}
       </Suspense>

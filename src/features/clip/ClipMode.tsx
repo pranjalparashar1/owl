@@ -17,12 +17,11 @@ interface Props {
   initial: ClipRange | null;
   onCancel: () => void;
   onExport: (range: ClipRange) => void;
-  onSave: (range: ClipRange) => Promise<void>;
 }
 
 const EDGE = 64; // px from the scroller's edge where a dragged handle starts auto-scrolling
 
-export default function ClipMode({ reader, initial, onCancel, onExport, onSave }: Props) {
+export default function ClipMode({ reader, initial, onCancel, onExport }: Props) {
   const [range, setRange] = useState<ClipRange | null>(initial);
   const rangeRef = useRef(range);
   rangeRef.current = range;
@@ -251,24 +250,22 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
           {knob('end')}
         </div>
       </div>
-      <ClipToolbar range={range} onCancel={onCancel} onSave={onSave} onExport={onExport} />
+      <ClipToolbar range={range} onCancel={onCancel} onExport={onExport} />
     </>
   );
 }
 
-/** The bar at the bottom of Clip Mode (Classic and Spread): Cancel, the pages, Save, Export… */
+/** The bar at the bottom of Clip Mode (Classic and Spread): Cancel, the pages, Export. Saving is in
+ * the Export sheet ("Save to clips", 2.4.5.8). */
 export function ClipToolbar({
   range,
   onCancel,
-  onSave,
   onExport,
 }: {
   range: ClipRange | null;
   onCancel: () => void;
-  onSave: (range: ClipRange) => Promise<void>;
   onExport: (range: ClipRange) => void;
 }) {
-  const [saved, setSaved] = useState(false);
   return (
     <div
       role="toolbar"
@@ -292,25 +289,11 @@ export function ClipToolbar({
         <button
           data-part="Clip toolbar"
           type="button"
-          disabled={!range || saved}
-          onClick={async () => {
-            if (!range) return;
-            await onSave(range);
-            setSaved(true);
-            window.setTimeout(() => setSaved(false), 1600);
-          }}
-          className="rounded-full px-3 py-2 text-[15px] font-medium active:bg-fill disabled:opacity-60"
-        >
-          {saved ? 'Saved' : 'Save'}
-        </button>
-        <button
-          data-part="Clip toolbar"
-          type="button"
           disabled={!range}
           onClick={() => range && onExport(range)}
           className="rounded-full bg-cta px-4 py-2 text-[15px] font-semibold text-cta-fg disabled:opacity-50"
         >
-          Export…
+          Export
         </button>
       </div>
     </div>

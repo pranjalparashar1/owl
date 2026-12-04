@@ -99,8 +99,8 @@ test('a long selection offers Clip, straight to Export, and Save', async ({ page
   await expect(md).toContainText('3. Launch thousands of threads at once.');
   await expect(md).not.toContainText('Chapter Three');
   await expect(md).not.toContainText('breakthrough');
-  await sheet.getByRole('button', { name: 'Save' }).click();
-  await expect(sheet.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save to clips' }).click();
+  await expect(sheet.getByRole('button', { name: 'Saved to clips' })).toBeVisible();
   await page.keyboard.press('Escape');
   const p2 = await openSettings(page);
   await p2.getByRole('button', { name: 'Clips' }).click();
@@ -118,7 +118,7 @@ test('tap-to-snap: tapping a heading then a list item clips exactly those paragr
   await tapText(page, 5, 'Launch thousands');
   await expect(bar.getByTestId('clip-span')).toHaveText('p. 5');
   await expect(page.locator('footer[aria-hidden="false"]')).toHaveCount(0); // taps don't summon the chrome
-  await bar.getByRole('button', { name: 'Export…' }).click();
+  await bar.getByRole('button', { name: 'Export' }).click();
   const sheet = page.getByRole('dialog', { name: 'Export p. 5' });
   await sheet.getByRole('radio', { name: 'Markdown' }).click();
   const md = sheet.getByTestId('markdown-preview');
@@ -128,7 +128,7 @@ test('tap-to-snap: tapping a heading then a list item clips exactly those paragr
   // a tap inside a longer clip starts over from that paragraph
   await page.keyboard.press('Escape');
   await tapText(page, 5, 'CUDA was launched');
-  await bar.getByRole('button', { name: 'Export…' }).click();
+  await bar.getByRole('button', { name: 'Export' }).click();
   await sheet.getByRole('radio', { name: 'Markdown' }).click();
   await expect(md).toContainText('CUDA was launched');
   await expect(md).not.toContainText('Chapter Three');
@@ -177,7 +177,7 @@ test('Editorial card: re-set serif text on paper; tap a sentence to highlight it
   const sheet = page.getByRole('dialog', { name: 'Export p. 3' });
   await sheet.getByRole('radiogroup', { name: 'Image theme' }).getByRole('radio', { name: 'Light' }).click();
   await sheet.getByRole('radio', { name: 'Editorial' }).click();
-  await expect(sheet.getByRole('radio', { name: 'Light' })).toHaveText('Paper');
+  await expect(sheet.getByRole('radio', { name: 'Light', exact: true })).toHaveText('Paper');
   const img = sheet.getByRole('img', { name: 'Clip preview' });
   await expect.poll(async () => (await inspect(img)).bg, { timeout: 15_000 }).toEqual([0xf8, 0xf3, 0xea]);
   await dump(img, 'editorial-paper');
@@ -225,8 +225,8 @@ test('Clips vault: combine clips from far-apart pages into one Mini-PDF', async 
     await selectSpan(page, n, a, b);
     await clipSelected(page);
     const sheet = page.getByRole('dialog', { name: `Export p. ${n}` });
-    await sheet.getByRole('button', { name: 'Save' }).click();
-    await expect(sheet.getByRole('button', { name: 'Saved' })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Save to clips' }).click();
+    await expect(sheet.getByRole('button', { name: 'Saved to clips' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
   }

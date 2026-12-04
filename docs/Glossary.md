@@ -121,7 +121,7 @@ at the end).
 | Clip Mode        | The screen for marking a passage: tinted range, handles, toolbar | `ClipMode`; in Spread `ClipModeSpread` (2.4.5.2) |
 | Clip handles     | The two knobs at the start and end of the passage                | `.clip-handle`, `.clip-knob`                     |
 | Clip tint        | The colour over the clipped lines                                | `.clip-tint`, `.clip-tag`                        |
-| Clip toolbar     | The bar at the bottom of Clip Mode (Cancel, Save, Export…)       | "Clip toolbar" in `ClipMode`                     |
+| Clip toolbar     | The bar at the bottom of Clip Mode (Cancel, the pages, Export)   | "Clip toolbar" in `ClipMode`                     |
 | Export sheet     | Turns a clip into an image, PDF or Markdown                      | `ExportSheet` (`features/clip/ExportSheet.tsx`)  |
 | Export options   | Format, Style, Image theme, highlight colour (2.4.5.6)           | the segmented controls in `ExportSheet`          |
 | Export header    | Adjust, Save and × at the top of the export sheet                | in `ExportSheet`                                 |

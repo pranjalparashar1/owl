@@ -292,7 +292,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
               }}
               className="rounded-full px-3 py-1.5 text-[14px] font-medium active:bg-fill disabled:opacity-60"
             >
-              {saved ? 'Saved' : 'Save'}
+              {saved ? 'Saved to clips' : 'Save to clips'}
             </button>
           )}
           <button data-part="Export header" onClick={onClose} className="rounded-full bg-fill p-2" aria-label="Close export">
@@ -454,7 +454,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                 onClick={() => shareFile(files, `${book.title}, ${label}`)}
                 className={`flex-1 rounded-xl bg-cta py-3 text-[15px] font-semibold text-cta-fg ${slow ? 'opacity-50' : ''}`}
               >
-                {files.length > 1 ? `Share ${files.length} images…` : 'Share…'}
+                {files.length > 1 ? `Share ${files.length} images` : 'Share'}
               </button>
             )}
             {files.length > 1 ? (

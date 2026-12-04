@@ -64,7 +64,7 @@ test('clip across a page break, then export image, PDFs and Markdown', async ({ 
   const bar = await clipAcrossPages(page);
   expect(await loaded(page, PDF_LIB)).toBe(false); // clipping alone never loads pdf-lib
 
-  await bar.getByRole('button', { name: 'Export…' }).click();
+  await bar.getByRole('button', { name: 'Export' }).click();
   const sheet = page.getByRole('dialog', { name: 'Export pp. 5–6' });
 
   // ---- image: the empty space between the pages is gone
@@ -155,7 +155,7 @@ test('Markdown keeps headings and numbered lists', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(knob.x + 22, top, { steps: 8 });
   await page.mouse.up();
-  await bar.getByRole('button', { name: 'Export…' }).click();
+  await bar.getByRole('button', { name: 'Export' }).click();
   const sheet = page.getByRole('dialog', { name: /^Export / });
   await sheet.getByRole('radio', { name: 'Markdown' }).click();
   const md = sheet.getByTestId('markdown-preview');
@@ -168,8 +168,11 @@ test('save a clip, find it under Clips, jump to it, delete it; deleting the book
   await importChronicle(page);
   await openChronicle(page);
   const bar = await clipAcrossPages(page);
-  await bar.getByRole('button', { name: 'Save' }).click();
-  await expect(bar.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await bar.getByRole('button', { name: 'Export' }).click();
+  const saveSheet = page.getByRole('dialog', { name: /^Export/ });
+  await saveSheet.getByRole('button', { name: 'Save to clips' }).click();
+  await expect(saveSheet.getByRole('button', { name: 'Saved to clips' })).toBeVisible();
+  await saveSheet.getByRole('button', { name: 'Close export' }).click();
   await bar.getByRole('button', { name: 'Cancel' }).click();
   await expect(bar).toBeHidden();
   await goToPage(page, 10);
@@ -185,8 +188,11 @@ test('save a clip, find it under Clips, jump to it, delete it; deleting the book
 
   // save a second one, delete the first from the list
   const bar2 = await clipAcrossPages(page);
-  await bar2.getByRole('button', { name: 'Save' }).click();
-  await expect(bar2.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await bar2.getByRole('button', { name: 'Export' }).click();
+  const saveSheet2 = page.getByRole('dialog', { name: /^Export/ });
+  await saveSheet2.getByRole('button', { name: 'Save to clips' }).click();
+  await expect(saveSheet2.getByRole('button', { name: 'Saved to clips' })).toBeVisible();
+  await saveSheet2.getByRole('button', { name: 'Close export' }).click();
   await bar2.getByRole('button', { name: 'Cancel' }).click();
   const panel2 = await openSettings(page);
   await panel2.getByRole('button', { name: 'Clips' }).click();

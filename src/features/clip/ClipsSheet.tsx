@@ -192,7 +192,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
                     onClick={() => shareFile(dossier.file, `${book.title}: ${picked.length} clips`)}
                     className="flex-1 rounded-xl bg-cta py-3 text-[15px] font-semibold text-cta-fg"
                   >
-                    Share…
+                    Share
                   </button>
                 )}
                 <a

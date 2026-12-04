@@ -104,6 +104,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.5.41 | Bourne | Clip in Spread knobs: two-way diagonal resize arrows                         | live     |
 | 2.4.5.42 | Bourne | Clip in Spread knobs: two-way vertical arrows                                | live     |
 | 2.4.5.5  | Bourne | Export: no 4:5 Feed / 9:16 Story sizes, one image as tall as the passage     | live     |
+| 2.4.5.6  | Bourne | Export: three owl highlight colours (gold, rufous, slate)                    | live     |
 
 ## Messages
 
@@ -215,6 +216,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                            | Version  | Date       |
 | ------ | ------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Export highlight colours (`MARKS` in `compose.ts`, `ExportSheet`)               | 2.4.5.6  | 2026-12-04 |
 | Bourne | Export sizes removed (`compose.ts` frames, `ExportSheet` Size row)              | 2.4.5.5  | 2026-12-04 |
 | Bourne | Clip in Spread vertical-arrow knobs (`ClipModeSpread` svg)                      | 2.4.5.42 | 2026-12-04 |
 | Bourne | Clip in Spread resize-arrow knobs (`ClipModeSpread` svg)                        | 2.4.5.41 | 2026-12-04 |

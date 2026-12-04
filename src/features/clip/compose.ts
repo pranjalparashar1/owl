@@ -401,6 +401,7 @@ export interface FrameOptions {
   /** Attribution text for the footer. */
   footer: string;
   highlights: ReadonlySet<number>;
+  mark: Mark;
 }
 
 export interface Slide {
@@ -409,11 +410,21 @@ export interface Slide {
   hits: Array<{ id: number } & Rect>;
 }
 
-function paintHighlight(ctx: CanvasRenderingContext2D, theme: ReaderTheme, r: Rect, pad: number) {
+/** 2.4.5.6 (pranjal): three owl highlight colours. Gold, the eye of a snowy or eagle owl; rufous, a
+ * tawny owl's plumage; slate, the blue-grey of a great grey owl (no owl is truly blue). Light pages
+ * multiply the tint in, dark ones screen it. */
+export type Mark = 'gold' | 'rufous' | 'slate';
+export const MARKS: Record<Mark, { name: string; light: string; dark: string }> = {
+  gold: { name: 'Gold', light: '#ffdf86', dark: 'rgb(255 176 64 / 0.34)' },
+  rufous: { name: 'Rufous', light: '#f8c5a4', dark: 'rgb(240 118 70 / 0.36)' },
+  slate: { name: 'Slate', light: '#b6cdf0', dark: 'rgb(104 156 228 / 0.42)' },
+};
+
+function paintHighlight(ctx: CanvasRenderingContext2D, theme: ReaderTheme, r: Rect, pad: number, mark: Mark) {
   const dark = isInverted(theme);
   ctx.save();
   ctx.globalCompositeOperation = dark ? 'screen' : 'multiply';
-  ctx.fillStyle = dark ? 'rgb(255 176 64 / 0.34)' : '#ffdf86';
+  ctx.fillStyle = dark ? MARKS[mark].dark : MARKS[mark].light;
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(r.x - pad, r.y - pad * 0.4, r.w + pad * 2, r.h + pad * 0.8, pad);
   else ctx.rect(r.x - pad, r.y - pad * 0.4, r.w + pad * 2, r.h + pad * 0.8); // iOS before 16
@@ -446,7 +457,7 @@ export function frames(content: Content, opts: FrameOptions): Slide[] {
     for (const r of s.rects) {
       const rr = { x: x0 + r.x * f, y: m + r.y * f, w: r.w * f, h: r.h * f };
       hits.push({ id: s.id, ...rr });
-      if (opts.highlights.has(s.id)) paintHighlight(ctx, content.theme, rr, rr.h * 0.14);
+      if (opts.highlights.has(s.id)) paintHighlight(ctx, content.theme, rr, rr.h * 0.14, opts.mark);
     }
   }
   const fy = H - m - footerH + fontPx * 0.6;

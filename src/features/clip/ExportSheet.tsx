@@ -16,7 +16,9 @@ import {
   frames,
   originalContent,
   slideBlobs,
+  MARKS,
   type Content,
+  type Mark,
   type Slide,
   type Style,
 } from './compose';
@@ -51,12 +53,14 @@ interface Result {
 const PREFS = 'owl.export.v1';
 interface Prefs {
   style: Style;
+  mark: Mark;
 }
 function loadPrefs(): Prefs {
-  const d: Prefs = { style: 'original' };
+  const d: Prefs = { style: 'original', mark: 'gold' };
   try {
     const p = JSON.parse(localStorage.getItem(PREFS) ?? '{}');
     if (p.style === 'original' || p.style === 'editorial') d.style = p.style;
+    if (p.mark in MARKS) d.mark = p.mark;
   } catch {
     /* storage unavailable */
   }
@@ -66,7 +70,7 @@ function loadPrefs(): Prefs {
 export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust, onSave }: Props) {
   const [format, setFormat] = useState<Format>('image');
   const [prefs, setPrefs] = useState(loadPrefs);
-  const { style } = prefs;
+  const { style, mark } = prefs;
   const setPref = (patch: Partial<Prefs>) =>
     setPrefs((p) => {
       const next = { ...p, ...patch };
@@ -124,7 +128,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
       }
       const content = await built.current.content;
       if (!alive) return;
-      const slides = frames(content, { footer: citationText(cite), highlights });
+      const slides = frames(content, { footer: citationText(cite), highlights, mark });
       const hits = slides.map((sl) => sl.hits);
       const sizes = slides.map((sl) => ({ w: sl.canvas.width, h: sl.canvas.height }));
       const blobs = await slideBlobs(slides);
@@ -146,7 +150,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
     return () => {
       alive = false;
     };
-  }, [format, style, imgTheme, highlights, doc, range, cite, book.title, label]);
+  }, [format, style, imgTheme, highlights, mark, doc, range, cite, book.title, label]);
   useEffect(() => setHighlights(new Set()), [style, range]);
 
   // ---- PDF and Markdown
@@ -334,9 +338,33 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onAdjust
                   </button>
                 ))}
               </div>
-              <p className="px-1 text-[13px] text-muted">
-                {highlights.size ? `${highlights.size} highlighted` : 'Tap a sentence to highlight'}
-              </p>
+              <div className="flex items-center justify-between gap-3 px-1">
+                <p className="text-[13px] text-muted">
+                  {highlights.size ? `${highlights.size} highlighted` : 'Tap a sentence to highlight'}
+                </p>
+                <div className="flex gap-1" role="radiogroup" aria-label="Highlight colour">
+                  {(Object.keys(MARKS) as Mark[]).map((m) => (
+                    <button
+                      data-part="Export options"
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={mark === m}
+                      aria-label={`${MARKS[m].name} highlight`}
+                      onClick={() => setPref({ mark: m })}
+                      className="grid h-9 w-9 place-items-center rounded-full"
+                    >
+                      <span
+                        className="block h-6 w-6 rounded-full"
+                        style={{
+                          background: MARKS[m].light,
+                          boxShadow: mark === m ? '0 0 0 2px var(--surface), 0 0 0 4px var(--fg)' : 'inset 0 0 0 1px var(--line)',
+                        }}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 

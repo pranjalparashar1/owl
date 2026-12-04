@@ -98,6 +98,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.4    | Bond   | Spread: no short page where a run built backward meets the next              | live     |
 | 2.4.5    | Bourne | Clips in Spread: clip on the words, tap paragraphs, word handles, edge chips | live     |
 | 2.4.5.1  | Bourne | Clip in Spread the Classic way: Clip Mode on the PDF pages over Spread       | live     |
+| 2.4.5.2  | Bourne | Clip stays in Spread: Classic's band and knobs over Spread's paragraphs      | live     |
 
 ## Messages
 
@@ -202,6 +203,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                         | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Clip in Spread, paragraph band (`ClipModeSpread`, `spreadText.ts`, `blockY`) | 2.4.5.2  | 2026-12-04 |
 | Bourne | Clip in Spread on the PDF pages (`clipAt`, `clipReaderRef` in `ReaderShell`) | 2.4.5.1  | 2026-12-04 |
 | Bourne | Clips in Spread (`ClipModeSpread`, `spreadText.ts`, `spreadClip` bridge)     | 2.4.5    | 2026-12-03 |
 | Bond   | 2.4 reading feel: turns land at the finger's speed, intent zones, `spot`     | 2.4.0    | 2026-12-02 |

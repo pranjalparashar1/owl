@@ -18,7 +18,7 @@ export interface ReaderHandle {
   /** 2.1: where the reader is (the page at the top of the screen and how far down it), so a
    * switch between Classic and Spread lands on the same spot. */
   getPosition(): BookPoint | null;
-  /** 2.4.5.1, Spread only: a selection's place on the PDF page, for Clip Mode. */
+  /** 2.4.5.2, Spread only: what Clip Mode needs from the typeset book. */
   spreadClip?: SpreadClipBridge;
 }
 
@@ -29,8 +29,10 @@ export interface SpreadPos {
   c: number;
 }
 export interface SpreadClipBridge {
-  /** The place as Classic's page + fraction down it. */
-  toPdf(p: SpreadPos): BookPoint;
+  /** A text block's top (first line) and foot (last line) on its PDF page, as page fractions. */
+  blockY(page: number, b: number): { y0: number; y1: number } | null;
+  /** Turns one page (a clip knob held past the page's edge). */
+  turn(dir: 1 | -1): void;
 }
 
 export interface OutlineItem {
@@ -62,4 +64,6 @@ export interface ReaderProps {
   nativeScroll?: boolean;
   /** 2.2.1, Spread: a riffle landed somewhere else, so the back chip can return to `from`. */
   onRiffled?: (fromLabel: number, from: BookPoint, toLabel: number) => void;
+  /** 2.4.5.2, Spread: Clip Mode is open, so a tap picks a paragraph instead of turning (swipes still turn). */
+  clipping?: boolean;
 }

@@ -61,14 +61,12 @@ export default function ClipMode({ reader, initial, onCancel, onExport, onSave }
     let tries = 0;
     const init = async () => {
       const sc = scroller();
-      // 2.4.5.1: from Spread, the pages are still opening: wait for them
-      const ready = !!sc && !!document.querySelector('.pdf-page canvas') && !!reader.current;
-      if (initial && ready) {
+      if (initial) {
         reader.current?.goToPage(initial.start.page, Math.max(0, initial.start.y - 0.08));
         return;
       }
-      if (!ready) {
-        if (tries++ < 300) raf = requestAnimationFrame(init);
+      if (!sc || !document.querySelector('.pdf-page canvas')) {
+        if (tries++ < 120) raf = requestAnimationFrame(init);
         return;
       }
       const r = sc.getBoundingClientRect();

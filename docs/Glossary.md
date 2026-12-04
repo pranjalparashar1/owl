@@ -116,21 +116,21 @@ at the end).
 
 ## Clips
 
-| Plain name       | What it is                                                       | In code                                                  |
-| ---------------- | ---------------------------------------------------------------- | -------------------------------------------------------- |
-| Clip Mode        | The screen for marking a passage: tinted range, handles, toolbar | `ClipMode`; in Spread it runs on the PDF pages (2.4.5.1) |
-| Clip handles     | The two knobs at the start and end of the passage                | `.clip-handle`, `.clip-knob`                             |
-| Clip tint        | The colour over the clipped lines                                | `.clip-tint`, `.clip-tag`                                |
-| Clip toolbar     | The bar at the bottom of Clip Mode (Cancel, Save, Export…)       | "Clip toolbar" in `ClipMode`                             |
-| Export sheet     | Turns a clip into an image, PDF or Markdown                      | `ExportSheet` (`features/clip/ExportSheet.tsx`)          |
-| Export options   | Format, Size, Style, Image theme                                 | the segmented controls in `ExportSheet`                  |
-| Export header    | Adjust, Save and × at the top of the export sheet                | in `ExportSheet`                                         |
-| Export preview   | The picture of the clip as it will export; tap to see it larger  | "Clip preview" in `ExportSheet`                          |
-| Export actions   | Copy, Share and Download at the bottom of the export sheet       | in `ExportSheet`                                         |
-| Clips sheet      | Your saved clips for this book                                   | `ClipsSheet` (`features/clip/ClipsSheet.tsx`)            |
-| Clips header     | Select and × at the top of the Clips sheet                       | in `ClipsSheet`                                          |
-| Clip row         | One saved clip: go to it, Export, delete (or pick it in Select)  | `clips.map` rows in `ClipsSheet`                         |
-| Mini-PDF actions | Combine, Share and Download for picked clips                     | `combine`, `dossier` in `ClipsSheet`                     |
+| Plain name       | What it is                                                       | In code                                          |
+| ---------------- | ---------------------------------------------------------------- | ------------------------------------------------ |
+| Clip Mode        | The screen for marking a passage: tinted range, handles, toolbar | `ClipMode`; in Spread `ClipModeSpread` (2.4.5.2) |
+| Clip handles     | The two knobs at the start and end of the passage                | `.clip-handle`, `.clip-knob`                     |
+| Clip tint        | The colour over the clipped lines                                | `.clip-tint`, `.clip-tag`                        |
+| Clip toolbar     | The bar at the bottom of Clip Mode (Cancel, Save, Export…)       | "Clip toolbar" in `ClipMode`                     |
+| Export sheet     | Turns a clip into an image, PDF or Markdown                      | `ExportSheet` (`features/clip/ExportSheet.tsx`)  |
+| Export options   | Format, Size, Style, Image theme                                 | the segmented controls in `ExportSheet`          |
+| Export header    | Adjust, Save and × at the top of the export sheet                | in `ExportSheet`                                 |
+| Export preview   | The picture of the clip as it will export; tap to see it larger  | "Clip preview" in `ExportSheet`                  |
+| Export actions   | Copy, Share and Download at the bottom of the export sheet       | in `ExportSheet`                                 |
+| Clips sheet      | Your saved clips for this book                                   | `ClipsSheet` (`features/clip/ClipsSheet.tsx`)    |
+| Clips header     | Select and × at the top of the Clips sheet                       | in `ClipsSheet`                                  |
+| Clip row         | One saved clip: go to it, Export, delete (or pick it in Select)  | `clips.map` rows in `ClipsSheet`                 |
+| Mini-PDF actions | Combine, Share and Download for picked clips                     | `combine`, `dossier` in `ClipsSheet`             |
 
 ## Developer mode (2.1.2)
 

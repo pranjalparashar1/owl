@@ -1117,6 +1117,8 @@ const SpreadReader = memo(
           clearTextSelection();
           return settle();
         }
+        // 2.4.5.2: in Clip Mode a tap picks a paragraph (ClipModeSpread); swipes still turn
+        if (propsRef.current.clipping) return settle();
         const x = e.clientX / Math.max(1, el.clientWidth);
         // 2.1.3.9: 30% -> 20% (taps meant for the bars turned pages); 2.1.3.11: 25%, 20% was too little.
         // 2.4.1: the 2.4 zones that widened after a turn are gone (pranjal), back to a fixed 25%
@@ -1360,16 +1362,21 @@ const SpreadReader = memo(
           if (!p) return null;
           return { page: p.page, y: yFromPos(flowsDone.current.get(p.page), p) };
         },
-        // 2.4.5.1: a Spread selection's place on the PDF page, to start Clip Mode there
+        // 2.4.5.2: Clip Mode in Spread (features/clip/ClipModeSpread.tsx)
         spreadClip: {
-          toPdf: (p) => ({ page: p.page, y: yFromPos(flowsDone.current.get(p.page), p) }),
+          blockY: (page, b) => {
+            const f = flowsDone.current.get(page);
+            const blk = f && !f.scanned ? f.blocks[b] : undefined;
+            return blk ? { y0: blk.y0, y1: blk.y1 } : null;
+          },
+          turn: (dir) => go(screen.current + dir),
         },
       }),
-      [doc, getFlow, openAt, previewUrl, getPageText, outline, prepareTheme],
+      [doc, getFlow, openAt, previewUrl, getPageText, outline, prepareTheme, go],
     );
 
     return (
-      <div ref={viewRef} className="sp-view" data-busy={busy || undefined}>
+      <div ref={viewRef} className="sp-view" data-busy={busy || undefined} data-clipping={props.clipping || undefined}>
         <div ref={probeRef} className="safe-probe sp-probe" aria-hidden />
         <div className="sp-book">
           <div ref={trackRef} className="sp-track" />

@@ -717,6 +717,32 @@ body:has(.reader-shell) {
   top: -50px;
 }
 
+/* 2.4.5.2 Clip Mode in Spread: the page draws back onto the table, as in the riffle, so its last
+   lines and the ▼ knob under them clear the Clip toolbar (a Spread page can't scroll out from under
+   it), and the mode reads at a glance. Classic's band and knobs (above) are drawn over it. */
+.sp-view[data-clipping] {
+  -webkit-touch-callout: none;
+  background: var(--sp-table);
+}
+/* an end on another page: its knob waits at the page's top or foot, "‹ p. 41" beside it */
+.clip-in-spread .clip-tag {
+  transform: none;
+}
+.clip-in-spread .clip-handle[data-handle='start'] .clip-tag {
+  top: -38px;
+  left: calc(max(14px, env(safe-area-inset-left)) + 54px);
+}
+.clip-in-spread .clip-handle[data-handle='end'] .clip-tag {
+  top: 18px;
+  left: auto;
+  right: calc(max(14px, env(safe-area-inset-right)) + 54px);
+}
+.sp-view[data-clipping] .sp-book {
+  transform-origin: 50% 4%;
+  transform: scale(0.88);
+  box-shadow: 0 12px 32px -6px rgb(0 0 0 / 0.35);
+}
+
 /* ---- Motion (1.8.2). iOS-like curves; only transform and opacity animate, so every
    animation runs on the compositor. */
 :root {

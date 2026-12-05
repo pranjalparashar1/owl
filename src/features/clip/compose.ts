@@ -216,7 +216,7 @@ export async function originalContent(
 // ---------------------------------------------------------------- Editorial
 
 export const CARD_BG: Record<ReaderTheme, string> = {
-  light: '#f8f3ea', // warm paper
+  light: '#fbf8f2', // warm paper; 2.5.4.1 (pranjal): halfway to Spread's Light paper #fefcf9
   sepia: '#efe2c6',
   dark: '#1c1b1a',
   black: '#000000',

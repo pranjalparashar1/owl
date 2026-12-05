@@ -113,7 +113,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.5.2    | Bourne | Spread: hold the left or right edge to riffle back or forward                 | reverted |
 | 2.5.3    | Bourne | Spread reopens on the page it was left on, even if the exact spot isn't found | live     |
 | 2.5.4    | Bourne | Export highlights: each its own colour, tap to recolour/remove, merged bands  | live     |
-| 2.5.4.1  | Bourne | Export Editorial Paper halfway to Spread's Light paper (#fbf8f2)             | reserved |
+| 2.5.4.1  | Bourne | Export Editorial Paper halfway to Spread's Light paper (#fbf8f2)             | live     |
 
 ## Messages
 
@@ -240,6 +240,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Export Editorial Paper lighter (`CARD_BG.light` #fbf8f2 in `compose.ts`)           | 2.5.4.1  | 2026-12-05 |
 | Bourne | Export highlights per colour (`bands` in `compose.ts`, `advances` in `layout.ts`)   | 2.5.4    | 2026-12-05 |
 | Bourne | Reopen on the saved page (`pageColumns` clamps `openAt`'s column)                  | 2.5.3    | 2026-12-05 |
 | Bourne | Edge hold riffles (reverted by pranjal; main is 2.5.1 code again)                  | 2.5.2    | 2026-12-05 |

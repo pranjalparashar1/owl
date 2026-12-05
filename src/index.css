@@ -1507,3 +1507,219 @@ html.owl-scanning * {
 .sp-grip .hx {
   touch-action: none;
 }
+
+/* 2.7 Storage sheet: one bar split by kind. The accent and its tints (Design.md), the rest in ink. */
+.storage-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--fill);
+}
+.storage-bar > i {
+  display: block;
+  height: 100%;
+}
+:is(.storage-bar > i, .storage-dot)[data-kind='books'] {
+  background: var(--accent);
+}
+:is(.storage-bar > i, .storage-dot)[data-kind='pictures'] {
+  background: color-mix(in srgb, var(--accent) 58%, transparent);
+}
+:is(.storage-bar > i, .storage-dot)[data-kind='lookups'] {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+:is(.storage-bar > i, .storage-dot)[data-kind='other'] {
+  background: var(--fill-strong);
+}
+.storage-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+}
+.storage-book {
+  height: 3px;
+  border-radius: 1.5px;
+  background: var(--fill);
+  overflow: hidden;
+}
+.storage-book > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* 2.7 Shelf view: small covers standing on a ledge, one ledge per row */
+.library-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding-top: 4px;
+}
+.shelf-row {
+  display: grid;
+  align-items: end;
+  padding: 0 4px;
+  position: relative;
+  z-index: 1;
+  margin-bottom: -3px; /* the covers stand on the ledge's top, not in front of it */
+}
+.shelf-book {
+  box-shadow:
+    0 1px 1px rgb(0 0 0 / 0.1),
+    3px -1px 8px -4px rgb(0 0 0 / 0.3);
+}
+.shelf-ledge {
+  height: 11px;
+  border-radius: 2px;
+  background: linear-gradient(var(--fill) 0 4px, var(--fill-strong) 4px);
+  box-shadow: 0 9px 12px -9px rgb(0 0 0 / 0.4);
+}
+
+/* 2.7 Gallery (Spread): pinch the page and the book's pages hang on a wall, framed, each with a
+   plaque; a chapter's pages under its title. The wall is the riffle's table colour, a shade off
+   the page, so paper reads as hung on it in every theme. */
+.gallery {
+  --wall: color-mix(in srgb, var(--reader-ink) 9%, var(--reader-bg));
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: var(--wall);
+  color: var(--reader-ink);
+  opacity: 0;
+  transition: opacity 0.26s var(--ease-ios);
+  outline: none;
+}
+.gallery[data-shown] {
+  opacity: 1;
+}
+.gallery[data-leaving] {
+  transition: opacity 0.3s ease-in 0.12s;
+}
+.gallery-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) * 1.45 + 6px) max(12px, env(safe-area-inset-right)) 6px
+    max(20px, env(safe-area-inset-left));
+  background: var(--wall);
+}
+.gallery-wall {
+  padding: 4px max(20px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 40px) max(20px, env(safe-area-inset-left));
+  will-change: transform;
+}
+.gallery-room + .gallery-room {
+  margin-top: 34px;
+}
+/* wall text: the chapter's title, as a room's title is set beside its pictures */
+.gallery-room-title {
+  margin: 0 0 14px;
+  font-family: var(--font-book);
+  font-size: 15px;
+  line-height: 20px;
+  font-style: italic;
+  font-weight: 400;
+  color: color-mix(in srgb, var(--reader-ink) 72%, transparent);
+}
+.gallery-hang {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 20px 18px;
+}
+.gallery-piece {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  -webkit-tap-highlight-color: transparent;
+}
+.gallery-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--frame-aspect, 0.667);
+  overflow: hidden;
+  background: var(--reader-bg);
+  /* hung: a hairline edge and a soft shadow cast down the wall */
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--reader-ink) 12%, transparent),
+    0 2px 3px rgb(0 0 0 / 0.12),
+    0 10px 18px -8px rgb(0 0 0 / 0.35);
+  transition: transform 0.18s var(--ease-ios);
+}
+.gallery-piece:active .gallery-frame {
+  transform: scale(0.96);
+}
+.gallery-frame > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* the page you were on: the owl colour round its frame and on its plaque */
+.gallery-piece[aria-current] .gallery-frame {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 10px 18px -8px rgb(0 0 0 / 0.35);
+}
+.gallery-plaque {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--reader-ink) 60%, transparent);
+}
+.gallery-piece[aria-current] .gallery-plaque {
+  color: var(--accent);
+  font-weight: 600;
+}
+.gallery-mini {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 360px;
+  height: 540px;
+  padding: 34px 30px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--book-face, var(--font-book));
+  font-size: 19px;
+  line-height: 1.5;
+  text-align: justify;
+  color: var(--reader-ink);
+  transform: scale(var(--mini-k, 0.28));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.gallery-mini-h {
+  font-weight: 600;
+  font-size: 1.2em;
+  text-align: left;
+  margin: 0.6em 0 0.2em;
+}
+.gallery-mini-c {
+  text-align: center;
+}
+.gallery-mini-fig {
+  flex: none;
+  height: 140px;
+  background: color-mix(in srgb, var(--reader-ink) 12%, transparent);
+}
+/* 2.7: the page drawn back onto the table under two fingers (the table is the riffle's) */
+.sp-view[data-pinch] {
+  background: var(--sp-table);
+}
+.sp-view[data-pinch] .sp-book {
+  box-shadow: 0 12px 32px -6px rgb(0 0 0 / 0.35);
+}

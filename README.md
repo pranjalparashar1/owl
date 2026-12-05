@@ -30,6 +30,8 @@ Every part's name (plain and in code) is in [docs/Glossary.md](docs/Glossary.md)
 | Area                                                                                                                 | Where                                                                 |
 | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Library (import, covers, progress, delete via ⋯ or long-press)                                                       | `src/components/LibraryView.tsx`, `src/services/importBook.ts`        |
+| Library views (2.7: Expanded, Shelf, List); Storage sheet (space by kind and by book, clears pictures and lookups)   | `LibraryView.tsx`, `StorageSheet.tsx`, `storageReport` (`libraryDb`)  |
+| Spread gallery (2.7): pinch the page closed and the book's pages hang on a wall; tap one to go there                 | `src/features/spread/Gallery.tsx`, the pinch in `SpreadReader.tsx`    |
 | Reader chrome (scrubber, centre-tap toggle) and the settings menu (theme, zoom %, Clips)                             | `src/components/ReaderShell.tsx`, `SettingsPanel.tsx`                 |
 | Crash screen (Reload / Back to Library)                                                                              | `src/components/ErrorBoundary.tsx`                                    |
 | PDF engine (one vertical scroll, virtualized pages, pinch/button zoom, scanned-page banner)                          | `src/components/PdfReader.tsx`                                        |

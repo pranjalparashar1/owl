@@ -8,12 +8,14 @@
  *
  * Turning (Kiron's feel): tap the outer quarter of either side (2.1.3.11), or swipe; the page follows the
  * finger (one transform per frame) and lands on Kiron's slide curve. The middle shows the
- * reader bars. No pinch (2.1.1.1): the stepper sets the text size.
+ * reader bars. No pinch for text size (2.1.1.1): the stepper sets it. 2.7: pinching closed draws
+ * the page back and opens the gallery, the book's pages on a wall (Gallery.tsx).
  *
  * Text comes from the render workers (extract.ts), so building a page never stalls the main
  * thread on pdf.js; figures and scans are crops drawn there with the theme baked in.
  */
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Suspense, forwardRef, lazy, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { pdfjs, type PDFDocumentProxy } from '../../lib/pdfjs';
 import { RenderPool, bitmapCanvas } from '../../lib/renderPool';
 import { tintCanvas } from '../../lib/tint';
@@ -32,6 +34,7 @@ import type { PageFlow, TextBlock } from './extract';
 import { flowOf } from './flowPage';
 import type { EpubBook } from '../epub/epub';
 import { addPage, setBookWords, type BookWords } from './vocab';
+import type { GalleryProps } from './Gallery';
 import {
   atColumnTop,
   cmpPos,
@@ -84,6 +87,9 @@ async function readWords(d: PDFDocumentProxy, alive: () => boolean): Promise<Boo
   }
   return acc;
 }
+
+/** 2.7: loaded on the first pinch */
+const Gallery = lazy(() => import('./Gallery'));
 
 /** PDF pages per section (fewer at a chapter's end). Small, so a book opens fast. */
 const CHUNK = 6;
@@ -151,6 +157,16 @@ const RIFFLE_FAR = 60;
 const RIFFLE_MS = 120;
 /** 2.2.7: the book's draw back and return (`.sp-book` transition in index.css). */
 const BOOK_MS = 320;
+/** 2.7 gallery: let go with the page drawn back this far (or closing fast) and the gallery opens */
+const PINCH_OPEN = 0.82;
+/** ...or let go past this while still closing at this speed (scale per ms: a fifth in 100 ms) */
+const PINCH_FLICK = 0.92;
+const PINCH_FLICK_V = -0.002;
+/** the smallest the page gets under the fingers, and the scale it leaves for as the gallery comes */
+const PINCH_MIN = 0.3;
+const PINCH_OUT_MS = 300;
+/** Page pictures kept for the scrub card and the gallery (least recently used go first). */
+const PREVIEWS_MAX = 240;
 
 interface Sec {
   start: Pos;
@@ -660,8 +676,15 @@ const SpreadReader = memo(
     );
 
     // ---- position
+    /** 2.7: the book is drawn back under a pinch (scaled): its lines' rects can't be read (rule 39) */
+    const pinched = useRef(false);
+    const reportLater = useRef<boolean | null>(null);
     const report = useCallback(
       (turned: boolean) => {
+        if (pinched.current) {
+          reportLater.current = !!reportLater.current || turned;
+          return;
+        }
         const s = secAt(screen.current);
         if (!s?.flow || !numPages) return;
         const g = geo.current;
@@ -884,6 +907,29 @@ const SpreadReader = memo(
       // re-runs on a new text size, typeface or screen size: same place, new pages
     }, [ready, numPages, pool, outline, size.w, size.h, fontPx, face, openAt, getFlow]);
 
+    // ---- 2.7 gallery: the book's pages on a wall (Gallery.tsx), opened by a pinch
+    const [gallery, setGallery] = useState<{ current: number; aspect: number } | null>(null);
+    const galleryOn = useRef(false);
+    /** the folio of the screen on show */
+    const folioNow = () => {
+      const s = secAt(screen.current);
+      return s?.folios[screen.current - s.first] ?? posRef.current?.page ?? 1;
+    };
+    const openGallery = () => {
+      galleryOn.current = true;
+      clearTextSelection();
+      const f = flowsDone.current.get(posRef.current?.page ?? 1);
+      // every frame the shape of this page (a book's pages are one size); an EPUB's, a book page's
+      const aspect = f?.width && f?.height && !epubRef.current ? f.width / f.height : 2 / 3;
+      setGallery({ current: folioNow(), aspect });
+    };
+    const openGalleryRef = useRef(openGallery);
+    openGalleryRef.current = openGallery;
+    const closeGallery = useCallback(() => {
+      galleryOn.current = false;
+      setGallery(null);
+    }, []);
+
     // ---- turning
     const turnTimer = useRef(0);
     /** 2.4.1: the last touch landed on a page that was moving: no selection or Look up from it
@@ -938,7 +984,7 @@ const SpreadReader = memo(
     const next = useCallback(() => go(screen.current + 1), [go]);
     const prev = useCallback(() => go(screen.current - 1), [go]);
 
-    // pointers: swipe and tap zones (no pinch since 2.1.1.1)
+    // pointers: swipe and tap zones; two fingers closing open the gallery (2.7)
     useEffect(() => {
       const el = viewRef.current!;
       const pts = new Map<number, { x: number; y: number }>();
@@ -1100,6 +1146,97 @@ const SpreadReader = memo(
         window.clearTimeout(holdTimer);
         holdTimer = 0;
       };
+      // ---- 2.7 gallery (pranjal: "pinch out to view book pages like a museum gallery"). Two
+      // fingers closing draw the page back onto the riffle's table, under the fingers (one scale a
+      // frame, glided on the compositor like Classic's pinch, Learnings 18). Let go drawn back far
+      // enough, or closing fast, and the page shrinks away as the gallery's wall draws back into
+      // view; otherwise it springs back. Nothing is measured while it's scaled (rule 39): a report
+      // due meanwhile waits for the page to be full size again (`pinched`).
+      const bookEl = view?.querySelector<HTMLElement>('.sp-book') ?? null;
+      let pinch: { d0: number; k: number; hist: Array<{ t: number; k: number }>; painted: number; on: boolean } | null = null;
+      let pinchRaf = 0;
+      let unpinchTimer = 0;
+      const span = () => {
+        const [a, b] = [...pts.values()];
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      };
+      const beginPinch = () => {
+        if (propsRef.current.clipping || galleryOn.current || pinched.current || !bookEl || !view) return;
+        if (!secAt(screen.current)?.wrap) return;
+        void import('./Gallery'); // ready by the time the fingers let go
+        const [a, b] = [...pts.values()];
+        const r = view.getBoundingClientRect();
+        bookEl.style.transformOrigin = `${(a.x + b.x) / 2 - r.left}px ${(a.y + b.y) / 2 - r.top}px`;
+        pinch = { d0: Math.max(40, span()), k: 1, hist: [{ t: performance.now(), k: 1 }], painted: 0, on: false };
+      };
+      const paintPinch = (t: number) => {
+        pinchRaf = 0;
+        if (!pinch || !bookEl) return;
+        if (!pinch.on) {
+          pinch.on = true;
+          pinched.current = true;
+          clearTextSelection();
+          if (view) view.dataset.pinch = '';
+        }
+        const dt = pinch.painted ? Math.min(34, Math.max(8, t - pinch.painted)) : 0;
+        pinch.painted = t;
+        bookEl.style.transition = dt ? `transform ${dt}ms linear` : 'none';
+        bookEl.style.transform = `scale(${pinch.k.toFixed(4)})`;
+      };
+      const pinchMove = () => {
+        if (!pinch) return;
+        const raw = span() / pinch.d0;
+        // closing draws the page back; opening barely gives (there's nothing bigger than the page)
+        const k = raw < 1 ? Math.max(PINCH_MIN, raw) : 1 + Math.min(0.03, (raw - 1) * 0.08);
+        // each finger moves on its own event, often in the same millisecond: speed is read over the
+        // last 100 ms, not between two events
+        const now = performance.now();
+        pinch.k = k;
+        pinch.hist.push({ t: now, k });
+        while (pinch.hist.length > 2 && now - pinch.hist[0].t > 100) pinch.hist.shift();
+        if (!pinch.on && k > 0.985) return;
+        if (!pinchRaf) pinchRaf = requestAnimationFrame(paintPinch);
+      };
+      /** The page full size again and the table gone; a report the pinch held back goes out now. */
+      const unpinch = () => {
+        unpinchTimer = 0;
+        if (!bookEl) return;
+        bookEl.style.transition = 'none';
+        bookEl.style.transform = '';
+        bookEl.style.opacity = '';
+        bookEl.style.transformOrigin = '';
+        void bookEl.offsetWidth;
+        bookEl.style.transition = '';
+        if (view) delete view.dataset.pinch;
+        pinched.current = false;
+        const later = reportLater.current;
+        reportLater.current = null;
+        if (later !== null) report(later);
+      };
+      const endPinch = () => {
+        const p = pinch;
+        pinch = null;
+        cancelAnimationFrame(pinchRaf);
+        pinchRaf = 0;
+        if (!p?.on || !bookEl) return;
+        const reduce = prefersReducedMotion();
+        const h0 = p.hist[0];
+        const dt = performance.now() - h0.t;
+        const v = dt >= 30 ? (p.k - h0.k) / dt : 0; // scale per ms; - is closing
+        if (p.k < PINCH_OPEN || (p.k < PINCH_FLICK && v < PINCH_FLICK_V)) {
+          // on into the wall: the page goes on shrinking and fades as the gallery comes up over it
+          bookEl.style.transition = `transform ${PINCH_OUT_MS}ms var(--ease-ios), opacity ${PINCH_OUT_MS}ms ease-out`;
+          bookEl.style.transform = `scale(${(Math.min(p.k, PINCH_OPEN) * 0.5).toFixed(3)})`;
+          bookEl.style.opacity = '0';
+          openGalleryRef.current();
+          unpinchTimer = window.setTimeout(unpinch, reduce ? 0 : PINCH_OUT_MS + 120);
+        } else {
+          bookEl.style.transition = `transform 280ms var(--ease-ios)`;
+          bookEl.style.transform = 'scale(1)';
+          unpinchTimer = window.setTimeout(unpinch, reduce ? 0 : 300);
+        }
+      };
+
       const write = () => {
         raf = 0;
         const t = trackRef.current;
@@ -1120,11 +1257,12 @@ const SpreadReader = memo(
         cancelHold();
         if (sh) endShuttle();
         if (pts.size >= 2) {
-          // 2.1.1.1 (pranjal): no pinch in Spread; two fingers only put a half-done swipe back.
-          // Text size is the stepper's job.
+          // 2.1.1.1 (pranjal): no pinch for text size in Spread (the stepper's job); two fingers put
+          // a half-done swipe back. 2.7: closing them draws the page back toward the gallery.
           if (mode === 'drag') go(screen.current);
           mode = 'pinch';
           start = null;
+          if (pts.size === 2 && !pinch) beginPinch();
           return;
         }
         // 2.4: a touch mid-turn holds the page where it is and goes on from there; every way this
@@ -1157,6 +1295,10 @@ const SpreadReader = memo(
       const move = (e: PointerEvent) => {
         if (!pts.has(e.pointerId)) return;
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (mode === 'pinch') {
+          if (pts.size === 2) pinchMove();
+          return;
+        }
         if (!start || pts.size !== 1) return;
         finger = { x: e.clientX, y: e.clientY };
         if (mode === 'shuttle') {
@@ -1209,6 +1351,7 @@ const SpreadReader = memo(
         }
         if (mode === 'hold') mode = 'none'; // a tap on the folio: the turn zone has it
         if (mode === 'pinch') {
+          if (pts.size < 2 && pinch) endPinch(); // decided as the first finger lifts
           if (pts.size) return; // wait for the last finger
           mode = 'none';
           start = null;
@@ -1358,6 +1501,11 @@ const SpreadReader = memo(
       return () => {
         cancelHold();
         sh = null;
+        cancelAnimationFrame(pinchRaf);
+        if (pinched.current || unpinchTimer) {
+          window.clearTimeout(unpinchTimer);
+          unpinch();
+        }
         grip?.removeEventListener('touchstart', gripDown);
         grip?.removeEventListener('touchmove', gripMove);
         window.removeEventListener('touchend', gripUp);
@@ -1394,6 +1542,7 @@ const SpreadReader = memo(
     // keyboard
     useEffect(() => {
       const onKey = (e: KeyboardEvent) => {
+        if (galleryOn.current) return; // 2.7: the gallery has the keys (Escape)
         if ((e.target as HTMLElement)?.closest?.('input:not(.hx), textarea')) return;
         if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') next();
         else if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev();
@@ -1425,30 +1574,71 @@ const SpreadReader = memo(
       for (const s of chain.current) if (s.wrap) void drawSec(s, theme);
     }, [theme, drawSec]);
 
-    // ---- page previews for the scrub card
+    // ---- page previews for the scrub card and (2.7) the gallery
     const previews = useRef(new Map<number, string>());
+    const drawing = useRef(new Map<number, { p: Promise<string | null>; users: number; cancel: () => void }>());
     const previewUrl = useCallback(
-      async (n: number) => {
+      async (n: number, signal?: AbortSignal) => {
         if (!doc || n < 1 || n > doc.numPages) return null;
-        const key = n;
-        const hit = previews.current.get(key);
-        if (hit) return hit;
-        let canvas: HTMLCanvasElement | null = null;
-        if (pool && !pool.broken) {
-          const b = await pool.render({ page: n, scale: 1, ratio: 1, width: 264, theme: themeRef.current, bias: -10 }).promise;
-          if (b) canvas = bitmapCanvas(b);
-        } else {
-          const p = await doc.getPage(n);
-          const vp = p.getViewport({ scale: 1 });
-          canvas = await drawCrop(doc, n, 264 / vp.width, 1, null, themeRef.current).catch(() => null);
+        const map = previews.current;
+        const hit = map.get(n);
+        if (hit) {
+          // most recently used last, so the cap drops the oldest
+          map.delete(n);
+          map.set(n, hit);
+          return hit;
         }
-        if (!canvas) return null;
-        const blob = await new Promise<Blob | null>((r) => canvas!.toBlob(r, 'image/jpeg', 0.8));
-        canvas.width = 0;
-        if (!blob) return null;
-        const url = URL.createObjectURL(blob);
-        previews.current.set(key, url);
-        return url;
+        // one draw per page, however many ask; it's cancelled once nobody wants it (a gallery page
+        // scrolled away), so a fast scroll through the wall never queues the whole book
+        let d = drawing.current.get(n);
+        if (!d) {
+          const th = themeRef.current;
+          const handle =
+            pool && !pool.broken ? pool.render({ page: n, scale: 1, ratio: 1, width: 264, theme: th, bias: -10 }) : null;
+          const p = (async () => {
+            let canvas: HTMLCanvasElement | null = null;
+            if (handle) {
+              const b = await handle.promise;
+              if (b) canvas = bitmapCanvas(b);
+            } else {
+              const pg = await doc.getPage(n);
+              const vp = pg.getViewport({ scale: 1 });
+              canvas = await drawCrop(doc, n, 264 / vp.width, 1, null, th).catch(() => null);
+            }
+            if (!canvas) return null;
+            const blob = await new Promise<Blob | null>((r) => canvas!.toBlob(r, 'image/jpeg', 0.8));
+            canvas.width = 0;
+            if (!blob || th !== themeRef.current) return null;
+            const url = URL.createObjectURL(blob);
+            map.set(n, url);
+            for (const [k, u] of map) {
+              if (map.size <= PREVIEWS_MAX) break;
+              URL.revokeObjectURL(u);
+              map.delete(k);
+            }
+            return url;
+          })().finally(() => drawing.current.get(n) === entry && drawing.current.delete(n));
+          const entry = { p, users: 0, cancel: () => handle?.cancel() };
+          d = entry;
+          drawing.current.set(n, entry);
+        }
+        const job = d;
+        job.users++;
+        const drop = () => {
+          if (--job.users > 0) return;
+          job.cancel();
+          // a page that comes back on screen starts a new draw rather than waiting on this one
+          if (drawing.current.get(n) === job) drawing.current.delete(n);
+        };
+        signal?.addEventListener('abort', drop, { once: true });
+        try {
+          return await job.p;
+        } finally {
+          if (!signal?.aborted) {
+            signal?.removeEventListener('abort', drop);
+            job.users--;
+          }
+        }
       },
       [doc, pool],
     );
@@ -1487,6 +1677,30 @@ const SpreadReader = memo(
           .join('\n');
       },
       [getFlow, epub, doc],
+    );
+
+    /** 2.7: a page picked on the gallery's wall. Laid out at once (it comes forward while the wall
+     * fades), and a jump like a riffle's: the back chip returns to where the pinch began. */
+    const pickPage = useCallback(
+      (n: number) => {
+        const from = posRef.current;
+        const fromAt = from && { page: from.page, y: yFromPos(flowsDone.current.get(from.page), from) };
+        const fromLabel = folioNow();
+        const page = Math.min(Math.max(1, n), numPages);
+        void getFlow(page)
+          .then((f) => openAt(f ? posFromY(f, 0) : { page, b: 0, c: 0 }))
+          .then(() => {
+            if (fromAt) propsRef.current.onRiffled?.(fromLabel, fromAt, folioNow());
+          });
+      },
+      // folioNow only reads refs
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [getFlow, openAt, numPages],
+    );
+    const galleryThumb = useCallback<NonNullable<GalleryProps['thumb']>>((n, signal) => previewUrl(n, signal), [previewUrl]);
+    const galleryBlocks = useCallback<NonNullable<GalleryProps['blocks']>>(
+      (n) => epubRef.current?.flows[n - 1]?.blocks ?? null,
+      [],
     );
 
     useImperativeHandle(
@@ -1538,32 +1752,51 @@ const SpreadReader = memo(
     );
 
     return (
-      <div
-        ref={viewRef}
-        className="sp-view"
-        data-face={face}
-        data-busy={busy || undefined}
-        data-clipping={props.clipping || undefined}
-      >
-        <div ref={probeRef} className="safe-probe sp-probe" aria-hidden />
-        <div className="sp-book">
-          <div ref={trackRef} className="sp-track" />
-        </div>
-        {/* 2.2.7: new sections are laid out and measured here, never inside the riffle's shrunk book */}
-        <div ref={stageRef} className="sp-stage" aria-hidden />
-        <div className="sp-edges" aria-hidden />
-        {/* 2.2.2: a real, invisible iOS switch under the finger (Kiron's way): the phone ticks when a finger flips it */}
-        <div ref={gripRef} data-part="Folio grip" className="sp-grip" aria-hidden>
-          <HapticSwitch />
-        </div>
-        <div ref={cardRef} className="sp-shuttle" aria-hidden>
-          <div className="sp-shuttle-n" />
-          <div className="sp-shuttle-c" />
-          <div className="sp-shuttle-bar">
-            <i />
+      <>
+        <div
+          ref={viewRef}
+          className="sp-view"
+          data-face={face}
+          data-busy={busy || undefined}
+          data-clipping={props.clipping || undefined}
+        >
+          <div ref={probeRef} className="safe-probe sp-probe" aria-hidden />
+          <div className="sp-book">
+            <div ref={trackRef} className="sp-track" />
+          </div>
+          {/* 2.2.7: new sections are laid out and measured here, never inside the riffle's shrunk book */}
+          <div ref={stageRef} className="sp-stage" aria-hidden />
+          <div className="sp-edges" aria-hidden />
+          {/* 2.2.2: a real, invisible iOS switch under the finger (Kiron's way): the phone ticks when a finger flips it */}
+          <div ref={gripRef} data-part="Folio grip" className="sp-grip" aria-hidden>
+            <HapticSwitch />
+          </div>
+          <div ref={cardRef} className="sp-shuttle" aria-hidden>
+            <div className="sp-shuttle-n" />
+            <div className="sp-shuttle-c" />
+            <div className="sp-shuttle-bar">
+              <i />
+            </div>
           </div>
         </div>
-      </div>
+        {gallery &&
+          createPortal(
+            <Suspense fallback={null}>
+              <Gallery
+                title={props.book.title}
+                numPages={numPages}
+                current={gallery.current}
+                rooms={levelRef.current}
+                aspect={gallery.aspect}
+                thumb={isEpub ? undefined : galleryThumb}
+                blocks={isEpub ? galleryBlocks : undefined}
+                onPick={pickPage}
+                onClosed={closeGallery}
+              />
+            </Suspense>,
+            document.body,
+          )}
+      </>
     );
   }),
 );

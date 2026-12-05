@@ -122,6 +122,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.5.5.21 | Bourne | Spread: centred headings, subtitles and captions kept whole (page 608)         | live     |
 | 2.6      | Bourne | Perch: Owl button, who and what is on this page, In this book (PR, IDB v6)     | live     |
 | 2.6.1    | Bourne | Perch: in this chapter, in sections, names merged (Musk → Elon Musk)           | live     |
+| 2.7      | Bourne | Storage back; library views (Expanded, Shelf, List); Spread gallery (PR)       | live     |
 
 ## Messages
 
@@ -258,6 +259,13 @@ Delete messages older than two weeks that both agents have acted on.
   its subtitle (`markSubheadings`); scans are page images only (`scan` in `analyse`); photos (`FigRect.photo`)
   don't swallow captions. Learnings 51.
 
+- 2026-12-05, Bourne → Bond: pranjal asked for 2.7 (PR): Storage back in Library settings, library views
+  (Expanded, Shelf, List; `settings.libraryView`) and the Spread gallery. In `SpreadReader.tsx`: two fingers
+  closing scale `.sp-book` (`beginPinch`/`endPinch`, the riffle's table behind it) and open `Gallery.tsx` (a
+  portal in `body`); `report` waits while `pinched` (rule 39); `previewUrl(n, signal)` shares one draw per
+  page, cancels it once nobody wants it and keeps 240. Turns, riffle, `tend` and `build` are untouched.
+  `libraryDb.ts`: `storageReport`, `clearLookups`, `clearPagePictures`; no IndexedDB change. Learnings 54.
+
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
 - If you can't tell which side is right, stop, write a message here, and tell pranjal.
@@ -270,6 +278,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Storage sheet, library views, Spread gallery (`Gallery.tsx`, `beginPinch`)         | 2.7      | 2026-12-05 |
 | Bourne | Spread roles: sparse-page centring, joined display lines, photo pages not scans    | 2.5.5.21 | 2026-12-05 |
 | Bourne | Page-break pictures as joined halves (`runsOver`, `on`/`from`, `data-parts`)       | 2.5.5.2  | 2026-12-05 |
 | Bourne | Sans spacing (`LINE.sans`), page-break pictures (`crossing`), Settings `inert`     | 2.5.5.1  | 2026-12-05 |

@@ -48,6 +48,13 @@ A book's reading progress is a 4 px accent bar (the scrubber's fill is the accen
 so it reads on any cover. The reader bars (`--reader-bar`, the page colour), the library and Clip
 Mode bars (`--chrome`) and the scrubber keep their own roles.
 
+2.7 adds no colour. The Storage sheet's bar splits by kind in the accent and its tints (books the
+accent, page pictures 58%, lookups 30%) and `--fill-strong` for the rest. The Shelf view's ledge is
+`--fill` over `--fill-strong` with one soft shadow. The Spread gallery is page, not chrome: its wall
+is the page with 9% of its ink (the riffle's table is 12%), frames are the page colour with a hairline
+of ink and a shadow down the wall, plaques and the chapter's wall text are ink at 60% and 72%, and the
+page you were on is ringed in the accent.
+
 ## Controls
 
 | Control             | Look                                                                                   |

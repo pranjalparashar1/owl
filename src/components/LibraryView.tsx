@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { VERSION } from '../lib/pwaUpdate';
 import { countTap, devOn, loadDev, setDev } from '../features/dev/flag';
@@ -9,6 +9,9 @@ import { importBook } from '../services/importBook';
 import { prefersReducedMotion, useFocusTrap } from '../hooks/useFocusTrap';
 import SettingsPanel from './SettingsPanel';
 import { GearIcon, MoreIcon, OwlMark, PlusIcon, TrashIcon } from './icons';
+
+// 2.7: loaded on first open; nothing of it runs while the library is just shown
+const StorageSheet = lazy(() => import('./StorageSheet'));
 
 interface Props {
   onOpen: (book: BookRecord) => void;
@@ -30,11 +33,18 @@ function formatSize(bytes: number) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-function Cover({ book }: { book: BookRecord }) {
+/** `small` (2.7 Shelf and List): a cover without a picture keeps only its title, set smaller. */
+function Cover({ book, small }: { book: BookRecord; small?: boolean }) {
   if (book.coverDataUrl) {
     return <img src={book.coverDataUrl} alt="" className="h-full w-full object-cover" draggable={false} />;
   }
   const color = PALETTE[hash(book.title) % PALETTE.length];
+  if (small)
+    return (
+      <div className="flex h-full w-full items-end p-1.5 text-left" style={{ background: color, color: '#f5efe4' }}>
+        <div className="font-serif text-[9px] leading-tight font-semibold break-words line-clamp-5">{book.title}</div>
+      </div>
+    );
   return (
     <div className="flex h-full w-full flex-col justify-between p-3 text-left" style={{ background: color, color: '#f5efe4' }}>
       <div className="h-px w-8 bg-current opacity-50" />
@@ -46,7 +56,8 @@ function Cover({ book }: { book: BookRecord }) {
   );
 }
 
-function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => void; onMenu: () => void }) {
+/** Tap opens, a hold (or the context menu) opens the book's options. Shared by every library view. */
+function usePress(onOpen: () => void, onMenu: () => void) {
   const pressTimer = useRef<number | undefined>(undefined);
   const longPressed = useRef(false);
   const pressAt = useRef({ x: 0, y: 0 });
@@ -54,55 +65,66 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
   // every touch that starts on it (CheckboxSwitch::handleTouchEvent default-handles touchstart, and
   // EventHandler counts that as a swallowed touch, so iOS won't scroll it), then clicks on release:
   // a scroll that began on a cover didn't scroll and opened the book instead
-  const start = (e: React.PointerEvent) => {
-    longPressed.current = false;
-    pressAt.current = { x: e.clientX, y: e.clientY };
-    pressTimer.current = window.setTimeout(() => {
-      longPressed.current = true;
-      navigator.vibrate?.(10);
-      onMenu();
-    }, 550);
-  };
   const cancel = () => window.clearTimeout(pressTimer.current);
-  const pct = Math.round(book.progress?.percentage || 0);
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      longPressed.current = false;
+      pressAt.current = { x: e.clientX, y: e.clientY };
+      pressTimer.current = window.setTimeout(() => {
+        longPressed.current = true;
+        navigator.vibrate?.(10);
+        onMenu();
+      }, 550);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      // a press that wanders isn't a hold
+      if (Math.hypot(e.clientX - pressAt.current.x, e.clientY - pressAt.current.y) > 10) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      cancel();
+      if (!longPressed.current) onMenu();
+      longPressed.current = true;
+    },
+    onClick: () => {
+      if (!longPressed.current) onOpen();
+    },
+  };
+}
+
+type BookProps = { book: BookRecord; onOpen: () => void; onMenu: () => void };
+
+const progressOf = (book: BookRecord) => Math.round(book.progress?.percentage || 0);
+const statusLine = (book: BookRecord, pct: number) =>
+  `${pct > 0 ? `${pct}% read` : 'Not started'}${book.author ? ` · ${book.author}` : ''}`;
+
+/** The reading progress along a cover's foot (Design.md: a 4 px accent bar on a paper track). */
+function CoverProgress({ pct, thin }: { pct: number; thin?: boolean }) {
+  if (pct <= 0) return null;
+  return (
+    <div className={`absolute inset-x-0 bottom-0 bg-bg/70 ${thin ? 'h-[3px]' : 'h-1'}`}>
+      <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/** Expanded (the library before 2.7): a big cover, its title and progress under it. */
+function BookCard({ book, onOpen, onMenu }: BookProps) {
+  const press = usePress(onOpen, onMenu);
+  const pct = progressOf(book);
 
   return (
     <div className="group relative">
-      <button
-        data-part="Book card"
-        className="no-callout block w-full text-left"
-        onPointerDown={start}
-        onPointerMove={(e) => {
-          // a press that wanders isn't a hold
-          if (Math.hypot(e.clientX - pressAt.current.x, e.clientY - pressAt.current.y) > 10) cancel();
-        }}
-        onPointerUp={cancel}
-        onPointerCancel={cancel}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          cancel();
-          if (!longPressed.current) onMenu();
-          longPressed.current = true;
-        }}
-        onClick={() => {
-          if (!longPressed.current) onOpen();
-        }}
-        aria-label={`Open ${book.title}`}
-      >
+      <button data-part="Book card" className="no-callout block w-full text-left" {...press} aria-label={`Open ${book.title}`}>
         <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-fill shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-line transition-transform group-active:scale-[0.98]">
           <Cover book={book} />
-          {pct > 0 && (
-            <div className="absolute inset-x-0 bottom-0 h-1 bg-bg/70">
-              <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
-            </div>
-          )}
+          <CoverProgress pct={pct} />
         </div>
         <div className="mt-2 pr-7">
           <div className="text-[14px] leading-tight font-medium line-clamp-2">{book.title}</div>
-          <div className="mt-0.5 text-[12px] text-muted truncate">
-            {pct > 0 ? `${pct}% read` : 'Not started'}
-            {book.author ? ` · ${book.author}` : ''}
-          </div>
+          <div className="mt-0.5 text-[12px] text-muted truncate">{statusLine(book, pct)}</div>
         </div>
       </button>
       <button
@@ -114,6 +136,99 @@ function BookCard({ book, onOpen, onMenu }: { book: BookRecord; onOpen: () => vo
         <MoreIcon />
       </button>
     </div>
+  );
+}
+
+/** 2.7 Shelf: small covers standing on shelves, no words under them (the cover carries the title;
+ * a hold opens the options). As many to a shelf as fit at SHELF_MIN px or more. */
+const SHELF_MIN = 72;
+const SHELF_GAP = 14;
+function Shelves({
+  books,
+  onOpen,
+  onMenu,
+}: {
+  books: BookRecord[];
+  onOpen: (b: BookRecord) => void;
+  onMenu: (b: BookRecord) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState(4);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setCols(Math.max(3, Math.floor((el.clientWidth - 8 + SHELF_GAP) / (SHELF_MIN + SHELF_GAP))));
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => ro.disconnect();
+  }, []);
+  const rows: BookRecord[][] = [];
+  for (let i = 0; i < books.length; i += cols) rows.push(books.slice(i, i + cols));
+  return (
+    <div ref={ref} className="library-shelves">
+      {rows.map((row, r) => (
+        <div key={r} className="shelf">
+          <div className="shelf-row" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: SHELF_GAP }}>
+            {row.map((b) => (
+              <ShelfBook key={b.id} book={b} onOpen={() => onOpen(b)} onMenu={() => onMenu(b)} />
+            ))}
+          </div>
+          <div className="shelf-ledge" aria-hidden />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ShelfBook({ book, onOpen, onMenu }: BookProps) {
+  const press = usePress(onOpen, onMenu);
+  const pct = progressOf(book);
+  return (
+    <button
+      data-part="Book card"
+      className="no-callout group block w-full"
+      {...press}
+      aria-label={`Open ${book.title}. ${statusLine(book, pct)}`}
+    >
+      <div className="shelf-book relative aspect-[2/3] overflow-hidden rounded-[3px] bg-fill ring-1 ring-line transition-transform group-active:scale-[0.97]">
+        <Cover book={book} small />
+        <CoverProgress pct={pct} thin />
+      </div>
+    </button>
+  );
+}
+
+/** 2.7 List: one row per book, a small cover, its title, progress and author. */
+function BookRow({ book, onOpen, onMenu }: BookProps) {
+  const press = usePress(onOpen, onMenu);
+  const pct = progressOf(book);
+  return (
+    <li className="relative flex items-center">
+      <button
+        data-part="Book card"
+        className="no-callout flex min-w-0 flex-1 items-center gap-3.5 py-2 pr-10 text-left active:opacity-60"
+        {...press}
+        aria-label={`Open ${book.title}`}
+      >
+        <div className="relative aspect-[2/3] w-11 shrink-0 overflow-hidden rounded-[3px] bg-fill ring-1 ring-line">
+          <Cover book={book} small />
+          <CoverProgress pct={pct} thin />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] leading-snug font-medium line-clamp-2">{book.title}</div>
+          <div className="mt-0.5 truncate text-[13px] text-muted">{statusLine(book, pct)}</div>
+        </div>
+      </button>
+      <button
+        data-part="Book options button"
+        onClick={onMenu}
+        className="absolute right-0 -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-muted active:bg-fill"
+        aria-label={`Options for ${book.title}`}
+      >
+        <MoreIcon />
+      </button>
+    </li>
   );
 }
 
@@ -189,6 +304,8 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
     if (document.startViewTransition && !prefersReducedMotion()) document.startViewTransition(apply);
     else apply();
   };
+  const view = settings.libraryView;
+  const [storageOpen, setStorageOpen] = useState(false);
   const [books, setBooks] = useState<BookRecord[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -322,11 +439,22 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
         {books && books.length > 0 && (
           <>
             <h2 className="mb-3 text-[13px] font-semibold tracking-wider text-muted uppercase">Library</h2>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
-              {books.map((b) => (
-                <BookCard key={b.id} book={b} onOpen={() => onOpen(b)} onMenu={() => setPendingDelete(b)} />
-              ))}
-            </div>
+            {/* 2.7: Library settings > View */}
+            {view === 'shelf' ? (
+              <Shelves books={books} onOpen={onOpen} onMenu={setPendingDelete} />
+            ) : view === 'list' ? (
+              <ul className="library-list divide-y divide-line" data-view="list">
+                {books.map((b) => (
+                  <BookRow key={b.id} book={b} onOpen={() => onOpen(b)} onMenu={() => setPendingDelete(b)} />
+                ))}
+              </ul>
+            ) : (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
+                {books.map((b) => (
+                  <BookCard key={b.id} book={b} onOpen={() => onOpen(b)} onMenu={() => setPendingDelete(b)} />
+                ))}
+              </div>
+            )}
           </>
         )}
         {/* which version is running; plain text since 2.0.4.13 */}
@@ -345,6 +473,11 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
         settings={settings}
         onTheme={onTheme}
         onMode={(readingMode) => onSettings({ readingMode })}
+        onView={(libraryView) => onSettings({ libraryView })}
+        onStorage={() => {
+          setSettingsOpen(false);
+          setStorageOpen(true);
+        }}
         onClose={() => setSettingsOpen(false)}
         label="Settings"
         top={panelAt?.top}
@@ -364,6 +497,11 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
             {devHint}
           </div>
         </div>
+      )}
+      {storageOpen && (
+        <Suspense fallback={null}>
+          <StorageSheet onClose={() => setStorageOpen(false)} />
+        </Suspense>
       )}
       {pendingDelete && <ConfirmDelete book={pendingDelete} onCancel={() => setPendingDelete(null)} onConfirm={confirmDelete} />}
     </div>

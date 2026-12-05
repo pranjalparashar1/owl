@@ -19,6 +19,7 @@ const UNDER_44 = new Set<string>([
   'Import button', // 36 tall (Learnings 28)
   'Book options button', // 32 × 32, and it overlaps the book card
   'Reading switch', // segments 36 tall
+  'View switch', // 2.7: the same segments, 36 tall in a 44 track
   'Zoom stepper', // 36 tall inside a 44 track
   'Text size stepper',
   'Chapter title', // 36 tall

@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { BookRecord, ClipRecord, LookupResult, ReadingProgress } from '../types';
+import type { BookRecord, ClipRecord, LookupResult, PerchRecord, ReadingProgress } from '../types';
 
 interface OwlDB extends DBSchema {
   books: { key: string; value: BookRecord };
@@ -8,6 +8,8 @@ interface OwlDB extends DBSchema {
   clips: { key: string; value: ClipRecord; indexes: { bookId: string } };
   /** 1.9.1: a small stand-in image of every page, per theme, so a fling never shows a blank page. */
   thumbs: { key: string; value: ThumbRecord; indexes: { bookId: string; bookTheme: [string, string] } };
+  /** 2.6: Perch's whole-book index, one row per book (docs/Perch.md). */
+  perch: { key: string; value: PerchRecord };
 }
 
 export interface ThumbRecord {
@@ -22,10 +24,10 @@ let dbPromise: Promise<IDBPDatabase<OwlDB>> | null = null;
 
 function db() {
   // v1: books, files, lookupCache. v3 (1.7): clips. v4 (1.8.4): deletes the 1.6.1 page-index store
-  // left by older installs (see docs/Perch.md). v5 (1.9.1): page thumbs. Books, files, saved
-  // lookups and clips are never touched.
+  // left by older installs (see docs/Perch.md). v5 (1.9.1): page thumbs. v6 (2.6): Perch's index.
+  // Books, files, saved lookups, clips and thumbs are never touched (Learnings 11).
   if (dbPromise) return dbPromise;
-  const opening = openDB<OwlDB>('owlreader', 5, {
+  const opening = openDB<OwlDB>('owlreader', 6, {
     upgrade(d, oldVersion) {
       if (oldVersion < 1) {
         d.createObjectStore('books', { keyPath: 'id' });
@@ -38,6 +40,7 @@ function db() {
         t.createIndex('bookId', 'bookId');
         t.createIndex('bookTheme', ['bookId', 'theme']);
       }
+      if (oldVersion < 6) d.createObjectStore('perch', { keyPath: 'bookId' });
       // idb's typed schema no longer knows the store, hence the cast
       if ((d.objectStoreNames as DOMStringList).contains('bookIndex'))
         (d as unknown as IDBDatabase).deleteObjectStore('bookIndex');
@@ -97,8 +100,8 @@ export const wordsKey = (id: string) => `${location.origin}/__owl/words/${encode
 
 export async function deleteBook(bookId: string) {
   const d = await db();
-  // one transaction: a book never outlives its file or its clips
-  const tx = d.transaction(['books', 'files', 'clips', 'thumbs'], 'readwrite');
+  // one transaction: a book never outlives its file, its clips or its Perch index
+  const tx = d.transaction(['books', 'files', 'clips', 'thumbs', 'perch'], 'readwrite');
   const clipKeys = await tx.objectStore('clips').index('bookId').getAllKeys(bookId);
   const thumbKeys = await tx.objectStore('thumbs').index('bookId').getAllKeys(bookId);
   await Promise.all([
@@ -106,6 +109,7 @@ export async function deleteBook(bookId: string) {
     tx.objectStore('files').delete(bookId),
     ...clipKeys.map((k) => tx.objectStore('clips').delete(k)),
     ...thumbKeys.map((k) => tx.objectStore('thumbs').delete(k)),
+    tx.objectStore('perch').delete(bookId),
     tx.done,
   ]);
   // 2.5.1: and its Spread words
@@ -219,4 +223,13 @@ export async function putThumbs(records: ThumbRecord[]) {
   } catch {
     /* storage full or unavailable: thumbs are only a speed-up */
   }
+}
+
+/** 2.6 Perch: a book's index (loaded only once the Owl button is tapped). */
+export async function getPerch(bookId: string): Promise<PerchRecord | undefined> {
+  return withDb((d) => d.get('perch', bookId));
+}
+
+export async function putPerch(record: PerchRecord) {
+  await withDb((d) => d.put('perch', record));
 }

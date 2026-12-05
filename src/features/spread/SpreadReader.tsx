@@ -20,6 +20,7 @@ import { tintCanvas } from '../../lib/tint';
 import { WORDS_CACHE, wordsKey } from '../../db/libraryDb';
 import { pageImageMatrices, toCanvasSpace } from '../../lib/pageImages';
 import { readOutline } from '../../lib/outline';
+import { pageTextFromItems } from '../../lib/terms';
 import { prefersReducedMotion } from '../../hooks/useFocusTrap';
 import { clearTextSelection } from '../../hooks/useTextSelection';
 import { haptic } from '../../lib/haptics';
@@ -1460,7 +1461,24 @@ const SpreadReader = memo(
     }, [theme]);
 
     const getPageText = useCallback(
-      async (n: number) => {
+      async (n: number, opts?: { idle?: boolean }) => {
+        // 2.6 Perch's book index: the text alone, never a page layout (an EPUB's is in memory; a
+        // PDF's from pdf.js, as readWords reads it)
+        if (opts?.idle && epub) {
+          const f = epub.flows[n - 1];
+          if (!f) throw new Error('No such page');
+          return f.blocks
+            .filter((b): b is TextBlock => b.k !== 'fig')
+            .map((b) => b.runs.map((r) => r.t).join(''))
+            .join('\n');
+        }
+        if (opts?.idle && doc) {
+          if (n < 1 || n > doc.numPages) throw new Error('No such page');
+          const page = await doc.getPage(n);
+          const text = pageTextFromItems((await page.getTextContent()).items as Array<{ str?: string; hasEOL?: boolean }>);
+          page.cleanup();
+          return text;
+        }
         const f = await getFlow(n);
         if (!f) throw new Error('No such page');
         return f.blocks
@@ -1468,7 +1486,7 @@ const SpreadReader = memo(
           .map((b) => b.runs.map((r) => r.t).join(''))
           .join('\n');
       },
-      [getFlow],
+      [getFlow, epub, doc],
     );
 
     useImperativeHandle(

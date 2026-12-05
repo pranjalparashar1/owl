@@ -1,13 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
-import type { Orientation } from '../types';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { Orientation, PageEntity, PerchRecord } from '../types';
 import { lookup, normalizeQuery, OfflineError, rankCandidates, ServiceError, type LookupResponse } from '../services/wikipedia';
-import LookupCard from './LookupCard';
+import LookupCard, { WebSearch } from './LookupCard';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { BackIcon, CloseIcon, PlusIcon, SearchIcon } from './icons';
+
+// 2.6 Perch: its views load with the first Owl button tap, never with a plain lookup
+const PerchList = lazy(() => import('../features/perch/PerchList'));
+const InThisBook = lazy(() => import('../features/perch/InThisBook'));
 
 export interface LookupRequest {
   query: string;
   id: number; // bump to re-run the same query
+  /** 2.6: opened from the Owl button: the page's names first (Perch), lookups pushed on top */
+  perch?: boolean;
+}
+
+/** 2.6 Perch, from the reader: the names on the page and, as it's read, the whole book's index. */
+export interface PerchState {
+  page: number;
+  /** null while the page is read */
+  entities: PageEntity[] | null;
+  record: PerchRecord | null;
 }
 
 interface Props {
@@ -16,14 +30,27 @@ interface Props {
   onClose: () => void;
   /** Capitalised terms near the selection on its page: one-tap chips, and they rank candidates. */
   pageTerms?: string[];
+  perch?: PerchState | null;
+  /** 2.6: a page pill in "In this book": close and go there */
+  onJump?: (page: number) => void;
 }
 
+// `terms` (2.6): the names that rank its candidates (a Perch lookup: the page's other names)
 type View =
-  | { status: 'loading'; query: string }
-  | { status: 'done'; query: string; exactTitle?: boolean; response: LookupResponse }
-  | { status: 'error'; query: string; exactTitle?: boolean; message: string; detail?: string };
+  | { status: 'perch'; query: ''; terms?: undefined }
+  | { status: 'loading'; query: string; terms?: string[] }
+  | { status: 'done'; query: string; exactTitle?: boolean; response: LookupResponse; terms?: string[] }
+  | {
+      status: 'error';
+      query: string;
+      exactTitle?: boolean;
+      message: string;
+      detail?: string;
+      offline?: boolean;
+      terms?: string[];
+    };
 
-type RunOpts = { exactTitle?: boolean; push?: boolean; retry?: boolean; refresh?: boolean };
+type RunOpts = { exactTitle?: boolean; push?: boolean; retry?: boolean; refresh?: boolean; terms?: string[] };
 
 const ANIM_MS = 380;
 const SWIPE_CLOSE_PX = 90;
@@ -33,7 +60,7 @@ const FLICK_MS = 160; // how far a release "throws" the sheet, in ms of current 
  * Side-sheet in landscape (book stays visible on the left), bottom-sheet in portrait.
  * Takes a plain query request, so any source can drive it.
  */
-export default function LookupDrawer({ request, orientation, onClose, pageTerms }: Props) {
+export default function LookupDrawer({ request, orientation, onClose, pageTerms, perch, onJump }: Props) {
   const open = request !== null;
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
@@ -73,21 +100,23 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
 
   async function run(query: string, opts: RunOpts = {}) {
     const id = ++runId.current;
-    const loading: View = { status: 'loading', query };
+    const terms = opts.terms ?? (opts.push || opts.retry || opts.refresh ? stack[stack.length - 1]?.terms : undefined);
+    const loading: View = { status: 'loading', query, terms };
     setStack((s) => (opts.push ? [...s, loading] : opts.retry || opts.refresh ? [...s.slice(0, -1), loading] : [loading]));
     let next: View;
     try {
       // no book context here: a title like "The Gathering Storm" poisons the search. The page's own
       // terms rank the candidates instead (below), and the context stays a one-tap chip.
       const response = await lookup(query, { exactTitle: opts.exactTitle, refresh: opts.refresh });
-      next = { status: 'done', query, exactTitle: opts.exactTitle, response };
+      next = { status: 'done', query, exactTitle: opts.exactTitle, response, terms };
     } catch (e) {
       next = {
         status: 'error',
         query,
         exactTitle: opts.exactTitle,
+        terms,
         ...(e instanceof OfflineError
-          ? { message: "You're offline, and this hasn't been looked up before." }
+          ? { message: "You're offline, and this hasn't been looked up before.", offline: true }
           : e instanceof ServiceError
             ? {
                 message: e.message,
@@ -103,6 +132,12 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
 
   useEffect(() => {
     if (!request) return;
+    if (request.perch) {
+      runId.current++;
+      setInput('');
+      setStack([{ status: 'perch', query: '' }]);
+      return;
+    }
     setInput(normalizeQuery(request.query) || request.query);
     run(request.query);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -235,7 +270,8 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = input.trim();
-    if (q) run(q);
+    // 2.6: a search from the Perch list goes on top of it, so Back returns to the list
+    if (q) run(q, { push: stack[0]?.status === 'perch' });
     (document.activeElement as HTMLElement | null)?.blur();
   };
 
@@ -295,6 +331,8 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
                 data-part="Lookup back button"
                 onClick={() => {
                   runId.current++;
+                  const prev = stack[stack.length - 2];
+                  if (prev?.status === 'perch') setInput('');
                   setStack((s) => s.slice(0, -1));
                 }}
                 className="rounded-full p-2 text-muted active:bg-fill"
@@ -375,11 +413,35 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms 
               >
                 Retry
               </button>
+              {!current.offline && (
+                <div className="mt-6 -mx-5">
+                  <WebSearch query={current.query} />
+                </div>
+              )}
             </div>
+          )}
+          {current?.status === 'perch' && perch && (
+            <Suspense fallback={null}>
+              <PerchList
+                entities={perch.entities}
+                page={perch.page}
+                onPick={(label) => {
+                  setInput(label);
+                  // the page's other names rank the right "Epping" first
+                  const terms = (perch.entities ?? []).map((e) => e.label).filter((l) => l !== label);
+                  run(label, { push: true, terms });
+                }}
+              />
+            </Suspense>
+          )}
+          {current && current.status !== 'perch' && perch?.record && (
+            <Suspense fallback={null}>
+              <InThisBook key={current.query} record={perch.record} query={current.query} onJump={(p) => onJump?.(p)} />
+            </Suspense>
           )}
           {current?.status === 'done' && (
             <LookupCard
-              result={rankCandidates(current.response.result, contextTerms)}
+              result={rankCandidates(current.response.result, current.terms ?? contextTerms)}
               fromCache={current.response.fromCache}
               compact={!landscape}
               onMapOpen={() => setDetent('full')}

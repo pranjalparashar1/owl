@@ -49,7 +49,13 @@ export default function LookupCard({ result, fromCache, onPickCandidate, compact
       </>
     );
   }
-  return <Article result={result} fromCache={fromCache} compact={compact} onMapOpen={onMapOpen} onRefresh={onRefresh} />;
+  // 2.6 (pranjal): a way to dig past Wikipedia under every result
+  return (
+    <>
+      <Article result={result} fromCache={fromCache} compact={compact} onMapOpen={onMapOpen} onRefresh={onRefresh} />
+      {web}
+    </>
+  );
 }
 
 function Candidates({
@@ -92,8 +98,8 @@ function Candidates({
   );
 }
 
-/** Never strand the reader: one tap to the web. */
-function WebSearch({ query }: { query: string }) {
+/** Never strand the reader: one tap to the web (in Safari from the Home Screen app, Learnings 35). */
+export function WebSearch({ query }: { query: string }) {
   return (
     <div className="px-4 pb-5">
       <a

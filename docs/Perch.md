@@ -8,6 +8,35 @@ polished. It replaces `docs/xray-rebuild-spec.md`.
 The last commit with the full X-Ray implementation is **`23927ca`** (Owl 1.8.3 on `main`).
 `git show 23927ca:<path>` recovers any file in §9.
 
+## 0. As built in 2.6 (pranjal's design, 2026-12-05)
+
+2.6 ships Perch with pranjal's design, which replaces parts of this spec. Where the sections
+below disagree, this one wins.
+
+- **Entry point: the Owl button** (`PerchIcon`) left of ✂ in the top bar. It opens the lookup drawer
+  on a `perch` root view, "On this page" (`PerchList`): the page's people, places, organisations and
+  terms with kind dots. A tap pushes a normal Wikipedia lookup; Back returns to the list. The page's
+  other names rank disambiguation candidates (the view's `terms`). No row of chips in lookup cards.
+- **No pdf.js in the worker.** `perchWorker.ts` is text in, names out (compromise + `capitalisedTerms`);
+  the reader hands it text through `ReaderHandle.getPageText(n)`, so Classic PDF, Spread PDF and EPUB
+  work the same and no second copy of the PDF is held (M10). The old X-Ray worker already worked
+  this way; §3.1 and §4 below describe a design that was never built.
+- **Whole book: after the first Owl tap** in a book (not on open), `startIndexing` reads every page
+  with `getPageText(n, { idle: true })`: Classic uses the render queue's idle slot (waits out every
+  scroll, fling and pinch, Learnings 1); Spread reads raw pdf.js text (never a page layout); an EPUB
+  reads its blocks from memory. 10 pages a batch, a 30 ms breath between pages, checkpoint each
+  batch, resumes next time. An EPUB's record carries its page cut (`flow`): another cut starts over.
+- **In this book**: one line above any lookup of an indexed name once the index is loaded
+  ("p. 3 · 4 pages", "so far" while reading); it opens the first mention and a pill per page. A pill
+  closes the drawer and jumps with `jumpTo`, so the existing back chip is the return chip.
+- **Store: IndexedDB v6** (`perch`, keyPath `bookId`); v5 is `thumbs` (1.9.1). Deleted with its book in
+  `deleteBook`'s one transaction.
+- **Search on Google** is under every result now (article, choices, section, not found) and under a
+  failed lookup (not offline). It still goes to Safari from the Home Screen app, not the in-app sheet
+  (Learnings 35: coming back from that sheet froze Owl).
+- Nothing of Perch loads before the first tap: worker, compromise, `PerchList`, `InThisBook`, client
+  and indexer are all dynamic imports (`tests/e2e/perch-2.6.spec.ts` checks it).
+
 ## 1. What stays in Owl 1.x (the lookup part)
 
 Only the part of X-Ray that made **lookups** better is kept, and it needs no index, worker or setting:
@@ -135,7 +164,7 @@ interface PerchRecord {
 }
 ```
 
-- **Store:** a new IndexedDB store `perch` (keyPath `bookId`) in a new version (v5). Never reuse
+- **Store:** a new IndexedDB store `perch` (keyPath `bookId`) in a new version (v6; v5 is `thumbs`). Never reuse
   `bookIndex`. Upgrades only add or delete stores; `books`, `files`, `lookupCache` and `clips` are never
   touched.
 - **Indexing** (`startIndexing({ bookId, data, onBatch }) → stop()`): load the saved record; start over if
@@ -202,10 +231,10 @@ Removed in this PR (the last X-Ray remnant): `worker: { format: 'es' }` in `vite
 
 ## 10. Rebuild checklist
 
-- [ ] Agree the entry point and icon with the user (§7).
-- [ ] Worker with its own pdf.js document; no main-thread text extraction (§3.1).
-- [ ] `pause` / `resume` wired to `RenderScheduler.scrolling` and `.held` (§3.4).
-- [ ] `perch` store in IDB v5; row deleted with its book (§6).
-- [ ] Tagger only inside the worker chunk; nothing loads before first use (§3.3).
-- [ ] Entity labels feed `rankCandidates` when the drawer has them (§2.4).
+- [x] Agree the entry point and icon with the user (§0: the Owl button).
+- [x] Worker takes text from the reader, no pdf.js inside (§0, replaces §3.1).
+- [x] Paused for gestures: Classic reads in the scheduler's idle slot; Spread reads text only, with breaths (§0).
+- [x] `perch` store in IDB v6; row deleted with its book (§6).
+- [x] Tagger only inside the worker chunk; nothing loads before first use (§3.3).
+- [x] Entity labels feed `rankCandidates` when the drawer has them (§2.4).
 - [ ] Tests in §8 pass; real-iPhone fling and pinch at full frame rate.

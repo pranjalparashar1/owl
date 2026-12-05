@@ -426,6 +426,15 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     hug a photo (only drawings, for their labels), so its caption is text. Test:
     `roles-2.5.5.21.spec.ts` (`opener.pdf`, `make-opener.py`).
 
+52. **A feature that reads the book takes text from the reader, never a second PDF** (2.6 Perch,
+    pranjal). X-Ray's spec put pdf.js inside its worker; that is a second copy of the book in RAM
+    (on top of the main thread's and the render pool's, M10) and can't read an EPUB. Perch's worker
+    takes plain text from `getPageText(n)` and returns names. A background read asks for
+    `{ idle: true }`: Classic queues it in the scheduler's idle slot (rule 1); Spread reads raw text,
+    never `getFlow` (which lays out a page and keeps it); an EPUB reads its blocks. Line breaks go
+    before tagging, or "Jensen / Huang" across a wrap isn't a name. compromise takes "Santa Clara"
+    for a person (Clara): a person you're "in" is a place. Test: `perch-2.6.spec.ts`.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

@@ -377,6 +377,9 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     the book's page cut; another cut opens at the chapter's start and hides Export on stale clips.
     EPUB text is never put in the DOM as HTML (blocks of runs, `textContent` only), which is what
     keeps scripts and handlers out: keep it that way (`hostile.epub` test).
+    2.5.3 (pranjal: a PDF reopened at its chapter's start): `openAt` keeps the screen inside the saved
+    page's columns (`pageColumns`), so an exact spot that isn't found can't fall back to the run's
+    first screen. Book-independent on purpose (pranjal: one real PDF would overfit).
 
 ## 1. Scrolling, paging and zoom stutters
 

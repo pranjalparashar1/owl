@@ -36,6 +36,7 @@ import {
   cmpPos,
   columnCount,
   columnOfPos,
+  pageColumns,
   posAtColumn,
   posFromY,
   setHyphenator,
@@ -796,10 +797,13 @@ const SpreadReader = memo(
         if (!s || g0 !== gen.current) return;
         for (const old of chain.current) old.wrap?.remove();
         chain.current = [s];
-        const col = Math.max(
-          0,
-          Math.min(s.screens * geo.current.cols - 1, columnOfPos(s.flow!, { ...target, page }, geo.current.pitch)),
-        );
+        // 2.5.3: whatever the exact spot does, the screen is on the saved page: a spot that isn't found
+        // (columnOfPos falls back to the section's start or the next mark) is kept to that page's columns
+        const pitch = geo.current.pitch;
+        let want = columnOfPos(s.flow!, { ...target, page }, pitch);
+        const span = pageColumns(s.flow!, page, pitch);
+        if (span) want = Math.min(span[1], Math.max(span[0], want));
+        const col = Math.max(0, Math.min(s.screens * geo.current.cols - 1, want));
         s.first = 0;
         place(s);
         screen.current = Math.floor(col / geo.current.cols);

@@ -650,6 +650,34 @@ export function columnOfPos(host: HTMLElement, p: Pos, pitch: number): number {
   return r ? colOf(h, r, pitch) : 0;
 }
 
+/** 2.5.3: the first and last columns holding PDF page `page`'s text in this section (the next
+ * page's first column when the page has no text here), or null when nothing is at or after it. */
+export function pageColumns(host: HTMLElement, page: number, pitch: number): [number, number] | null {
+  const h = host.getBoundingClientRect();
+  let lo = Infinity;
+  let hi = -Infinity;
+  let next: HTMLElement | undefined;
+  for (const el of marks(host)) {
+    const p = +el.dataset.p!;
+    if (p > page) {
+      next ??= el;
+      continue;
+    }
+    if (p !== page) continue;
+    for (const r of el.getClientRects()) {
+      if (r.width <= 0) continue;
+      const c = colOf(h, r, pitch);
+      lo = Math.min(lo, c);
+      hi = Math.max(hi, c);
+    }
+  }
+  if (lo <= hi) return [lo, hi];
+  const r = next?.getClientRects()[0];
+  if (!r) return null;
+  const c = colOf(h, r, pitch);
+  return [c, c];
+}
+
 /** True when `p` is the first thing in its column (nothing of the section above it there). */
 export function atColumnTop(host: HTMLElement, p: Pos): boolean {
   const list = marks(host);

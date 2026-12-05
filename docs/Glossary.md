@@ -9,10 +9,10 @@ at the end).
 | Plain name          | What it is                                                                             | In code                                                 |
 | ------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Library             | The screen listing your books                                                          | `LibraryView` (`src/components/LibraryView.tsx`)        |
-| Library header      | The bar at the top with the owl, "Owl", ⚙ and Import PDF                               | `<header>`, `.library-header` in `LibraryView`          |
+| Library header      | The bar at the top with the owl, "Owl", ⚙ and Import                                   | `<header>`, `.library-header` in `LibraryView`          |
 | Library settings    | ⚙ in the library header; opens the settings panel, theme only                          | "Settings" button, `settingsOpen` in `LibraryView`      |
 | Owl mark            | The owl logo                                                                           | `OwlMark` (`icons.tsx`)                                 |
-| Import PDF button   | Adds a PDF to the shelf                                                                | `importButton` in `LibraryView`                         |
+| Import button       | Adds a PDF or EPUB to the shelf (was Import PDF button until 2.5)                      | `importButton` in `LibraryView`                         |
 | Book card           | One book: cover, title, progress, ⋯ button                                             | `BookCard`, `Cover` in `LibraryView`                    |
 | Book options button | ⋯ under a book card; opens the delete dialog                                           | `onMenu` button in `BookCard`                           |
 | Delete dialog       | "Delete this book?" after ⋯ or a long press                                            | `ConfirmDelete` in `LibraryView`                        |
@@ -91,6 +91,14 @@ at the end).
 | Chapter opener | A chapter's first book page: its text sunk a fifth of the way down, first line in small caps (2.1.3.15)                                                                                                                                                                         | `.sp-open`, `.sp-first`, `--sp-sink`; `typeset` in `book.ts`                                         |
 | Scan strip     | A slice of a page with no text layer, margins and running heads trimmed                                                                                                                                                                                                         | `figure.sp-scan`; `scanInfo`, `stripsOf` (`features/spread/scan.ts`)                                 |
 | Spot           | A place in the book (page, block, character), the same in both modes                                                                                                                                                                                                            | `Pos` in `book.ts`; saved as `pdfPage` + `pdfY`                                                      |
+
+## EPUB (2.5)
+
+| Plain name | What it is                                                                                                                            | In code                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| EPUB book  | An EPUB on the shelf. Always read in Spread (no Classic, Zoom or Open in browser)                                                     | `format: 'epub'`, `openEpub` (`features/epub/epub.ts`) |
+| EPUB page  | In an EPUB, about a screen of text at the default size (600 characters), cut between paragraphs. Folio, scrubber, clips count in them | `PAGE_CHARS`, `flows` in `epub.ts`                     |
+| Picture    | An EPUB's own image, at its own size scaled with the text, true colours in every theme                                                | `figure.sp-pic`, `src` on a `fig` block                |
 
 ## Look up
 

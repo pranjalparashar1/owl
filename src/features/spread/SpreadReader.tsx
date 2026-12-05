@@ -28,6 +28,7 @@ import type { OutlineItem, ReaderHandle, ReaderProps } from '../../components/re
 import type { ReaderTheme } from '../../types';
 import type { PageFlow, TextBlock } from './extract';
 import { flowOf } from './flowPage';
+import type { EpubBook } from '../epub/epub';
 import { addPage, setBookWords, type BookWords } from './vocab';
 import {
   atColumnTop,
@@ -177,6 +178,9 @@ const SpreadReader = memo(
     const stageRef = useRef<HTMLDivElement>(null);
     const probeRef = useRef<HTMLDivElement>(null);
     const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
+    /** 2.5: an EPUB instead of a PDF: its pages are made from its text (features/epub) */
+    const [epub, setEpub] = useState<EpubBook | null>(null);
+    const isEpub = props.book.format === 'epub';
     const [pool, setPool] = useState<RenderPool | null | undefined>(undefined);
     const [outline, setOutline] = useState<OutlineItem[] | null>(null);
     const [size, setSize] = useState({ w: 0, h: 0 });
@@ -185,6 +189,34 @@ const SpreadReader = memo(
 
     // ---- the book: one copy on the main thread (outline, page text) and one in a render worker
     useEffect(() => {
+      if (!isEpub) return;
+      let cancelled = false;
+      let opened: EpubBook | null = null;
+      void (async () => {
+        try {
+          const { openEpub } = await import('../epub/epub');
+          const e = await openEpub(data);
+          if (cancelled) return e.dispose();
+          opened = e;
+          await loadBookFont();
+          await loadHyphens(e.lang);
+          if (cancelled) return;
+          setLang(e.lang);
+          setPool(null); // no render workers: an EPUB's pictures are images, not page crops
+          setOutline(e.outline);
+          setEpub(e);
+        } catch (err) {
+          console.error(err);
+          if (!cancelled) propsRef.current.onError("This EPUB couldn't be opened. It may be damaged or DRM-protected.");
+        }
+      })();
+      return () => {
+        cancelled = true;
+        opened?.dispose();
+      };
+    }, [data, isEpub]);
+    useEffect(() => {
+      if (isEpub) return;
       let cancelled = false;
       let loaded: PDFDocumentProxy | null = null;
       const task = pdfjs.getDocument({ data: new Uint8Array(data.slice(0)) });
@@ -215,7 +247,7 @@ const SpreadReader = memo(
         task.destroy();
         loaded?.destroy();
       };
-    }, [data]);
+    }, [data, isEpub]);
     useEffect(() => {
       if (!doc) return;
       let cancelled = false;
@@ -231,7 +263,8 @@ const SpreadReader = memo(
         opened?.destroy();
       };
     }, [doc, data]);
-    const numPages = doc?.numPages ?? 0;
+    const numPages = doc?.numPages ?? epub?.flows.length ?? 0;
+    const ready = !!(doc || epub);
 
     // ---- screen size
     useEffect(() => {
@@ -273,6 +306,27 @@ const SpreadReader = memo(
     }, [doc, pool]);
     const getFlow = useCallback(
       (n: number): Promise<PageFlow | null> => {
+        if (epub) {
+          const flow = epub.flows[n - 1];
+          if (!flow) return Promise.resolve(null);
+          let f = flows.current.get(n);
+          if (!f) {
+            // 2.5: a picture's size first, so the page is laid out once, at its final height
+            const pics = flow.blocks.filter((b) => b.k === 'fig' && b.src && !b.iw);
+            f = Promise.all(
+              pics.map(async (b) => {
+                if (b.k !== 'fig' || !b.src) return;
+                const sz = await epub.size(b.src);
+                [b.iw, b.ih] = sz ? [sz.w, sz.h] : [0, 0];
+              }),
+            ).then(() => {
+              flowsDone.current.set(n, flow);
+              return flow;
+            });
+            flows.current.set(n, f);
+          }
+          return f;
+        }
         if (!doc || n < 1 || n > doc.numPages) return Promise.resolve(null);
         let f = flows.current.get(n);
         if (!f) {
@@ -289,14 +343,16 @@ const SpreadReader = memo(
         return f;
       },
       // eslint-disable-next-line react-hooks/exhaustive-deps -- wordsGen: flows read again with the book's words
-      [doc, pool, wordsGen],
+      [doc, epub, pool, wordsGen],
     );
 
     // ---- chunks: CHUNK pages, restarting at each chapter
     const chapters = useRef(new Set<number>());
     useEffect(() => {
       chapters.current = new Set((outline ?? []).filter((o) => o.depth === 0 && o.page > 1).map((o) => o.page));
-    }, [outline]);
+      // 2.5: each of an EPUB's documents starts a new page, as it does in any e-reader
+      for (const st of epub?.starts ?? []) if (st > 1) chapters.current.add(st);
+    }, [outline, epub]);
     const chunkEnd = useCallback(
       (page: number) => {
         const starts = [1, ...[...chapters.current].sort((a, b) => a - b)];
@@ -509,7 +565,26 @@ const SpreadReader = memo(
     // ---- figures and scan strips: crops drawn in the theme
     const drawSec = useCallback(
       async (s: Sec, th: ReaderTheme, into?: Map<HTMLElement, HTMLCanvasElement>) => {
-        if (!s.flow || !doc) return;
+        if (!s.flow) return;
+        if (epub) {
+          // 2.5: an EPUB's pictures as they are, in every theme (rule 40)
+          const pics = [...s.flow.querySelectorAll<HTMLElement>('figure.sp-pic')].filter((f) => !f.firstChild);
+          await Promise.all(
+            pics.map(async (fig) => {
+              const u = await epub.url(fig.dataset.src!);
+              if (!u || fig.firstChild) return;
+              const img = new Image();
+              img.alt = '';
+              img.decoding = 'async';
+              img.draggable = false;
+              img.src = u;
+              await img.decode().catch(() => {});
+              fig.replaceChildren(img);
+            }),
+          );
+          return;
+        }
+        if (!doc) return;
         const figs = [...s.flow.querySelectorAll<HTMLElement>('figure.sp-fig')];
         const dpr = Math.min(3, window.devicePixelRatio || 1);
         await Promise.all(
@@ -539,7 +614,7 @@ const SpreadReader = memo(
           }),
         );
       },
-      [doc, pool],
+      [doc, epub, pool],
     );
 
     // ---- position
@@ -709,12 +784,12 @@ const SpreadReader = memo(
     /** Lays the book out afresh with `target` on screen (open, jump, new text size or screen). */
     const openAt = useCallback(
       async (target: Pos) => {
-        if (!doc || !size.w || !trackRef.current) return;
+        if (!ready || !size.w || !trackRef.current) return;
         const g0 = ++gen.current;
         computeGeo();
         placeGrip();
         setBusy(true);
-        const page = Math.min(Math.max(1, target.page), doc.numPages);
+        const page = Math.min(Math.max(1, target.page), numPages);
         const s = await build({ page: chunkStart(page), b: 0, c: 0 }, null, g0);
         if (!s || g0 !== gen.current) return;
         for (const old of chain.current) old.wrap?.remove();
@@ -734,18 +809,18 @@ const SpreadReader = memo(
         report(false);
         void tend();
       },
-      [doc, size.w, computeGeo, build, chunkStart, drawSec, report, tend],
+      [ready, numPages, size.w, computeGeo, build, chunkStart, drawSec, report, tend],
     );
 
     // first open, at the saved spot (or the one handed over from Classic)
     const opened = useRef(false);
     useEffect(() => {
-      if (!doc || pool === undefined || outline === null || !size.w) return;
+      if (!ready || pool === undefined || outline === null || !size.w) return;
       const p = propsRef.current;
       const at = p.startAt ?? { page: p.book.progress.pdfPage ?? 1, y: p.book.progress.pdfY ?? 0 };
       const target = opened.current && posRef.current ? posRef.current : null;
       opened.current = true;
-      const page = Math.min(Math.max(1, at.page), doc.numPages);
+      const page = Math.min(Math.max(1, at.page), numPages);
       // 2.4: the exact spot saved last time, while Classic hasn't moved since
       const sp = p.book.progress.spot;
       const exact = !p.startAt && sp && sp.page === page && sp.y === (p.book.progress.pdfY ?? 0) ? sp : null;
@@ -753,7 +828,7 @@ const SpreadReader = memo(
       else if (exact) void openAt({ page, b: exact.b, c: exact.c });
       else void getFlow(page).then((f) => openAt(f ? posFromY(f, at.y) : { page, b: 0, c: 0 }));
       // re-runs on a new text size or screen size: same place, new pages
-    }, [doc, pool, outline, size.w, size.h, fontPx, openAt, getFlow]);
+    }, [ready, numPages, pool, outline, size.w, size.h, fontPx, openAt, getFlow]);
 
     // ---- turning
     const turnTimer = useRef(0);
@@ -1347,14 +1422,16 @@ const SpreadReader = memo(
       ref,
       () => ({
         goToPage: (n, frac = 0) => {
-          if (!doc) return;
-          const page = Math.min(Math.max(1, Math.round(n)), doc.numPages);
+          if (!ready) return;
+          const page = Math.min(Math.max(1, Math.round(n)), numPages);
           void getFlow(page).then((f) => openAt(f ? posFromY(f, frac) : { page, b: 0, c: 0 }));
         },
         zoom: () => {},
         previewUrl,
         getPageText,
         getDocument: () => doc,
+        // 2.5: an EPUB's passage for Export and Save to clips (no PDF to read it from)
+        passage: epub ? async (range) => (await import('../epub/passage')).epubPassage(epub.flows, range) : undefined,
         getOutline: async () => outline ?? [],
         prepareTheme,
         getPosition: () => {
@@ -1369,6 +1446,15 @@ const SpreadReader = memo(
             const blk = f && !f.scanned ? f.blocks[b] : undefined;
             if (!blk) return null;
             const ln = blk.k !== 'fig' ? blk.ln : undefined;
+            if (epub && blk.k !== 'fig') {
+              // 2.5: an EPUB's page fractions count characters, so a clip cuts at the very letter
+              const len = Math.max(
+                1,
+                blk.runs.reduce((a, r) => a + r.t.length, 0),
+              );
+              const at = (k: number) => blk.y0 + ((blk.y1 - blk.y0) * Math.min(len, Math.max(0, k))) / len;
+              return { y0: at(c), y1: at(c + 1) };
+            }
             if (!ln?.length) return { y0: blk.y0, y1: blk.y1 };
             let i = 0;
             while (i + 3 < ln.length && ln[i + 3] <= c) i += 3;
@@ -1376,7 +1462,7 @@ const SpreadReader = memo(
           },
         },
       }),
-      [doc, getFlow, openAt, previewUrl, getPageText, outline, prepareTheme],
+      [doc, epub, ready, numPages, getFlow, openAt, previewUrl, getPageText, outline, prepareTheme],
     );
 
     return (

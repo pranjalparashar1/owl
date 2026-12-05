@@ -48,9 +48,16 @@ export interface TextBlock {
   /** 2.4.5.3: its PDF lines, three numbers each: the character (in the block's text) the line starts
    * at, and its top and foot as page fractions. Clip Mode in Spread cuts whole PDF lines from them. */
   ln?: number[];
+  /** 2.5, EPUB: a line of verse or an address (a <br> ended the one before): no indent, no gap */
+  line?: 1;
 }
 export interface FigureBlock {
   k: 'fig';
+  /** 2.5, EPUB: the picture's path in the book, drawn as it is (not a crop of a page) */
+  src?: string;
+  /** 2.5, EPUB: its size in pixels, known once loaded (EpubBook.size) */
+  iw?: number;
+  ih?: number;
   /** the region of the page, as fractions */
   x0: number;
   y0: number;

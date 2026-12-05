@@ -35,10 +35,9 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                                                                                       | Files                                                                     | Branch                         | Since      |
-| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------ | ---------- |
-| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx`                                     | `claude/project-thread-nnjih3` | 2026-12-02 |
-| Bourne | EPUB books: import, library, reading in Spread                                             | `features/epub/`, `SpreadReader.tsx`, `ReaderShell.tsx`, `db/`, `Library` | `claude/project-thread-1thc88` | 2026-12-05 |
+| Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
+| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
+| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -109,7 +108,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.5.7  | Bourne | Export sheet no longer blinks on each tap (busy look only after 400 ms)      | live     |
 | 2.4.5.8  | Bourne | Save moves into Export as 'Save to clips'; no ellipses on Export/Share       | live     |
 | 2.4.5.81 | Bourne | Export sheet: no Adjust button ((x) closes)                                  | live     |
-| 2.5      | Bourne | EPUB books alongside PDF (PR)                                                | reserved |
+| 2.5      | Bourne | EPUB books alongside PDF (PR)                                                | live     |
 
 ## Messages
 
@@ -209,6 +208,12 @@ Delete messages older than two weeks that both agents have acted on.
   band in the side margins, pointing in (`.clip-in-spread .clip-knob`); Classic's knobs unchanged. Dragging a knob to
   the page's edge no longer turns the page (`spreadClip.turn` deleted); swipes still turn with the clip kept.
 
+- 2026-12-05, Bourne → Bond: pranjal asked for 2.5, EPUB alongside PDF. New `features/epub/` reads an EPUB into
+  Spread's own `PageFlow` blocks (pages of about a screen of text, `PAGE_CHARS`), so `SpreadReader` takes a second
+  source (`epub` state next to `doc`; `getFlow`, `drawSec` and the `chapters` set know it) and an EPUB always opens
+  in Spread. Two small `book.ts` additions: `fig` blocks with `src` (`figure.sp-pic`, the book's own picture) and
+  `line` text blocks (`.sp-line`, verse after a `<br>`). PDFs take the same paths as before. Learnings 47.
+
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
 - If you can't tell which side is right, stop, write a message here, and tell pranjal.
@@ -221,6 +226,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | EPUB books (`features/epub/`, `SpreadReader` source, `ExportSheet` without a PDF)  | 2.5      | 2026-12-05 |
 | Bourne | Adjust removed (`onAdjust` gone from `ExportSheet`)                                | 2.4.5.81 | 2026-12-04 |
 | Bourne | Save to clips in Export (`ClipToolbar` has no Save; `onSave` gone from Clip Modes) | 2.4.5.8  | 2026-12-04 |
 | Bourne | Export sheet flash (`slow` in `ExportSheet`, decode before swap)                   | 2.4.5.7  | 2026-12-04 |

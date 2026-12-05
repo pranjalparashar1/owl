@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { BookPoint, BookRecord, ClipRange, ClipRecord, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
-import { getBookFile, touchBook, updateProgress } from '../db/libraryDb';
+import { getBookFile, putClip, touchBook, updateProgress } from '../db/libraryDb';
 import { nearbyTerms } from '../lib/terms';
 import { comparePoints, pointAt } from '../features/clip/points';
 import { clearTextSelection, useTextSelection } from '../hooks/useTextSelection';
@@ -113,7 +113,9 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const onLocation = useCallback((loc: ReaderLocation) => setLocation(loc), []);
 
   // ---- 2.1 reading modes: the new reader opens where the old one was
-  const spread = settings.readingMode === 'spread';
+  // 2.5: an EPUB has no pages to show as they are: it's always read in Spread
+  const epub = book.format === 'epub';
+  const spread = epub || settings.readingMode === 'spread';
   const [startAt, setStartAt] = useState<BookPoint | null>(null);
   const onMode = (mode: ReadingMode) => {
     if (mode === settings.readingMode) return;
@@ -176,6 +178,24 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
   const saveClipRange = async (range: ClipRange) => {
     const doc = readerRef.current?.getDocument();
+    const passage = readerRef.current?.passage;
+    if (!doc && passage) {
+      // 2.5, EPUB: titled from the book's own text
+      const { preview } = await import('../features/clip/text');
+      const { title, previewText } = preview(await passage(range).catch(() => []));
+      await putClip({
+        id: crypto.randomUUID(),
+        bookId: book.id,
+        startPage: range.start.page,
+        startY: range.start.y,
+        endPage: range.end.page,
+        endY: range.end.y,
+        title,
+        previewText,
+        createdAt: Date.now(),
+      });
+      return;
+    }
     if (!doc) return;
     const { saveClip } = await import('../features/clip/save');
     await saveClip(doc, book.id, range);
@@ -578,10 +598,11 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         onTheme={onTheme}
         pendingTheme={pendingTheme}
         onZoom={(dir) => readerRef.current?.zoom(dir)}
-        onMode={onMode}
+        onMode={epub ? undefined : onMode}
+        epub={epub}
         onTextSize={onTextSize}
         onScrubber={(on) => onSettings(spread ? { spreadScrubber: on } : { scrubber: on })}
-        onOpenInBrowser={inBrowser && file ? openInBrowser : undefined}
+        onOpenInBrowser={inBrowser && file && !epub ? openInBrowser : undefined}
         onClose={() => setSettingsOpen(false)}
         onClips={() => {
           setSettingsOpen(false);
@@ -635,11 +656,12 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             }}
           />
         )}
-        {exportRange && readerRef.current?.getDocument() && (
+        {exportRange && (readerRef.current?.getDocument() || readerRef.current?.passage) && (
           <ExportSheet
             book={book}
             range={exportRange}
-            doc={readerRef.current.getDocument()!}
+            doc={readerRef.current.getDocument()}
+            passage={readerRef.current.passage}
             theme={settings.theme}
             onClose={() => setExportRange(null)}
             onSave={exportFrom === 'clips' ? undefined : saveClipRange}

@@ -24,14 +24,17 @@ import {
 } from './compose';
 import { spanLabel } from './layout';
 import { canShareFile, fileName, shareFile } from './share';
-import { citationText, passageBlocks, toMarkdown, type Citation } from './text';
+import { citationText, passageBlocks, toMarkdown, type Block, type Citation } from './text';
 
 type Format = 'image' | 'pdf' | 'markdown';
 
 interface Props {
   book: BookRecord;
   range: ClipRange;
-  doc: PDFDocumentProxy;
+  /** null for an EPUB (2.5): no PDF and no Original image, only text set again */
+  doc: PDFDocumentProxy | null;
+  /** 2.5, EPUB: the passage's text, from the book's own blocks */
+  passage?: (range: ClipRange) => Promise<Block[]>;
   theme: ReaderTheme;
   onClose: () => void;
   /** Back to Clip Mode with this range, to move the handles. */
@@ -66,10 +69,16 @@ function loadPrefs(): Prefs {
   return d;
 }
 
-export default function ExportSheet({ book, range, doc, theme, onClose, onSave }: Props) {
+/** A passage's text: from the PDF's text layer, or (2.5, EPUB) from the book's own blocks. */
+const blocksOf = (doc: PDFDocumentProxy | null, passage: Props['passage'], r: ClipRange): Promise<Block[]> =>
+  doc ? passageBlocks(doc, r) : (passage?.(r) ?? Promise.resolve([]));
+
+export default function ExportSheet({ book, range, doc, passage, theme, onClose, onSave }: Props) {
   const [format, setFormat] = useState<Format>('image');
   const [prefs, setPrefs] = useState(loadPrefs);
-  const { style, mark } = prefs;
+  const { mark } = prefs;
+  // 2.5: an EPUB has no pages to picture, so its image is always Editorial
+  const style: Style = doc ? prefs.style : 'editorial';
   const setPref = (patch: Partial<Prefs>) =>
     setPrefs((p) => {
       const next = { ...p, ...patch };
@@ -130,8 +139,8 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onSave }
         built.current?.content.then((c) => (c.canvas.width = 0)).catch(() => {});
         const content =
           style === 'editorial'
-            ? passageBlocks(doc, range).then((blocks) => editorialContent(blocks, imgTheme, width))
-            : originalContent(doc, range, imgTheme, width);
+            ? blocksOf(doc, passage, range).then((blocks) => editorialContent(blocks, imgTheme, width))
+            : originalContent(doc!, range, imgTheme, width);
         built.current = { key, content };
       }
       const content = await built.current.content;
@@ -168,7 +177,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onSave }
     return () => {
       alive = false;
     };
-  }, [format, style, imgTheme, highlights, mark, doc, range, cite, book.title, label]);
+  }, [format, style, imgTheme, highlights, mark, doc, passage, range, cite, book.title, label]);
   useEffect(() => setHighlights(new Set()), [style, range]);
 
   // ---- PDF and Markdown
@@ -181,14 +190,14 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onSave }
     (async () => {
       let file: File;
       let text: string | undefined;
-      if (format === 'pdf') {
+      if (format === 'pdf' && doc) {
         const pdf = await import('./pdf');
         const stored = await getBookFile(book.id);
         if (!stored) throw new Error('The book file is missing.');
         const bytes = await pdf.exportCroppedPdf(stored.data, doc, range, cite);
         file = new File([bytes as BlobPart], fileName(book.title, label, 'pdf'), { type: 'application/pdf' });
       } else {
-        text = toMarkdown(await passageBlocks(doc, range), cite);
+        text = toMarkdown(await blocksOf(doc, passage, range), cite);
         file = new File([text], fileName(book.title, label, 'md'), { type: 'text/markdown' });
       }
       if (!alive) return;
@@ -199,7 +208,7 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onSave }
     return () => {
       alive = false;
     };
-  }, [format, doc, range, cite, book.id, book.title, label]);
+  }, [format, doc, passage, range, cite, book.id, book.title, label]);
   useEffect(
     () => () => {
       result?.urls.forEach((u) => URL.revokeObjectURL(u));
@@ -290,48 +299,52 @@ export default function ExportSheet({ book, range, doc, theme, onClose, onSave }
           </button>
         </div>
         <div className="overflow-y-auto px-4 pb-4">
-          <div className="seg grid-cols-3" role="radiogroup" aria-label="Format">
+          <div className={`seg ${doc ? 'grid-cols-3' : 'grid-cols-2'}`} role="radiogroup" aria-label="Format">
             {(
               [
                 ['image', 'Image'],
                 ['pdf', 'PDF'],
                 ['markdown', 'Markdown'],
               ] as const
-            ).map(([id, name]) => (
-              <button
-                data-part="Export options"
-                key={id}
-                role="radio"
-                aria-checked={format === id}
-                onClick={() => setFormat(id)}
-                className={seg(format === id)}
-              >
-                {name}
-              </button>
-            ))}
+            )
+              .filter(([id]) => doc || id !== 'pdf')
+              .map(([id, name]) => (
+                <button
+                  data-part="Export options"
+                  key={id}
+                  role="radio"
+                  aria-checked={format === id}
+                  onClick={() => setFormat(id)}
+                  className={seg(format === id)}
+                >
+                  {name}
+                </button>
+              ))}
           </div>
 
           {format === 'image' && (
             <div className="mt-2.5 space-y-2">
-              <div className="seg grid-cols-2" role="radiogroup" aria-label="Style">
-                {(
-                  [
-                    ['original', 'Original'],
-                    ['editorial', 'Editorial'],
-                  ] as const
-                ).map(([id, name]) => (
-                  <button
-                    data-part="Export options"
-                    key={id}
-                    role="radio"
-                    aria-checked={style === id}
-                    onClick={() => setPref({ style: id })}
-                    className={seg(style === id)}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
+              {doc && (
+                <div className="seg grid-cols-2" role="radiogroup" aria-label="Style">
+                  {(
+                    [
+                      ['original', 'Original'],
+                      ['editorial', 'Editorial'],
+                    ] as const
+                  ).map(([id, name]) => (
+                    <button
+                      data-part="Export options"
+                      key={id}
+                      role="radio"
+                      aria-checked={style === id}
+                      onClick={() => setPref({ style: id })}
+                      className={seg(style === id)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="seg grid-cols-4" role="radiogroup" aria-label="Image theme">
                 {(['light', 'sepia', 'dark', 'black'] as const).map((t) => (
                   <button

@@ -36,6 +36,8 @@ interface Props {
   onOpenInBrowser?: () => void;
   /** Open this book's saved clips. */
   onClips?: () => void;
+  /** 2.5: an EPUB, read in Spread only (no Reading row, no Zoom) */
+  epub?: boolean;
   label?: string;
   /** Where the panel's top edge sits; the reader's by default. */
   top?: string;
@@ -58,8 +60,9 @@ export default function SettingsPanel(props: Props) {
     onTextSize,
     onScrubber,
     onOpenInBrowser,
+    epub,
   } = props;
-  const spread = settings.readingMode === 'spread';
+  const spread = epub || settings.readingMode === 'spread';
   const scrubberOn = spread ? settings.spreadScrubber : settings.scrubber;
   const sizePct = Math.round((TEXT_SIZES[settings.textSize] / TEXT_SIZES[DEFAULT_TEXT_SIZE]) * 100);
   useEffect(() => {

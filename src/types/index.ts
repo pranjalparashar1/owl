@@ -1,5 +1,5 @@
-/** Owl 1.x opens PDFs only. */
-export type BookFormat = 'pdf';
+/** 2.5: EPUBs too (read in Spread only). */
+export type BookFormat = 'pdf' | 'epub';
 /** `black` is the AMOLED theme: pure #000 page and chrome. */
 export type ReaderTheme = 'light' | 'sepia' | 'dark' | 'black';
 export type Orientation = 'portrait' | 'landscape';

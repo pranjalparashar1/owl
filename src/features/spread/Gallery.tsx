@@ -13,12 +13,18 @@
  * close (`shown` false), flies its own page into the frame and out of it, and fades the wall;
  * the wall only says where the frames are (`GalleryHandle`) and draws its pictures once the page
  * has landed (`live`).
+ *
+ * 2.7.2 (pranjal: the pages took half a second to come): the pages the wall opens on (`warm`) want
+ * their pictures from the moment it's hung, so the worker draws them while the fingers close and
+ * the page flies, and they're in their frames as the wall comes up. Spread keeps every picture it
+ * draws (IndexedDB), so a book's wall opens from storage the next time.
  */
 import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { CloseIcon } from '../../components/icons';
 import type { Block } from './extract';
 import { Mover, HOME, scaledAbout } from './flight';
+import { wallGrid } from './wall';
 
 export interface GalleryProps {
   title: string;
@@ -38,8 +44,12 @@ export interface GalleryProps {
    * sight and out of reach, so the page can fly straight into its frame when the fingers let go.
    */
   shown: boolean;
-  /** pictures are drawn for the pages near the screen (not before the page has landed: rule 1) */
+  /** pictures are drawn for the pages near the screen (watched once the page has landed) */
   live: boolean;
+  /** 2.7.2: the pages the wall opens on: their pictures (or text) are wanted while it's hung */
+  warm: ReadonlySet<number>;
+  /** 2.7.2: the page in the middle of the screen (the worker draws the pictures nearest it first) */
+  onCentre?: (page: number) => void;
   /** laid out and scrolled to the current page (once) */
   onReady: () => void;
   /** a page tapped, spread open under two fingers, or (×, Escape) the page you were on */
@@ -59,15 +69,18 @@ export interface GalleryHandle {
 const ENTER_RATIO = 1.25;
 /** An EPUB page in the frame: this wide at the text's own size (gallery-mini in index.css), then shrunk. */
 const MINI_W = 360;
+const NONE: ReadonlySet<number> = new Set();
 
 type Room = { title: string | null; pages: number[] };
 
 // memo: Spread re-renders while it lays a picked page out under the wall; the wall needn't
 const Gallery = memo(
   forwardRef<GalleryHandle, GalleryProps>(function Gallery(props, ref) {
-    const { numPages, current, rooms: starts, aspect, thumb, blocks, shown, live, onReady, onPick } = props;
+    const { numPages, current, rooms: starts, aspect, thumb, blocks, shown, live, onReady, onPick, onCentre } = props;
     const rootRef = useRef<HTMLDivElement>(null);
     const [near, setNear] = useState<ReadonlySet<number>>(() => new Set());
+    // the pages it opens on, until the watch below has said which are near
+    const [warm, setWarm] = useState(props.warm);
     useFocusTrap(rootRef, shown);
 
     const frameOf = (n: number) =>
@@ -143,6 +156,12 @@ const Gallery = memo(
               }
               return next;
             });
+            // 2.7.2: near takes over from the opening pages in the same render (theirs stay put)
+            setWarm(NONE);
+            const x = root.clientWidth / 2;
+            const y = root.clientHeight / 2;
+            const mid = document.elementFromPoint(x, y)?.closest<HTMLElement>('.gallery-piece') ?? nearestPiece(root, x, y);
+            if (mid) onCentre?.(Number(mid.dataset.page));
           });
         },
         // a screen above and below is drawn ahead, so a flick lands on pictures
@@ -153,10 +172,10 @@ const Gallery = memo(
         io.disconnect();
         cancelAnimationFrame(raf);
       };
-    }, [rooms, live]);
+    }, [rooms, live, onCentre]);
 
     // 2.7.1: a piece off screen isn't laid out or drawn (content-visibility in index.css), so it needs
-    // its height: the grid's own sums (columns at least 92 px, 18 px apart; frame, 7 px, 14 px plaque)
+    // its height: the grid's own sums (wall.ts)
     useLayoutEffect(() => {
       const root = rootRef.current;
       const wall = root?.querySelector<HTMLElement>('.gallery-wall');
@@ -164,9 +183,7 @@ const Gallery = memo(
       const fit = () => {
         const cs = getComputedStyle(wall);
         const w = window.innerWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-        const cols = Math.max(1, Math.floor((w + 18) / (92 + 18)));
-        const colW = (w - (cols - 1) * 18) / cols;
-        root.style.setProperty('--piece-h', `${(colW / aspect + 7 + 14).toFixed(2)}px`);
+        root.style.setProperty('--piece-h', `${wallGrid(w, aspect).pieceH.toFixed(2)}px`);
       };
       fit();
       window.addEventListener('resize', fit);
@@ -280,8 +297,9 @@ const Gallery = memo(
                   <Piece
                     key={n}
                     n={n}
-                    // once the page has landed: near the screen (the page you were on wherever it is)
-                    want={live && (n === current || near.has(n))}
+                    // the pages it opens on from the start; once the page has landed, near the screen
+                    // (and the page you were on wherever it is)
+                    want={warm.has(n) || (live && (n === current || near.has(n)))}
                     current={n === current}
                     thumb={thumb}
                     blocks={blocks}

@@ -151,7 +151,7 @@ export default function StorageSheet({ onClose }: { onClose: () => void }) {
             <div className="mt-3 rounded-xl bg-fill p-3" role="alertdialog" aria-labelledby="storage-q">
               <p id="storage-q" className="text-[14px]">
                 {confirm === 'pictures'
-                  ? 'Clear page pictures? Classic draws them again as you read.'
+                  ? 'Clear page pictures? Owl draws them again as you read.'
                   : `Clear ${info?.lookups.count ?? ''} saved lookups and their photos? They load again when you look something up.`}
               </p>
               <div className="mt-3 flex gap-2">

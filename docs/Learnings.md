@@ -468,6 +468,19 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     landed. 4× CPU, 600-page PDF: pinch raster jobs 208 → 13; flight in 15 → 3 dropped frames; flight
     out 36 dropped, 0 shown → 1 dropped, 27 shown. Chromium isn't the iPhone's compositor: the feel is
     checked on the phone. Test: `flight-2.7.1.spec.ts`.
+56. **What a view opens on is drawn while the gesture that opens it is still going** (2.7.2, pranjal:
+    the gallery took half a second to bring its pages). 2.7.1 asked for the wall's pictures only once
+    the page had landed, and Spread's render pool ranked them from page 1 (Spread never set its
+    `ranker`), so a screen above the wall was drawn before the one you see, one picture at a time: the
+    wall came up empty and filled in 0.2–0.7 s later (1–3 s at 4× CPU). Now the pages the wall opens on
+    (`openingPages`, `wall.ts`) want their pictures from the moment the fingers start closing (in the
+    worker: rule 1 holds pdf.js on the main thread only), the pool ranks by the page mid-screen, every
+    picture is kept in IndexedDB (`thumbs`, as `wallTheme`, beside Classic's, so Storage counts and
+    clears them), and resting on a page 1.2 s draws its wall's pictures one at a time behind Spread's
+    own work (a touch lets them go). A page picked cancels pictures still to draw, so its layout goes
+    first. 4× CPU, 600-page PDF, pinch straight after turning: frames on screen with their picture as
+    the wall comes up 0/15 → 15/15; frames dropped: pinch 8 → 3, wall opening 11 → 2. Test:
+    `gallery-2.7.2.spec.ts`.
 
 ## 1. Scrolling, paging and zoom stutters
 

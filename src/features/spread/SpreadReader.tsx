@@ -29,7 +29,7 @@ import {
 import { pdfjs, type PDFDocumentProxy } from '../../lib/pdfjs';
 import { RenderPool, bitmapCanvas } from '../../lib/renderPool';
 import { tintCanvas } from '../../lib/tint';
-import { WORDS_CACHE, wordsKey } from '../../db/libraryDb';
+import { WORDS_CACHE, getThumbs, putThumbs, wallTheme, wordsKey, type ThumbRecord } from '../../db/libraryDb';
 import { pageImageMatrices, toCanvasSpace } from '../../lib/pageImages';
 import { readOutline } from '../../lib/outline';
 import { pageTextFromItems } from '../../lib/terms';
@@ -46,6 +46,7 @@ import type { EpubBook } from '../epub/epub';
 import { addPage, setBookWords, type BookWords } from './vocab';
 import type { GalleryHandle, GalleryProps } from './Gallery';
 import { HOME, Mover, fitInto, scaledAbout, type Box } from './flight';
+import { openingPages } from './wall';
 import {
   atColumnTop,
   cmpPos,
@@ -183,6 +184,12 @@ const FLY_OUT_MS = 400;
 const HAND_MS = 160;
 /** Page pictures kept for the scrub card and the gallery (least recently used go first). */
 const PREVIEWS_MAX = 240;
+/** 2.7.2: new page pictures are written to IndexedDB this many at a time (and when the gallery closes) */
+const KEEP_EVERY = 24;
+/** 2.7.2: resting on a page this long, the worker draws the gallery's pictures around it */
+const REST_MS = 1200;
+/** ...and only once Spread's own work is done (a preview the gallery or the scrub card asks for is -10) */
+const REST_BIAS = 40;
 
 interface Sec {
   start: Pos;
@@ -731,6 +738,7 @@ const SpreadReader = memo(
           ...(epubRef.current && { flow: epubRef.current.flow }),
         });
         if (turned) p.onPageTurn();
+        restRef.current();
       },
 
       [numPages],
@@ -938,7 +946,13 @@ const SpreadReader = memo(
     // when they let go, the page itself flies into its frame as the wall comes up around it, and a
     // page picked flies back out the same way once Spread has laid it out underneath. Only the GPU
     // works while anything moves (flight.ts, Learnings 55).
-    const [gallery, setGallery] = useState<{ current: number; aspect: number; shown: boolean; live: boolean } | null>(null);
+    const [gallery, setGallery] = useState<{
+      current: number;
+      aspect: number;
+      shown: boolean;
+      live: boolean;
+      warm: ReadonlySet<number>;
+    } | null>(null);
     const galleryRef = useRef<GalleryHandle>(null);
     /** the gallery is open, or a page is flying into or out of it: Spread takes no touches or keys */
     const galleryOn = useRef(false);
@@ -949,30 +963,89 @@ const SpreadReader = memo(
     /** settles once the hung gallery is laid out */
     const hung = useRef<{ done: Promise<void>; resolve: () => void } | null>(null);
     const bookMover = useRef<Mover | null>(null);
+    /** 2.7.2: the opening pages' early draws, let go if the wall is taken down */
+    const warming = useRef<AbortController | null>(null);
+    /** 2.7.2: the worker's order before the wall was hung (Spread's own) */
+    const rankWas = useRef<{ pool: RenderPool; was: RenderPool['ranker'] } | null>(null);
     /** the folio of the screen on show */
     const folioNow = () => {
       const s = secAt(screen.current);
       return s?.folios[screen.current - s.first] ?? posRef.current?.page ?? 1;
+    };
+    /** every frame the shape of this page (a book's pages are one size); an EPUB's, a book page's */
+    const wallAspect = () => {
+      const f = flowsDone.current.get(posRef.current?.page ?? 1);
+      return f?.width && f?.height && !epubRef.current ? f.width / f.height : 2 / 3;
     };
     /** The wall hung out of sight, under a pinch that may yet open it. */
     const hangGallery = () => {
       let resolve!: () => void;
       const done = new Promise<void>((r) => (resolve = r));
       hung.current = { done, resolve };
-      const f = flowsDone.current.get(posRef.current?.page ?? 1);
-      // every frame the shape of this page (a book's pages are one size); an EPUB's, a book page's
-      const aspect = f?.width && f?.height && !epubRef.current ? f.width / f.height : 2 / 3;
+      const aspect = wallAspect();
       galleryAt.current = folioNow();
-      const next = { current: galleryAt.current, aspect, shown: false, live: false };
+      // 2.7.2: the pages the wall opens on are drawn from now, while the fingers close and the page
+      // flies (in the worker, nearest first: rule 1 holds pdf.js on the main thread only), so they're
+      // in their frames when the wall comes up; kept ones come straight from storage
+      const warm = openingPages(galleryAt.current, numPages, aspect, window.innerWidth, window.innerHeight);
+      if (pool && !pool.broken) {
+        rankWas.current ??= { pool, was: pool.ranker };
+        pool.ranker = { current: galleryAt.current, dir: 1 };
+      }
+      warming.current?.abort();
+      const ac = (warming.current = new AbortController());
+      if (!epubRef.current) for (const n of warm) void previewUrl(n, ac.signal);
+      const next = { current: galleryAt.current, aspect, shown: false, live: false, warm: new Set(warm) };
       // laid out in slices between the pinch's frames, never one long task
       startTransition(() => setGallery(next));
     };
     const hangRef = useRef(hangGallery);
     hangRef.current = hangGallery;
+    // 2.7.2: resting on a page, the worker draws the pictures the gallery would open on (one at a
+    // time, after Spread's own work, each once: they're kept), so even a book's first pinch opens
+    // onto its pages. A touch lets the rest go, so a turn waits behind one picture at most.
+    const rest = useRef<{ timer: number; ac: AbortController | null }>({ timer: 0, ac: null });
+    const restless = () => {
+      window.clearTimeout(rest.current.timer);
+      rest.current.ac?.abort();
+      rest.current.ac = null;
+    };
+    const onRest = () => {
+      restless();
+      if (epubRef.current || !pool || pool.broken) return;
+      rest.current.timer = window.setTimeout(async () => {
+        if (pinched.current || galleryOn.current) return;
+        const ac = (rest.current.ac = new AbortController());
+        const store = keptForRef.current(themeRef.current);
+        await store.ready;
+        for (const n of openingPages(folioNow(), numPages, wallAspect(), window.innerWidth, window.innerHeight)) {
+          if (ac.signal.aborted) return;
+          if (store.blobs.has(n) || previews.current.has(n)) continue;
+          await previewUrl(n, ac.signal, REST_BIAS);
+        }
+      }, REST_MS);
+    };
+    const restRef = useRef(onRest);
+    restRef.current = onRest;
+    const restlessRef = useRef(restless);
+    useEffect(() => restless, []);
     const onGalleryReady = useCallback(() => hung.current?.resolve(), []);
+    /** 2.7.2: the worker draws the pictures nearest the middle of the screen first */
+    const onGalleryCentre = useCallback(
+      (page: number) => {
+        if (pool && !pool.broken) pool.ranker = { current: page, dir: 1 };
+      },
+      [pool],
+    );
     const dropGallery = () => {
       hung.current = null;
       setGallery(null);
+      warming.current?.abort();
+      warming.current = null;
+      // (refs only: leaveGallery holds the first render's dropGallery)
+      if (rankWas.current) rankWas.current.pool.ranker = rankWas.current.was;
+      rankWas.current = null;
+      keepNow.current();
     };
     /** The book lifted for a flight: its own layer, moved from its top left corner, on the table. */
     const liftBook = (overWall: boolean) => {
@@ -1088,6 +1161,9 @@ const SpreadReader = memo(
       if (frame?.parentElement) frame.parentElement.dataset.picked = '';
       // held from here, so the pages beside it aren't laid out until it has landed (`tend`)
       pinched.current = true;
+      // 2.7.2: its layout comes before any picture still to draw (the wall is leaving)
+      for (const d of drawing.current.values()) d.cancel();
+      drawing.current.clear();
       if (page !== galleryAt.current) {
         await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
         await pickRef.current(page).catch(() => undefined);
@@ -1362,6 +1438,7 @@ const SpreadReader = memo(
         if (propsRef.current.clipping || galleryOn.current || pinched.current || !bookEl || !view) return;
         if (!secAt(screen.current)?.wrap) return;
         void import('./Gallery'); // ready by the time the fingers have closed a little
+        if (!epubRef.current) void keptForRef.current(themeRef.current).ready; // 2.7.2: the kept pictures, too
         const [a, b] = [...pts.values()];
         const r = view.getBoundingClientRect();
         // a layer now, while nothing moves yet, so the first step has nothing to paint
@@ -1437,6 +1514,7 @@ const SpreadReader = memo(
       };
       const down = (e: PointerEvent) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        restlessRef.current();
         if (galleryOn.current) return; // 2.7.1: the page is flying, or the gallery is over it
         // 2.1.2.4: a primary pointer means no other finger is down. A finger whose up never
         // reached us (iOS's text selection takes the touch over, or the word under it is
@@ -1764,24 +1842,67 @@ const SpreadReader = memo(
     // ---- page previews for the scrub card and (2.7) the gallery
     const previews = useRef(new Map<number, string>());
     const drawing = useRef(new Map<number, { p: Promise<string | null>; users: number; cancel: () => void }>());
+    /** most recently used last, so the cap drops the oldest */
+    const remember = (n: number, url: string) => {
+      const map = previews.current;
+      map.delete(n);
+      map.set(n, url);
+      for (const [k, u] of map) {
+        if (map.size <= PREVIEWS_MAX) break;
+        URL.revokeObjectURL(u);
+        map.delete(k);
+      }
+    };
+    // 2.7.2: every picture drawn is kept (IndexedDB `thumbs`, as `wallTheme`): a book's gallery opens
+    // from storage the next time, and a picture the cap let go comes back without a draw
+    const kept = useRef<{ id: string; key: string; blobs: Map<number, Blob>; ready: Promise<void> } | null>(null);
+    const unkept = useRef<ThumbRecord[]>([]);
+    const keptFor = (th: ReaderTheme) => {
+      const id = propsRef.current.book.id;
+      const key = wallTheme(th);
+      if (kept.current?.key !== key || kept.current.id !== id) {
+        const blobs = new Map<number, Blob>();
+        const ready = getThumbs(id, key).then((rows) => {
+          for (const r of rows) if (!blobs.has(r.page)) blobs.set(r.page, r.blob);
+        });
+        kept.current = { id, key, blobs, ready };
+      }
+      return kept.current;
+    };
+    const keptForRef = useRef(keptFor);
+    keptForRef.current = keptFor;
+    /** writes the pictures drawn since the last time */
+    const keepNow = useRef(() => {
+      const batch = unkept.current;
+      unkept.current = [];
+      void putThumbs(batch);
+    });
     const previewUrl = useCallback(
-      async (n: number, signal?: AbortSignal) => {
+      async (n: number, signal?: AbortSignal, bias = -10) => {
         if (!doc || n < 1 || n > doc.numPages) return null;
         const map = previews.current;
         const hit = map.get(n);
         if (hit) {
-          // most recently used last, so the cap drops the oldest
-          map.delete(n);
-          map.set(n, hit);
+          remember(n, hit);
           return hit;
+        }
+        const th = themeRef.current;
+        const store = keptForRef.current(th);
+        await store.ready;
+        if (signal?.aborted || th !== themeRef.current) return null;
+        const again = map.get(n);
+        if (again) return again;
+        const blob = store.blobs.get(n);
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          remember(n, url);
+          return url;
         }
         // one draw per page, however many ask; it's cancelled once nobody wants it (a gallery page
         // scrolled away), so a fast scroll through the wall never queues the whole book
         let d = drawing.current.get(n);
         if (!d) {
-          const th = themeRef.current;
-          const handle =
-            pool && !pool.broken ? pool.render({ page: n, scale: 1, ratio: 1, width: 264, theme: th, bias: -10 }) : null;
+          const handle = pool && !pool.broken ? pool.render({ page: n, scale: 1, ratio: 1, width: 264, theme: th, bias }) : null;
           const p = (async () => {
             let canvas: HTMLCanvasElement | null = null;
             if (handle) {
@@ -1797,11 +1918,12 @@ const SpreadReader = memo(
             canvas.width = 0;
             if (!blob || th !== themeRef.current) return null;
             const url = URL.createObjectURL(blob);
-            map.set(n, url);
-            for (const [k, u] of map) {
-              if (map.size <= PREVIEWS_MAX) break;
-              URL.revokeObjectURL(u);
-              map.delete(k);
+            remember(n, url);
+            if (kept.current === store && !store.blobs.has(n)) {
+              store.blobs.set(n, blob);
+              const id = store.id;
+              unkept.current.push({ key: `${id}|${store.key}|${n}`, bookId: id, theme: store.key, page: n, blob });
+              if (unkept.current.length >= KEEP_EVERY) keepNow.current();
             }
             return url;
           })().finally(() => drawing.current.get(n) === entry && drawing.current.delete(n));
@@ -1830,8 +1952,17 @@ const SpreadReader = memo(
       [doc, pool],
     );
     useEffect(() => {
+      // written before iOS may end the app in the background, too
+      const keep = keepNow.current;
+      const hidden = () => document.hidden && keep();
+      document.addEventListener('visibilitychange', hidden);
+      return () => document.removeEventListener('visibilitychange', hidden);
+    }, []);
+    useEffect(() => {
       const map = previews.current;
+      const keep = keepNow.current;
       return () => {
+        keep();
         for (const u of map.values()) URL.revokeObjectURL(u);
         map.clear();
       };
@@ -1982,6 +2113,8 @@ const SpreadReader = memo(
               blocks={isEpub ? galleryBlocks : undefined}
               shown={gallery.shown}
               live={gallery.live}
+              warm={gallery.warm}
+              onCentre={onGalleryCentre}
               onReady={onGalleryReady}
               onPick={leaveGallery}
             />

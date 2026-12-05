@@ -186,7 +186,7 @@ export interface StorageReport {
   usage?: number;
   quota?: number;
   books: Array<{ id: string; title: string; file: number; pictures: number; extra: number }>;
-  /** Classic's page pictures (thumbs), every book and theme */
+  /** page pictures, every book and theme: Classic's thumbs and (2.7.2) Spread's gallery pictures */
   pictures: number;
   lookups: { count: number; bytes: number };
 }
@@ -267,6 +267,11 @@ export function requestPersistentStorage() {
   persistRequested = true;
   navigator.storage?.persist?.().catch(() => {});
 }
+
+/** 2.7.2: the theme Spread's page pictures (the gallery's and the scrub card's, 264 px) are kept
+ * under, beside Classic's 200 px thumbs in the same store: cleared, counted and deleted with them.
+ * Ends in `|images7` so `pruneOldThumbs` leaves them be. */
+export const wallTheme = (theme: string) => `wall|${theme}|images7`;
 
 /** Every stored page thumb of a book in one theme (1.9.1). */
 export async function getThumbs(bookId: string, theme: string): Promise<ThumbRecord[]> {

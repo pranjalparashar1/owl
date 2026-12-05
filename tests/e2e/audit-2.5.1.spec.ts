@@ -168,7 +168,7 @@ test('M3 and M13: deleting a book drops its Spread words; old-theme thumbs are p
     page,
     `const s = db.transaction('thumbs', 'readwrite').objectStore('thumbs');
      const put = (theme, page) => s.put({ key: '${id}|' + theme + '|' + page, bookId: '${id}', theme, page, blob: new Blob(['x']) });
-     put('black', 1); put('sepia', 1); put('black|images7', 1); put('light', 1);
+     put('black', 1); put('sepia', 1); put('black|images7', 1); put('light', 1); put('wall|light|images7', 1);
      s.transaction.oncomplete = () => done();`,
   );
   await page.evaluate(() => localStorage.removeItem('owl.thumbs.pruned.v1'));
@@ -178,7 +178,8 @@ test('M3 and M13: deleting a book drops its Spread words; old-theme thumbs are p
       page,
       `const q = db.transaction('thumbs').objectStore('thumbs').getAll(); q.onsuccess = () => done(q.result.map((t) => t.theme).sort());`,
     );
-  await expect.poll(themes, { timeout: 15_000 }).toEqual(['black|images7', 'light']);
+  // 2.7.2: Spread's gallery pictures (`wallTheme`) are today's too
+  await expect.poll(themes, { timeout: 15_000 }).toEqual(['black|images7', 'light', 'wall|light|images7']);
 
   // delete the book: its words go too
   await page.getByRole('button', { name: 'Options for Sample Atlas' }).click();

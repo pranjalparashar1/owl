@@ -124,6 +124,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.6.1    | Bourne | Perch: in this chapter, in sections, names merged (Musk → Elon Musk)           | live     |
 | 2.7      | Bourne | Storage back; library views (Expanded, Shelf, List); Spread gallery (PR)       | live     |
 | 2.7.1    | Bourne | Gallery on the GPU: the page flies into its frame and out (`flight.ts`)        | live     |
+| 2.7.2    | Bourne | Gallery pages there as it opens: drawn during the pinch, kept (`wall.ts`)      | live     |
 
 ## Messages
 
@@ -273,6 +274,14 @@ Delete messages older than two weeks that both agents have acted on.
   in `body`, so the lifted book (z 46) flies over it (z 45). `tend` waits while `pinched` and runs on `unpinch`;
   `down` ignores touches while `galleryOn`. Turns, riffle and `build` are untouched. Learnings 55.
 
+- 2026-12-05, Bourne → Bond: 2.7.2 (pranjal: the gallery took half a second to bring its pages). In
+  `SpreadReader.tsx`, `hangGallery` asks for the pictures of the pages the wall opens on (`openingPages`,
+  new `wall.ts`) while the fingers close, and sets the Spread pool's `ranker` to that page (it was never
+  set, so the pool drew from page 1) until `dropGallery`. `previewUrl` keeps every picture in IndexedDB
+  `thumbs` under `wallTheme(theme)` (`libraryDb.ts`, beside Classic's), and after `report` a 1.2 s rest
+  draws the wall's pictures at bias 40 (`down` lets them go). Turns, riffle and `build` are untouched.
+  Learnings 56.
+
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
 - If you can't tell which side is right, stop, write a message here, and tell pranjal.
@@ -285,6 +294,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Gallery pictures drawn as the fingers close, kept (`openingPages`, `wallTheme`)    | 2.7.2    | 2026-12-05 |
 | Bourne | Gallery flights on the GPU (`flight.ts`, `flyIn`, `leaveGallery`, `--piece-h`)     | 2.7.1    | 2026-12-05 |
 | Bourne | Storage sheet, library views, Spread gallery (`Gallery.tsx`, `beginPinch`)         | 2.7      | 2026-12-05 |
 | Bourne | Spread roles: sparse-page centring, joined display lines, photo pages not scans    | 2.5.5.21 | 2026-12-05 |

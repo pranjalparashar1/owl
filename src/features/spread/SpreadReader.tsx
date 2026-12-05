@@ -607,12 +607,45 @@ const SpreadReader = memo(
             const h = parseFloat(fig.style.height);
             const scale = w / ((x1 - x0) * pw);
             const ratio = Math.min(dpr, Math.sqrt(5e6 / Math.max(1, w * h)));
-            const crop = { x: x0 * pw * scale, y: y0 * ph * scale, w: Math.round(w * ratio), h: Math.round(h * ratio) };
+            const one = async (pg: number, crop: { x: number; y: number; w: number; h: number }) => {
+              if (pool && !pool.broken) {
+                const bmp = await pool.render({ page: pg, scale, ratio, theme: th, crop, bias: -5 }).promise;
+                return bmp ? bitmapCanvas(bmp, 'sp-img') : null;
+              }
+              return drawCrop(doc, pg, scale, ratio, crop, th).catch(() => null);
+            };
             let canvas: HTMLCanvasElement | null = null;
-            if (pool && !pool.broken) {
-              const bmp = await pool.render({ page: n, scale, ratio, theme: th, crop, bias: -5 }).promise;
-              if (bmp) canvas = bitmapCanvas(bmp, 'sp-img');
-            } else canvas = await drawCrop(doc, n, scale, ratio, crop, th).catch(() => null);
+            if (fig.dataset.parts) {
+              // 2.5.5.2: a picture across a page break: each page's half, drawn one under the other
+              const halves = fig.dataset.parts.split(';').map((t) => t.split(',').map(Number));
+              canvas = document.createElement('canvas');
+              canvas.className = 'sp-img';
+              canvas.setAttribute('aria-hidden', 'true');
+              canvas.width = Math.round(w * ratio);
+              canvas.height = Math.round(h * ratio);
+              const ctx = canvas.getContext('2d')!;
+              let at = 0;
+              const drawn = await Promise.all(
+                halves.map(([pg, hx0, hy0, , hy1]) => {
+                  const f = flowsDone.current.get(pg);
+                  const top = at;
+                  const hh = (hy1 - hy0) * (f?.height ?? ph) * scale;
+                  at += hh;
+                  const crop = {
+                    x: hx0 * (f?.width ?? pw) * scale,
+                    y: hy0 * (f?.height ?? ph) * scale,
+                    w: canvas!.width,
+                    h: Math.ceil(hh * ratio),
+                  };
+                  return one(pg, crop).then((c) => [c, Math.round(top * ratio)] as const);
+                }),
+              );
+              if (drawn.some(([c]) => !c)) return;
+              for (const [c, y] of drawn) ctx.drawImage(c!, 0, y);
+            } else {
+              const crop = { x: x0 * pw * scale, y: y0 * ph * scale, w: Math.round(w * ratio), h: Math.round(h * ratio) };
+              canvas = await one(n, crop);
+            }
             if (!canvas) return;
             if (into) into.set(fig, canvas);
             else {

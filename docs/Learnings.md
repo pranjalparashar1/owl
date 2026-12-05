@@ -395,16 +395,20 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     part of the geometry, `geo.lh`, never CSS alone, or pages end mid-line). While Settings is open
     the reader is `inert`: no touch, selection or focus reaches the page behind it.
 
-50. **A picture belongs to one page, even when the PDF draws it on two** (2.5.5.1, pranjal's page 611:
+50. **A picture across a page break is two halves, joined** (2.5.5.1 / 2.5.5.2, pranjal's page 611:
     a photo under a chapter title showed as a thin strip, the next one cut off). Books made from
-    ebooks draw a picture that crosses a page break whole on both pages and let each page's edge cut
-    it, so Spread showed two cuts, one a sliver. `marksFrom` marks images (`img`); `figures` keeps a
-    picture on the page where it starts (or the next, if that page holds under 15% of it, `SLIVER`)
-    with its rect past the page's edge (`top`/`foot` on the block; `y0`/`y1` stay on the page for
-    positions and clips), and the other page drops its cut. The crop is drawn from that one page:
-    pdf.js doesn't clip to the page, so what runs past the edge still draws. A photo is a page
-    background only when it fills 90% of the page (paths keep 60%): a big photo was dropped whole.
-    Test: `pagebreak.pdf` (`make-pagebreak.py`), `pictures-2.5.5.1.spec.ts`.
+    ebooks draw such a picture whole on both pages, shifted, and let each page cut it: at the page's
+    edge, or (pranjal's real pages) with a clip at the text area, so each page shows exactly its
+    half. 2.5.5.1 drew it whole from one page past that page's edge, which only works without the
+    clip: on the real book the clip left a blank, and the photo-only page (no text) went to the scan
+    path anyway. 2.5.5.2: `marksFrom` keeps the clip box on each image; an image running more than
+    `OFF_EDGE` past the page's top or foot is a half (`runsOver`), cut to what shows (`shownOf`),
+    never merged with the next picture down or with a caption beside it, and its block marks `on`
+    / `from` with the cut edge left unpadded. A page with such a half is never a scan. `assemble`
+    joins a page's last `on` figure with the next page's first `from` figure of the same width into
+    one piece (`data-parts`), and `drawSec` draws each half and stacks them on one canvas. The
+    figure's place (and a clip of it) is its first half's page. Test: `pagebreak.pdf`
+    (`make-pagebreak.py`, now with clipped photo-only pages), `pictures-2.5.5.2.spec.ts`.
 
 ## 1. Scrolling, paging and zoom stutters
 

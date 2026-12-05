@@ -7,7 +7,7 @@
  * c is how far down it is, in thousandths). It doesn't depend on the text size or the screen, so
  * it survives a relayout, and it converts to and from the page + fraction Classic uses.
  */
-import { keepsHyphen, type Block, type PageFlow, type Run, type TextBlock } from './extract';
+import { keepsHyphen, type Block, type FigureBlock, type PageFlow, type Run, type TextBlock } from './extract';
 import { stripsOf } from './scan';
 
 export interface Pos {
@@ -58,11 +58,14 @@ interface Piece {
 }
 
 /** Pages' blocks as pieces: a paragraph carried over a page break is one piece, and a page's
- * notes wait until the paragraph running across the break has ended. */
+ * notes wait until the paragraph running across the break has ended. 2.5.5.2: so is a picture
+ * across a page break, its halves (the page's last, the next page's first) one figure. */
 function assemble(flows: PageFlow[], chapterStarts: Set<number>): Piece[] {
   const out: Piece[] = [];
   let held: Piece[] = [];
   let lastP: { piece: Piece; block: TextBlock } | null = null;
+  type Held = { piece: Piece; block: FigureBlock; page: number };
+  let lastFig: Held | null = null;
   const emit = (p: Piece) => {
     out.push(...held, p);
     held = [];
@@ -71,11 +74,34 @@ function assemble(flows: PageFlow[], chapterStarts: Set<number>): Piece[] {
     if (flow.scanned) {
       emit({ k: 'scan', parts: [{ page: flow.page, b: 0 }] });
       lastP = null;
+      lastFig = null;
       continue;
     }
+    const was = lastFig as Held | null; // set in the forEach below, which TS doesn't follow
+    const carried = was && was.page === flow.page - 1 && !chapterStarts.has(flow.page) ? was : null;
+    lastFig = null;
+    let first = true;
     flow.blocks.forEach((b, i) => {
       const part = { page: flow.page, b: i };
       if (b.k === 'note') return void held.push({ k: 'note', parts: [part] });
+      const isFirst = first;
+      first = false;
+      if (b.k === 'fig' && !b.src) {
+        const meets = carried && Math.abs(b.x0 - carried.block.x0) < 0.03 && Math.abs(b.x1 - carried.block.x1) < 0.03;
+        if (isFirst && b.from && carried && meets) {
+          carried.piece.parts.push(part);
+          lastFig = b.on ? { ...carried, block: b, page: flow.page } : null;
+          return;
+        }
+        if (b.on) {
+          const piece: Piece = { k: 'fig', parts: [part] };
+          emit(piece);
+          lastP = null;
+          lastFig = { piece, block: b, page: flow.page };
+          return;
+        }
+      }
+      lastFig = null;
       if (
         i === 0 &&
         b.k === 'p' &&
@@ -257,11 +283,14 @@ export function typeset(
         prevKind = 'fig';
         continue;
       }
-      // 2.5.5.1: a picture crossing a page break, whole (top/foot run past the page)
-      const y0 = b.top ?? b.y0;
-      const y1 = b.foot ?? b.y1;
+      // 2.5.5.2: a picture across a page break is its halves, one under the other
+      const halves = piece.parts.map((p) => {
+        const f = byPage.get(p.page)!;
+        const h = f.blocks[p.b] as FigureBlock;
+        return { page: p.page, h, ph: (h.y1 - h.y0) * (f.height ?? 1) };
+      });
       const fw = (b.x1 - b.x0) * (flow0.width ?? 1);
-      const fh = (y1 - y0) * (flow0.height ?? 1);
+      const fh = halves.reduce((s, x) => s + x.ph, 0);
       // a figure keeps its size relative to the text, like the page had it
       const k = g.font / (bodyPts(flow0) || 11);
       // 2.1.3.6: and its width next to the text's: a picture half as wide as the page's text stays
@@ -276,7 +305,8 @@ export function typeset(
       fig.className = 'sp-fig';
       fig.style.width = `${Math.floor(w)}px`;
       fig.style.height = `${Math.floor(h)}px`;
-      fig.dataset.rect = [b.x0, y0, b.x1, y1].join(',');
+      fig.dataset.rect = [b.x0, b.y0, b.x1, b.y1].join(',');
+      if (halves.length > 1) fig.dataset.parts = halves.map(({ page, h }) => [page, h.x0, h.y0, h.x1, h.y1].join(',')).join(';');
       mark(fig, { page: part.page, b: part.b, c: 0 });
       frag.appendChild(fig);
       prevKind = 'fig';

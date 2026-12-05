@@ -63,10 +63,10 @@ export interface FigureBlock {
   y0: number;
   x1: number;
   y1: number;
-  /** 2.5.5.1: a picture crossing a page break is drawn from here to `foot`, past the page's edge
-   * (y0 and y1 stay on the page, for positions and clips) */
-  top?: number;
-  foot?: number;
+  /** 2.5.5.2: half of a picture across a page break: it runs on to the next page (`on`, cut at
+   * y1) or carries on from the page before (`from`, cut at y0); typeset joins the halves */
+  on?: 1;
+  from?: 1;
 }
 export type Block = TextBlock | FigureBlock;
 
@@ -117,6 +117,8 @@ export interface Rect {
   y1: number;
   /** 2.5.5.1: a painted image (not a drawn path) */
   img?: boolean;
+  /** 2.5.5.2: an image's clip (the region the page lets it show in), viewport space */
+  clip?: Rect;
 }
 
 // ---------------------------------------------------------------- gathering (pdf.js side)
@@ -153,6 +155,8 @@ const SAVE = 10,
   INLINE_IMAGE = 86,
   IMAGE_REPEAT = 88,
   PATH = 91,
+  CLIP = 29,
+  EO_CLIP = 30,
   SHADING = 62;
 const PAINT = new Set([20, 21, 22, 23, 24, 25, 26, 27]);
 const FILL_ONLY = new Set([22, 23]);
@@ -167,7 +171,10 @@ export function marksFrom(ops: OpList, vt: M, pageArea: number): { marks: Rect[]
   const marks: Rect[] = [];
   let ctm: M = [1, 0, 0, 1, 0, 0];
   let fill = '#000000';
-  const stack: Array<[M, string]> = [];
+  // 2.5.5.2: the clip in force (a box: what a path's bounds allow), and whether the next path sets it
+  let clip: Rect | undefined;
+  let clipping = false;
+  const stack: Array<[M, string, Rect | undefined]> = [];
   let annot = 0;
   let cover = 0;
   const { fnArray, argsArray } = ops;
@@ -178,7 +185,7 @@ export function marksFrom(ops: OpList, vt: M, pageArea: number): { marks: Rect[]
       case SAVE:
       case GROUP_BEGIN:
       case ANNOT_BEGIN:
-        stack.push([ctm, fill]);
+        stack.push([ctm, fill, clip]);
         if (fn === ANNOT_BEGIN) annot++;
         break;
       case RESTORE:
@@ -186,7 +193,7 @@ export function marksFrom(ops: OpList, vt: M, pageArea: number): { marks: Rect[]
       case FORM_END:
       case ANNOT_END: {
         const s = stack.pop();
-        if (s) [ctm, fill] = s;
+        if (s) [ctm, fill, clip] = s;
         if (fn === ANNOT_END) annot = Math.max(0, annot - 1);
         break;
       }
@@ -194,7 +201,7 @@ export function marksFrom(ops: OpList, vt: M, pageArea: number): { marks: Rect[]
         if (args) ctm = mul(ctm, args as number[]);
         break;
       case FORM_BEGIN: {
-        stack.push([ctm, fill]);
+        stack.push([ctm, fill, clip]);
         const m = args?.[0] as number[] | null | undefined;
         if (m && m.length === 6) ctm = mul(ctm, m);
         break;
@@ -207,7 +214,7 @@ export function marksFrom(ops: OpList, vt: M, pageArea: number): { marks: Rect[]
         if (annot) break;
         const r = boxOf(mul(vt, ctm), 0, 0, 1, 1);
         cover += ((r.x1 - r.x0) * (r.y1 - r.y0)) / pageArea;
-        marks.push({ ...r, img: true });
+        marks.push({ ...r, img: true, ...(clip && { clip }) });
         break;
       }
       case IMAGE_REPEAT: {
@@ -217,10 +224,27 @@ export function marksFrom(ops: OpList, vt: M, pageArea: number): { marks: Rect[]
           marks.push({ ...boxOf(mul(vt, mul(ctm, [sx, 0, 0, sy, pos[k], pos[k + 1]])), 0, 0, 1, 1), img: true });
         break;
       }
+      case CLIP:
+      case EO_CLIP:
+        clipping = true;
+        break;
       case PATH: {
         if (annot || !args) break;
         const op = args[0] as number;
         const mm = args[2] as ArrayLike<number> | null;
+        if (clipping && mm && mm.length >= 4 && isFinite(mm[0])) {
+          // pdf.js puts the clip op before the path it clips to
+          const b = boxOf(mul(vt, ctm), mm[0], mm[1], mm[2], mm[3]);
+          clip = clip
+            ? {
+                x0: Math.max(clip.x0, b.x0),
+                y0: Math.max(clip.y0, b.y0),
+                x1: Math.min(clip.x1, b.x1),
+                y1: Math.min(clip.y1, b.y1),
+              }
+            : b;
+        }
+        clipping = false;
         if (!PAINT.has(op) || !mm || mm.length < 4 || !isFinite(mm[0])) break;
         if (FILL_ONLY.has(op) && (fill === '#ffffff' || fill === '#fff')) break;
         marks.push(boxOf(mul(vt, ctm), mm[0], mm[1], mm[2], mm[3]));
@@ -464,31 +488,40 @@ const lineRect = (l: Line): Rect => ({ x0: l.x0, y0: l.top, x1: l.x1, y1: l.bott
 
 /** 2.5.5.1: more of a picture than this off the page's edge, and it crosses a page break. */
 const OFF_EDGE = 20;
-/** 2.5.5.1: a page holding less of a picture than this hands it to the next page whole. */
-const SLIVER = 0.15;
 /**
- * 2.5.5.1 (pranjal: pictures clipped in Spread, page 611): a book made from an ebook draws a picture
- * that crosses a page break on both pages, each time whole, and lets the page's edge cut it. Spread
- * showed the two cuts as two pictures, one of them a thin strip. A picture belongs to one page:
- * where it starts, unless that page shows only a sliver of it; there its rect stays whole (past the
- * page's edge, drawn from the page all the same) and the other page drops it. Says whether this
- * page keeps it.
+ * 2.5.5.2 (pranjal: page 611's photo still clipped; he sent the pages). A book made from an ebook
+ * draws a picture that crosses a page break on both pages, each time whole, and clips it to the
+ * page's text area, which is where the break falls. 2.5.5.1 drew it whole from the page it started
+ * on, past that page's edge, but the clip left only that page's half there: the photo stopped at
+ * the break. Each page now gives what it shows of the picture (its half, cut where the clip cuts
+ * it), marked as running on (`on`) or carried over (`from`), and typeset joins the halves into one
+ * picture (book.ts). Says which way an image runs past the page: 1 over the top, 2 past the foot.
  */
-function crossing(r: Rect, H: number): boolean {
-  const h = r.y1 - r.y0;
-  const above = Math.max(0, -r.y0);
-  const below = Math.max(0, r.y1 - H);
-  if (above <= OFF_EDGE && below <= OFF_EDGE) return true;
-  // started on the page before: kept here only if that page had just a sliver of it
-  if (above > OFF_EDGE) return above / h < SLIVER;
-  // starts here and runs over the break: kept here unless this is the sliver
-  return (h - below) / h >= SLIVER;
+export function runsOver(r: Rect, H: number): number {
+  return (r.y0 < -OFF_EDGE ? 1 : 0) | (r.y1 > H + OFF_EDGE ? 2 : 0);
 }
+/** What shows of an image: the page and its clip cut it. */
+function shownOf(r: Rect, W: number, H: number): Rect {
+  const c = r.clip;
+  return {
+    x0: Math.max(0, r.x0, c?.x0 ?? -Infinity),
+    y0: Math.max(0, r.y0, c?.y0 ?? -Infinity),
+    x1: Math.min(W, r.x1, c?.x1 ?? Infinity),
+    y1: Math.min(H, r.y1, c?.y1 ?? Infinity),
+    img: true,
+  };
+}
+type FigRect = Rect & { runs?: number };
 
 /** Clusters drawn marks into figure regions and takes in the labels that sit inside them. */
-function figures(input: PageInput, lines: Line[], body: number): Rect[] {
+function figures(input: PageInput, lines: Line[], body: number): FigRect[] {
   const { width: W, height: H } = input;
-  let rects = input.marks.filter((r) => {
+  // 2.5.5.2: a picture across a page break counts by its half on this page
+  const marks = input.marks.map((r): FigRect => {
+    const runs = r.img ? runsOver(r, H) : 0;
+    return runs ? { ...shownOf(r, W, H), runs } : r;
+  });
+  let rects = marks.filter((r) => {
     const w = r.x1 - r.x0;
     const h = r.y1 - r.y0;
     if (r.x1 < 0 || r.y1 < 0 || r.x0 > W || r.y0 > H) return false;
@@ -496,7 +529,7 @@ function figures(input: PageInput, lines: Line[], body: number): Rect[] {
     // runs on over the page break was dropped whole as a "background"), and only when it fills the page
     const shown = (Math.min(W, r.x1) - Math.max(0, r.x0)) * (Math.min(H, r.y1) - Math.max(0, r.y0));
     if (r.img ? shown > 0.9 * W * H : w * h > 0.6 * W * H) return false;
-    if (r.img && !crossing(r, H)) return false;
+    if (r.runs) return w > 0.5 && h > 0.5; // a half the clip hides entirely is nothing
     return w > 0.5 || h > 0.5;
   });
   // table rules: thin lines stacked over the same span belong to one table
@@ -527,23 +560,26 @@ function figures(input: PageInput, lines: Line[], body: number): Rect[] {
     const [b1, r1] = grid[k];
     if (b1 - b0 < body * 3) rects.push([...r0, ...r1].map(lineRect).reduce(union));
   }
-  // merge marks that touch or nearly touch
+  // merge marks that touch or nearly touch. 2.5.5.2: a half of a picture across a page break takes
+  // in only what's drawn on it (a frame), not the next picture down, so the halves still meet
   const gap = Math.max(4, body * 0.6);
+  const runsOf = (r: Rect) => (r as FigRect).runs ?? 0;
   let merged = true;
   while (merged) {
     merged = false;
-    const out: Rect[] = [];
+    const out: FigRect[] = [];
     for (const r of rects) {
-      const hit = out.findIndex((o) => overlaps(o, r, gap));
+      const hit = out.findIndex((o) => overlaps(o, r, runsOf(o) || runsOf(r) ? 0 : gap));
       if (hit >= 0) {
-        out[hit] = union(out[hit], r);
+        const runs = runsOf(out[hit]) | runsOf(r);
+        out[hit] = { ...union(out[hit], r), ...(runs && { runs }) };
         merged = true;
       } else out.push(r);
     }
     rects = out;
   }
-  // big enough to be a figure (a lone rule or underline isn't)
-  rects = rects.filter((r) => r.x1 - r.x0 > body * 2 && r.y1 - r.y0 > body * 1.2);
+  // big enough to be a figure (a lone rule or underline isn't); a half of a picture always is
+  rects = rects.filter((r) => runsOf(r) || (r.x1 - r.x0 > body * 2 && r.y1 - r.y0 > body * 1.2));
   // a box behind running text (a callout) is text, not a figure
   rects = rects.filter((r) => {
     const inside = lines.filter((l) => l.top >= r.y0 - 2 && l.bottom <= r.y1 + 2 && l.x0 >= r.x0 - 2 && l.x1 <= r.x1 + 2);
@@ -560,10 +596,15 @@ function figures(input: PageInput, lines: Line[], body: number): Rect[] {
       for (let k = 0; k < rects.length; k++) {
         const r = rects[k];
         const within = lr.x0 >= r.x0 - 4 && lr.x1 <= r.x1 + 4 && lr.y0 >= r.y0 - 4 && lr.y1 <= r.y1 + 4;
-        const hugging = l.size < body * 0.85 && overlaps(r, lr, l.size * 1.2) && !/^(fig(ure)?|table|tab)\.?\s*\d/i.test(l.text);
+        // 2.5.5.2: not a photo's caption under its half (it stays text, not a picture of words)
+        const hugging =
+          !(r as FigRect).runs &&
+          l.size < body * 0.85 &&
+          overlaps(r, lr, l.size * 1.2) &&
+          !/^(fig(ure)?|table|tab)\.?\s*\d/i.test(l.text);
         if (within || hugging) {
           l.fig = true;
-          rects[k] = union(r, lr);
+          rects[k] = { ...union(r, lr), ...((r as FigRect).runs && { runs: (r as FigRect).runs }) };
           grew = true;
           break;
         }
@@ -635,7 +676,10 @@ export function inlinePictures(input: PageInput): { frags: Frag[]; rest: Rect[] 
 export function analyse(input: PageInput): PageFlow {
   const { page, width: W, height: H } = input;
   const chars = input.items.reduce((s, f) => s + f.str.trim().length, 0);
-  if (chars < 40 && (input.imageCover > 0.3 || chars < 8)) return { page, blocks: [], scanned: true };
+  // 2.5.5.2: a page of just a photo that crosses a page break isn't a scan: its half is joined to
+  // the other page's (page 611 went to the scan path and kept only its half, cut into strips)
+  const halfPic = input.marks.some((r) => r.img && runsOver(r, H));
+  if (chars < 40 && (input.imageCover > 0.3 || chars < 8) && !halfPic) return { page, blocks: [], scanned: true };
   const pics = inlinePictures(input);
   if (pics.frags.length) input = { ...input, items: [...input.items, ...pics.frags], marks: pics.rest };
   // 2.1.3.6: text the book stamps on page after page (a download site's "OceanofPDF.com") isn't
@@ -649,14 +693,14 @@ export function analyse(input: PageInput): PageFlow {
   // 2.1.3.14: a page that held only the stamp is empty, not a scan. pranjal's book ends sections
   // with a page of nothing but "OceanofPDF.com"; with its text gone it went to the scan path and
   // came back as a picture of the stamp, page-wide (huge, with the PDF's link underline)
-  if (!lines.length) return all.length ? { page, blocks: [] } : { page, blocks: [], scanned: true };
+  if (!lines.length && !halfPic) return all.length ? { page, blocks: [] } : { page, blocks: [], scanned: true };
 
   // body text size: the size most characters are set in. 2.1.3.6: a page with little text (a
   // figure page) takes the book's: there its captions were the most characters, so they passed
   // for body text (full size, justified) and the figures were scaled up to match
   const bySize = new Map<number, number>();
   for (const l of lines) bySize.set(Math.round(l.size * 2) / 2, (bySize.get(Math.round(l.size * 2) / 2) ?? 0) + l.text.length);
-  const [pageBody, pageBodyChars] = [...bySize.entries()].sort((a, b) => b[1] - a[1])[0];
+  const [pageBody, pageBodyChars] = [...bySize.entries()].sort((a, b) => b[1] - a[1])[0] ?? [bb || 11, 0];
   const body = bb > 0 && pageBodyChars < SPARSE_CHARS ? bb : pageBody;
 
   // running headers and footers: the outermost line near an edge, set apart from the rest
@@ -818,15 +862,17 @@ export function analyse(input: PageInput): PageFlow {
       const beside = text.filter((l) => l.x0 < r.x1 && l.x1 > r.x0);
       const above = Math.max(-Infinity, ...beside.filter((l) => l.top < r.y0).map((l) => l.bottom + 0.5));
       const below = Math.min(Infinity, ...beside.filter((l) => l.bottom > r.y1).map((l) => l.top - 0.5));
+      // 2.5.5.2: a half of a picture across a page break is cut exactly where the page cut it, so
+      // the halves meet without a seam
+      const runs = (r as FigRect).runs ?? 0;
       blocks.push({
         k: 'fig',
         x0: clamp01((r.x0 - 3) / W),
-        y0: clamp01(Math.max(r.y0 - 3, Math.min(r.y0, above)) / H),
+        y0: clamp01(runs & 1 ? r.y0 / H : Math.max(r.y0 - 3, Math.min(r.y0, above)) / H),
         x1: clamp01((r.x1 + 3) / W),
-        y1: clamp01(Math.min(r.y1 + 3, Math.max(r.y1, below)) / H),
-        // 2.5.5.1: a picture that crosses a page break is drawn whole, past this page's edge
-        ...(r.y0 < -OFF_EDGE && { top: r.y0 / H }),
-        ...(r.y1 > H + OFF_EDGE && { foot: r.y1 / H }),
+        y1: clamp01(runs & 2 ? r.y1 / H : Math.min(r.y1 + 3, Math.max(r.y1, below)) / H),
+        ...(runs & 1 && { from: 1 as const }),
+        ...(runs & 2 && { on: 1 as const }),
       });
       prev = null;
       continue;

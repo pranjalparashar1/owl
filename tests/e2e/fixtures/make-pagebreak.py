@@ -3,7 +3,9 @@ draw them: the picture is drawn whole on both pages and the page's edge cuts it 
 "The Takeover"). Pages 1-2: text. Page 3: a chapter opener whose photo (A, ten colour bands) starts
 low and runs off the bottom. Page 4: A again, shifted up so its rest shows, a second photo (B) and its
 caption, then photo C, of which only a sliver shows before the page ends. Page 5: C again, its rest,
-and its caption. Page 6: text.
+and its caption. 2.5.5.2, as pranjal's real pages do it: page 6 is photo D alone (no text), clipped
+to the text area and running past the page's foot; page 7 draws D again, shifted up and clipped the
+same way, so the two clips show it end to end, then its caption. Page 8: text.
 Usage: python3 tests/e2e/fixtures/make-pagebreak.py  (needs reportlab and Pillow)"""
 from pathlib import Path
 from PIL import Image
@@ -73,6 +75,23 @@ c.drawImage(C, 54, H - (ch - shown), aw, ch)
 c.setFont('Times-Roman', 7)
 c.drawString(120, H - (ch - shown) - 14, 'David Sacks and Gracias standing in the war room')
 c.showPage()
+# pages 6-7: D clipped to the text area [T, H - T] on each page, its top at the clip's top on page 6
+T = 54
+D = photo(300, 700, 160)
+dh = aw * 700 / 300
+area = H - 2 * T
+for k in range(2):
+    c.saveState()
+    p = c.beginPath()
+    p.rect(54, T, aw, area)
+    c.clipPath(p, stroke=0, fill=0)
+    top = H - T + k * area  # D's top, in PDF space (above the page on page 7)
+    c.drawImage(D, 54, top - dh, aw, dh)
+    c.restoreState()
+    if k:
+        c.setFont('Times-Roman', 7)
+        c.drawString(110, top - dh - 14, 'Musk in the war room, the night the deal closed')
+    c.showPage()
 text(c, H - 72)
 c.showPage()
 c.save()

@@ -35,10 +35,9 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                                                                                       | Files                                                                                                                 | Branch                         | Since      |
-| ------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ---------- |
-| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx`                                                                                 | `claude/project-thread-nnjih3` | 2026-12-02 |
-| Bourne | Perch (Owl button, Perch list, In this book)                                               | `features/perch/`, `perchWorker.ts`, `LookupDrawer.tsx`, `LookupCard.tsx`, `ReaderShell.tsx`, `libraryDb.ts` (IDB v6) | `claude/project-thread-nagjjy` | 2026-12-05 |
+| Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
+| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
+| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -121,7 +120,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.5.5.1  | Bourne | Sans room to breathe; pictures across a page break whole; Settings blocks page | live     |
 | 2.5.5.2  | Bourne | Spread: a photo across a page break stitched from both pages (page 611)        | live     |
 | 2.5.5.21 | Bourne | Spread: centred headings, subtitles and captions kept whole (page 608)         | live     |
-| 2.6      | Bourne | Perch: Owl button, who and what is on this page, In this book (PR, IDB v6)     | PR       |
+| 2.6      | Bourne | Perch: Owl button, who and what is on this page, In this book (PR, IDB v6)     | live     |
 
 ## Messages
 

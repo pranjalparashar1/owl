@@ -23,6 +23,8 @@ export interface ReaderHandle {
   spreadClip?: SpreadClipBridge;
   /** 2.5, EPUB only: a clipped passage's text (an EPUB has no PDF for Export to read). */
   passage?(range: ClipRange): Promise<PassageBlock[]>;
+  /** 2.5.1, EPUB only: the book's page cut (`EpubBook.flow`) and the chapter a page is in */
+  flow?: { id: string; chapterStart(page: number): number };
 }
 
 /** 2.4.5: a place in Spread's typeset book (PDF page, block on it, character in that block). */

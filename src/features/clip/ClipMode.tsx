@@ -72,7 +72,9 @@ export default function ClipMode({ reader, initial, onCancel, onExport }: Props)
       const a = pointAt(r.top + r.height * 0.15);
       const b = pointAt(r.top + r.height * 0.85);
       if (!a || !b) return;
-      setRange({ start: await snap(a, 'start'), end: await snap(b, 'end') });
+      const guess = { start: await snap(a, 'start'), end: await snap(b, 'end') };
+      // 2.5.1: a paragraph tapped while the guess was being measured wins over it
+      setRange((r) => r ?? guess);
     };
     // one frame: let the overlay mount before measuring
     raf = requestAnimationFrame(init);

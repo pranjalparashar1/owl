@@ -370,6 +370,14 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     A picture is laid out only once its size is known (`getFlow` awaits `size`), or a page reflows
     under the reader. DRM-locked EPUBs (chapters listed in `encryption.xml`) are refused at import.
 
+48. **A saved position is written whole, never merged** (2.5.1, audit H2/H3). Classic wrote only the
+    page and the store merged it into Spread's last `pdfY` and `spot`, so Classic reopened mid-page.
+    Every reader now reports the whole position and `updateProgress` replaces it. An EPUB's pages
+    are derived (`PAGE_CHARS`, the parser), so its progress and clips carry `flow`, a fingerprint of
+    the book's page cut; another cut opens at the chapter's start and hides Export on stale clips.
+    EPUB text is never put in the DOM as HTML (blocks of runs, `textContent` only), which is what
+    keeps scripts and handlers out: keep it that way (`hostile.epub` test).
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

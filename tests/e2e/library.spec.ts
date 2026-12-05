@@ -23,12 +23,15 @@ test('imports a PDF, reopens it and remembers the page', { tag: '@smoke' }, asyn
   await expect.poll(() => currentPage(page)).toBe(5);
 });
 
-test('rejects files that are not PDFs', async ({ page }) => {
+test('rejects files that are not PDFs or EPUBs', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('input[type=file]').first()).toHaveAttribute('accept', '.pdf,application/pdf');
+  await expect(page.locator('input[type=file]').first()).toHaveAttribute(
+    'accept',
+    '.pdf,application/pdf,.epub,application/epub+zip',
+  );
   await page
     .locator('input[type=file]')
     .first()
     .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-  await expect(page.getByRole('alert')).toContainText("isn't a PDF");
+  await expect(page.getByRole('alert')).toContainText("isn't a PDF or EPUB");
 });

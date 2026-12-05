@@ -83,21 +83,29 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   }, [book.id]);
 
   // ---- the single progress funnel: debounce writes, flush when the app is backgrounded
+  // 2.5.1: every report is the whole position and replaces the last one (no merging)
   const pending = useRef<ReadingProgress | null>(null);
+  /** the latest position reported (the book's saved one until the reader reports) */
+  const latest = useRef<ReadingProgress>(book.progress);
   const timer = useRef<number | undefined>(undefined);
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     const p = pending.current;
     pending.current = null;
-    if (p) updateProgress(book.id, p).catch(() => {});
+    if (p)
+      updateProgress(book.id, p).catch((e) => {
+        // kept for the next save (a page turn or leaving the app), unless a newer one came
+        console.warn('Owl: reading position not saved, will retry', e);
+        pending.current ??= p;
+      });
   }, [book.id]);
   const onProgressChange = useCallback(
     (p: ReadingProgress) => {
-      pending.current = { ...(pending.current ?? book.progress), ...p };
+      pending.current = latest.current = p;
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(flush, SAVE_DEBOUNCE_MS);
     },
-    [book.progress, flush],
+    [flush],
   );
   useEffect(() => {
     const onHide = () => document.visibilityState === 'hidden' && flush();
@@ -122,7 +130,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     const at = readerRef.current?.getPosition() ?? null;
     if (at) {
       setStartAt(at);
-      onProgressChange({ ...book.progress, pdfPage: at.page, pdfY: Math.round(at.y * 1000) / 1000 });
+      onProgressChange({ percentage: latest.current.percentage, pdfPage: at.page, pdfY: Math.round(at.y * 1000) / 1000 });
     }
     setLocation(null);
     setSettingsOpen(false);
@@ -193,6 +201,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         title,
         previewText,
         createdAt: Date.now(),
+        flow: readerRef.current?.flow?.id,
       });
       return;
     }
@@ -200,9 +209,16 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     const { saveClip } = await import('../features/clip/save');
     await saveClip(doc, book.id, range);
   };
+  /** 2.5.1: an EPUB clip saved in another page cut (its pages point at other words now) */
+  const staleClip = (c: ClipRecord) => {
+    const f = readerRef.current?.flow;
+    return !!f && !!c.flow && c.flow !== f.id;
+  };
   const goToClip = (c: ClipRecord) => {
     setClipsOpen(false);
-    readerRef.current?.goToPage(c.startPage, Math.max(0, c.startY - 0.05));
+    const f = readerRef.current?.flow;
+    if (f && staleClip(c)) readerRef.current?.goToPage(f.chapterStart(c.startPage), 0);
+    else readerRef.current?.goToPage(c.startPage, Math.max(0, c.startY - 0.05));
   };
   const locationRef = useRef(location);
   locationRef.current = location;
@@ -649,6 +665,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             doc={readerRef.current?.getDocument() ?? null}
             onClose={() => setClipsOpen(false)}
             onGo={goToClip}
+            stale={staleClip}
             onExport={(r) => {
               setClipsOpen(false);
               setExportFrom('clips');

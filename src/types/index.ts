@@ -25,6 +25,9 @@ export interface ReadingProgress {
    * saved with. pdfY alone is rounded and lands Spread on the paragraph, often a page early on
    * reopening; Spread uses this while page and y still match (Classic hasn't moved since). */
   spot?: { page: number; b: number; c: number; y: number };
+  /** 2.5.1, EPUB only: the book's page cut (`EpubBook.flow`) this was saved in; a different one
+   * opens at the chapter's start. None (saved by 2.5) is taken as matching. */
+  flow?: string;
 }
 
 export interface LookupCandidate {
@@ -95,4 +98,6 @@ export interface ClipRecord {
   title: string;
   previewText: string;
   createdAt: number;
+  /** 2.5.1, EPUB only: the page cut it was saved in (see ReadingProgress.flow) */
+  flow?: string;
 }

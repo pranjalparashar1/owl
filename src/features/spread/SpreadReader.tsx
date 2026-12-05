@@ -17,6 +17,7 @@ import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, 
 import { pdfjs, type PDFDocumentProxy } from '../../lib/pdfjs';
 import { RenderPool, bitmapCanvas } from '../../lib/renderPool';
 import { tintCanvas } from '../../lib/tint';
+import { WORDS_CACHE, wordsKey } from '../../db/libraryDb';
 import { pageImageMatrices, toCanvasSpace } from '../../lib/pageImages';
 import { readOutline } from '../../lib/outline';
 import { prefersReducedMotion } from '../../hooks/useFocusTrap';
@@ -48,8 +49,6 @@ import {
 
 /** 2.1.2.3: the book's words (see vocab.ts), read once in the background and kept per book in
  * Cache Storage (not IndexedDB: no schema change). */
-const WORDS_CACHE = 'owl-spread-words-v2'; // 2.1.3.6: v2 adds text sizes and repeated lines
-const wordsKey = (id: string) => `${location.origin}/__owl/words/${encodeURIComponent(id)}`;
 async function savedWords(id: string): Promise<BookWords | null> {
   try {
     const r = await (await caches.open(WORDS_CACHE)).match(wordsKey(id));
@@ -180,6 +179,8 @@ const SpreadReader = memo(
     const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
     /** 2.5: an EPUB instead of a PDF: its pages are made from its text (features/epub) */
     const [epub, setEpub] = useState<EpubBook | null>(null);
+    const epubRef = useRef(epub);
+    epubRef.current = epub;
     const isEpub = props.book.format === 'epub';
     const [pool, setPool] = useState<RenderPool | null | undefined>(undefined);
     const [outline, setOutline] = useState<OutlineItem[] | null>(null);
@@ -647,6 +648,7 @@ const SpreadReader = memo(
           pdfY: ry,
           spot: { page, b: pos.b, c: pos.c, y: ry },
           percentage: Math.round((page / numPages) * 1000) / 10,
+          ...(epubRef.current && { flow: epubRef.current.flow }),
         });
         if (turned) p.onPageTurn();
       },
@@ -817,13 +819,21 @@ const SpreadReader = memo(
     useEffect(() => {
       if (!ready || pool === undefined || outline === null || !size.w) return;
       const p = propsRef.current;
-      const at = p.startAt ?? { page: p.book.progress.pdfPage ?? 1, y: p.book.progress.pdfY ?? 0 };
+      const { progress } = p.book;
+      const ep = epubRef.current;
+      // 2.5.1: an EPUB saved in another page cut (a newer Owl cuts pages differently) opens at the
+      // start of the chapter its page now falls in
+      const moved = !!ep && !!progress.flow && progress.flow !== ep.flow;
+      const saved = moved
+        ? { page: ep.starts.filter((n) => n <= (progress.pdfPage ?? 1)).pop() ?? 1, y: 0 }
+        : { page: progress.pdfPage ?? 1, y: progress.pdfY ?? 0 };
+      const at = p.startAt ?? saved;
       const target = opened.current && posRef.current ? posRef.current : null;
       opened.current = true;
       const page = Math.min(Math.max(1, at.page), numPages);
       // 2.4: the exact spot saved last time, while Classic hasn't moved since
-      const sp = p.book.progress.spot;
-      const exact = !p.startAt && sp && sp.page === page && sp.y === (p.book.progress.pdfY ?? 0) ? sp : null;
+      const sp = progress.spot;
+      const exact = !p.startAt && !moved && sp && sp.page === page && sp.y === (progress.pdfY ?? 0) ? sp : null;
       if (target) void openAt(target);
       else if (exact) void openAt({ page, b: exact.b, c: exact.c });
       else void getFlow(page).then((f) => openAt(f ? posFromY(f, at.y) : { page, b: 0, c: 0 }));
@@ -1432,6 +1442,7 @@ const SpreadReader = memo(
         getDocument: () => doc,
         // 2.5: an EPUB's passage for Export and Save to clips (no PDF to read it from)
         passage: epub ? async (range) => (await import('../epub/passage')).epubPassage(epub.flows, range) : undefined,
+        flow: epub ? { id: epub.flow, chapterStart: (n) => epub.starts.filter((s) => s <= n).pop() ?? 1 } : undefined,
         getOutline: async () => outline ?? [],
         prepareTheme,
         getPosition: () => {

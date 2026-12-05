@@ -24,7 +24,8 @@ function db() {
   // v1: books, files, lookupCache. v3 (1.7): clips. v4 (1.8.4): deletes the 1.6.1 page-index store
   // left by older installs (see docs/Perch.md). v5 (1.9.1): page thumbs. Books, files, saved
   // lookups and clips are never touched.
-  dbPromise ??= openDB<OwlDB>('owlreader', 5, {
+  if (dbPromise) return dbPromise;
+  const opening = openDB<OwlDB>('owlreader', 5, {
     upgrade(d, oldVersion) {
       if (oldVersion < 1) {
         d.createObjectStore('books', { keyPath: 'id' });
@@ -46,8 +47,27 @@ function db() {
       dbPromise?.then((d) => d.close());
       dbPromise = null;
     },
+    // 2.5.1: iOS can close the connection while Owl is in the background; open a new one next time
+    terminated() {
+      if (dbPromise === opening) dbPromise = null;
+    },
   });
-  return dbPromise;
+  // a failed open isn't kept: the next call tries again
+  opening.catch(() => dbPromise === opening && (dbPromise = null));
+  dbPromise = opening;
+  return opening;
+}
+
+/** 2.5.1: runs `fn` on the database, once more on a fresh connection if the cached one was closed
+ * (WebKit closes it without a `close` event, so `terminated` doesn't always fire). */
+async function withDb<T>(fn: (d: IDBPDatabase<OwlDB>) => Promise<T>): Promise<T> {
+  try {
+    return await fn(await db());
+  } catch (e) {
+    if (!(e instanceof DOMException && e.name === 'InvalidStateError')) throw e;
+    dbPromise = null;
+    return fn(await db());
+  }
 }
 
 export async function listBooks(): Promise<BookRecord[]> {
@@ -71,6 +91,10 @@ export async function getBookFile(bookId: string) {
   return (await db()).get('files', bookId);
 }
 
+/** 2.1.2.3: Spread's words for a book live in Cache Storage (not IndexedDB: no schema change). */
+export const WORDS_CACHE = 'owl-spread-words-v2'; // 2.1.3.6: v2 adds text sizes and repeated lines
+export const wordsKey = (id: string) => `${location.origin}/__owl/words/${encodeURIComponent(id)}`;
+
 export async function deleteBook(bookId: string) {
   const d = await db();
   // one transaction: a book never outlives its file or its clips
@@ -84,6 +108,11 @@ export async function deleteBook(bookId: string) {
     ...thumbKeys.map((k) => tx.objectStore('thumbs').delete(k)),
     tx.done,
   ]);
+  // 2.5.1: and its Spread words
+  await caches
+    ?.open(WORDS_CACHE)
+    .then((c) => c.delete(wordsKey(bookId)))
+    .catch(() => {});
 }
 
 export async function listClips(bookId: string): Promise<ClipRecord[]> {
@@ -92,19 +121,22 @@ export async function listClips(bookId: string): Promise<ClipRecord[]> {
 }
 
 export async function putClip(clip: ClipRecord) {
-  await (await db()).put('clips', clip);
+  await withDb((d) => d.put('clips', clip));
 }
 
 export async function deleteClip(id: string) {
   await (await db()).delete('clips', id);
 }
 
+/** 2.5.1: the whole position, never merged into the old one (a merge kept Spread's `pdfY` and
+ * `spot` after Classic moved on, so Classic reopened mid-page). */
 export async function updateProgress(bookId: string, progress: ReadingProgress) {
-  const d = await db();
-  const tx = d.transaction('books', 'readwrite');
-  const book = await tx.store.get(bookId);
-  if (book) await tx.store.put({ ...book, progress: { ...book.progress, ...progress } });
-  await tx.done;
+  await withDb(async (d) => {
+    const tx = d.transaction('books', 'readwrite');
+    const book = await tx.store.get(bookId);
+    if (book) await tx.store.put({ ...book, progress });
+    await tx.done;
+  });
 }
 
 export async function touchBook(bookId: string) {
@@ -157,6 +189,25 @@ export async function getThumbs(bookId: string, theme: string): Promise<ThumbRec
     return await (await db()).getAllFromIndex('thumbs', 'bookTheme', [bookId, theme]);
   } catch {
     return [];
+  }
+}
+
+/** 2.5.1: deletes thumbs no reader reads any more (stored before 2.2.9.1 under a theme without
+ * `|images7`, see `storedTheme` in PdfReader). Once per install, in the background. */
+export async function pruneOldThumbs() {
+  const done = 'owl.thumbs.pruned.v1';
+  if (localStorage.getItem(done)) return;
+  try {
+    const tx = (await db()).transaction('thumbs', 'readwrite');
+    // keys only ([bookId, theme]): no thumb is read
+    for (let c = await tx.store.index('bookTheme').openKeyCursor(); c; c = await c.continue()) {
+      const theme = c.key[1];
+      if (theme !== 'light' && !theme.endsWith('|images7')) await tx.store.delete(c.primaryKey);
+    }
+    await tx.done;
+    localStorage.setItem(done, '1');
+  } catch {
+    /* try again next launch */
   }
 }
 

@@ -16,7 +16,7 @@ const audit = (page: Page) => page.evaluate(() => (window as unknown as { owlDev
 /** Undersized targets that shipped before 2.1.2, by part. A new one fails the test. */
 const UNDER_44 = new Set<string>([
   'Library settings', // 36 wide
-  'Import PDF button', // 36 tall (Learnings 28)
+  'Import button', // 36 tall (Learnings 28)
   'Book options button', // 32 × 32, and it overlaps the book card
   'Reading switch', // segments 36 tall
   'Zoom stepper', // 36 tall inside a 44 track

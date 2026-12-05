@@ -4,10 +4,12 @@ import { addBook, requestPersistentStorage } from '../db/libraryDb';
 const COVER_W = 360;
 
 export const isPdfFile = (file: File) => file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+/** 2.5 */
+export const isEpubFile = (file: File) => file.name.toLowerCase().endsWith('.epub') || file.type === 'application/epub+zip';
 
 const titleFromFilename = (name: string) =>
   name
-    .replace(/\.pdf$/i, '')
+    .replace(/\.(pdf|epub)$/i, '')
     .replace(/[_]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim() || 'Untitled';
@@ -36,15 +38,42 @@ async function pdfMeta(data: ArrayBuffer) {
   }
 }
 
+/** 2.5: an EPUB's title, author and cover (its own picture, drawn at the library's width). */
+async function epubMeta(data: ArrayBuffer) {
+  const { epubMeta: read } = await import('../features/epub/epub');
+  const m = await read(data);
+  let coverDataUrl: string | undefined;
+  if (m.coverBytes) {
+    try {
+      const bmp = await createImageBitmap(new Blob([m.coverBytes as BlobPart], { type: m.coverType || 'image/jpeg' }));
+      const canvas = document.createElement('canvas');
+      canvas.width = COVER_W;
+      canvas.height = Math.round((COVER_W * bmp.height) / Math.max(1, bmp.width));
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      bmp.close();
+      coverDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    } catch {
+      /* an SVG or broken cover: the library draws its own */
+    }
+  }
+  return { title: m.title, author: m.author, coverDataUrl };
+}
+
 export async function importBook(file: File): Promise<BookRecord> {
-  if (!isPdfFile(file)) throw new Error(`"${file.name}" isn't a PDF. Owl opens PDF files only.`);
+  const epub = isEpubFile(file);
+  if (!epub && !isPdfFile(file)) throw new Error(`"${file.name}" isn't a PDF or EPUB.`);
   requestPersistentStorage();
   const data = await file.arrayBuffer();
   let meta: { title?: string; author?: string; coverDataUrl?: string } = {};
   try {
-    meta = await pdfMeta(data);
+    meta = epub ? await epubMeta(data) : await pdfMeta(data);
   } catch (e) {
-    throw new Error(`Couldn't open "${file.name}". Is it a valid PDF?`, { cause: e });
+    if (e instanceof Error && e.message === 'DRM')
+      throw new Error(`"${file.name}" is locked with DRM, so it can only be read in the store's own app.`, { cause: e });
+    throw new Error(`Couldn't open "${file.name}". Is it a valid ${epub ? 'EPUB' : 'PDF'}?`, { cause: e });
   }
   const now = Date.now();
   const title = meta.title || titleFromFilename(file.name);
@@ -52,7 +81,7 @@ export async function importBook(file: File): Promise<BookRecord> {
     id: crypto.randomUUID(),
     title,
     author: meta.author,
-    format: 'pdf',
+    format: epub ? 'epub' : 'pdf',
     fileSize: file.size,
     addedAt: now,
     lastOpenedAt: now,

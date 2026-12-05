@@ -90,7 +90,8 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
           <h2 id="clips-title" className="flex-1 text-[17px] font-semibold">
             Clips
           </h2>
-          {(clips?.length ?? 0) > 1 && (
+          {/* 2.5: Select is for a Mini-PDF, which an EPUB can't make */}
+          {(clips?.length ?? 0) > 1 && book.format !== 'epub' && (
             <button
               data-part="Clips header"
               onClick={() => {

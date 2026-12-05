@@ -355,6 +355,21 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     run (`build(…, upTo)`), so its last page is full; when that page runs past where the next section
     begins, `tend` lays the sections after it out again from its end as a turn heads into it.
 
+47. **An EPUB is Spread's book blocks, not a second reader** (2.5, pranjal: EPUB alongside PDF). An
+    EPUB has no pages, so `features/epub/epub.ts` reads its spine documents straight into the
+    `PageFlow` blocks Spread already sets from a PDF (headings from h1–h6 or a class's font size,
+    italics and centring from the book's CSS classes, captions, footnotes, verse lines after a `<br>`,
+    lists, tables as lines, pictures as `src` figures), and cuts them between blocks into pages of
+    about a screen of text (`PAGE_CHARS`). Everything Spread does then works on an EPUB unchanged:
+    turns, the riffle, chapter openers, folios, the scrubber, the saved spot, Look up, Clip Mode. A
+    block's y0/y1 are its share of its page's characters, so a `ClipRange` and `pdfY` work as they
+    are, and Clip cuts at the letter (`lineY` returns a character's place), snapped to whole words.
+    The ZIP is read with the browser's own `DecompressionStream('deflate-raw')`, no library. Pages
+    never move with the text size (a bigger size shows leaf dots, as a PDF page does). No Classic,
+    Zoom, Open in browser, Original image, PDF export or Mini-PDF for an EPUB: they need PDF pages.
+    A picture is laid out only once its size is known (`getFlow` awaits `size`), or a page reflows
+    under the reader. DRM-locked EPUBs (chapters listed in `encryption.xml`) are refused at import.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

@@ -1,6 +1,6 @@
 # Owl
 
-A mobile-first PWA for reading **text-layer PDF** books on iPhone, with **tap-to-lookup**: select a name or place, tap the floating _Look up_ pill, and get a photo, a 2–3 sentence summary and a map in a drawer, without leaving the book.
+A mobile-first PWA for reading **text-layer PDF** and **EPUB** books on iPhone, with **tap-to-lookup**: select a name or place, tap the floating _Look up_ pill, and get a photo, a 2–3 sentence summary and a map in a drawer, without leaving the book.
 
 Everything runs in the browser. Books, reading positions and past lookups are stored on the device in IndexedDB; there is no backend and no account.
 
@@ -40,6 +40,7 @@ Every part's name (plain and in code) is in [docs/Glossary.md](docs/Glossary.md)
 | Wikipedia pipeline (normalize → cache → summary → search fallback; 8 s timeout, 429/5xx shown as Retry)              | `src/services/wikipedia.ts`                                           |
 | Lookup context (context chips, section snippets, Google escape hatch)                                                | `src/lib/terms.ts`, `LookupDrawer.tsx`, `LookupCard.tsx`              |
 | Clip & Export (Clip Mode handles, stitched image, cropped PDF, Markdown, Clips vault); loaded on first use           | `src/features/clip/`                                                  |
+| EPUB (2.5): ZIP and package reader, chapters into Spread's book blocks, pages of a screen of text, clipped passages  | `src/features/epub/`                                                  |
 | IndexedDB (`books`, `files`, `lookupCache`, `clips`)                                                                 | `src/db/libraryDb.ts`                                                 |
 
 Notes:

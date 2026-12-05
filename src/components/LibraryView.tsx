@@ -16,7 +16,7 @@ interface Props {
   onSettings: (patch: Partial<Settings>) => void;
 }
 
-const ACCEPT = '.pdf,application/pdf';
+const ACCEPT = '.pdf,application/pdf,.epub,application/epub+zip';
 const PALETTE = ['#7c2d12', '#1e3a5f', '#14532d', '#4c1d95', '#713f12', '#134e4a', '#831843', '#3f3f46'];
 
 function hash(s: string) {
@@ -249,10 +249,10 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
 
   const importButton = (
     <label
-      data-part="Import PDF button"
+      data-part="Import button"
       className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-cta px-4 text-[14px] leading-none font-semibold text-cta-fg active:opacity-80"
     >
-      <PlusIcon size={16} strokeWidth={2.7} /> Import PDF
+      <PlusIcon size={16} strokeWidth={2.7} /> Import
       <input ref={inputRef} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} />
     </label>
   );

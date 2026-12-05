@@ -238,6 +238,25 @@ export function typeset(
       const part = piece.parts[0];
       if (before(part, 1) || reached(part, 0)) continue;
       const b = block0 as Extract<Block, { k: 'fig' }>;
+      if (b.src) {
+        // 2.5, EPUB: the picture itself at its own size, scaled with the text, never past the page
+        if (!b.iw || !b.ih) continue;
+        const capped = pieces[pi + 1]?.k === 'cap' || pieces[pi - 1]?.k === 'cap';
+        const maxH = capped ? g.colH - g.font * 5 : g.colH;
+        let w = Math.min(g.colW, (b.iw * g.font) / 16);
+        let h = (w * b.ih) / b.iw;
+        if (h > maxH) [w, h] = [(maxH * b.iw) / b.ih, maxH];
+        const fig = document.createElement('figure');
+        fig.className = 'sp-fig sp-pic';
+        fig.style.width = `${Math.floor(w)}px`;
+        fig.style.height = `${Math.floor(h)}px`;
+        fig.dataset.src = b.src;
+        fig.dataset.rect = [0, b.y0, 1, b.y1].join(','); // its place on its page, for Clip
+        mark(fig, { page: part.page, b: part.b, c: 0 });
+        frag.appendChild(fig);
+        prevKind = 'fig';
+        continue;
+      }
       const fw = (b.x1 - b.x0) * (flow0.width ?? 1);
       const fh = (b.y1 - b.y0) * (flow0.height ?? 1);
       // a figure keeps its size relative to the text, like the page had it
@@ -318,6 +337,8 @@ export function typeset(
       // one carried over from before this section
       const first = prevKind === null && !tb.indent;
       if (tb.center || sliced || first || (prevKind !== 'p' && prevKind !== 'cap' && prevKind !== 'note')) el.classList.add('ni');
+      // 2.5, EPUB: a line after a <br> (verse, an address) runs on under the one before
+      if (tb.line) el.classList.add('ni', 'sp-line');
     }
     // a chapter starts on a new page: at its number, when it has one
     const opens = tb.num || (piece.k === 'h' && tb.level === 1 && prevKind !== 'num');

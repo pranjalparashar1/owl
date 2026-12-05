@@ -1,5 +1,6 @@
-import type { BookPoint, BookRecord, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
+import type { BookPoint, BookRecord, ClipRange, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
 import type { PDFDocumentProxy } from '../lib/pdfjs';
+import type { Block as PassageBlock } from '../features/clip/text';
 
 export interface ReaderHandle {
   /** 1-indexed. `frac` (Scroll mode) lands that far down the page instead of at its top. */
@@ -20,6 +21,8 @@ export interface ReaderHandle {
   getPosition(): BookPoint | null;
   /** 2.4.5.2, Spread only: what Clip Mode needs from the typeset book. */
   spreadClip?: SpreadClipBridge;
+  /** 2.5, EPUB only: a clipped passage's text (an EPUB has no PDF for Export to read). */
+  passage?(range: ClipRange): Promise<PassageBlock[]>;
 }
 
 /** 2.4.5: a place in Spread's typeset book (PDF page, block on it, character in that block). */

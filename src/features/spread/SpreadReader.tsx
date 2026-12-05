@@ -465,6 +465,8 @@ const SpreadReader = memo(
 
     // ---- 2.2 page shuttle: the folio's grip (44 pt and more around it) and the card
     const gripRef = useRef<HTMLDivElement>(null);
+    /** 2.7.3: the pinch's switch (a tick as the pinch will open the gallery) */
+    const pinchHxRef = useRef<HTMLDivElement>(null);
     const cardRef = useRef<HTMLDivElement>(null);
     const levelRef = useRef<OutlineItem[]>([]);
     useEffect(() => {
@@ -1428,11 +1430,19 @@ const SpreadReader = memo(
         k: number;
         hist: Array<{ t: number; k: number }>;
         on: boolean;
+        /** 2.7.3: letting go now opens the gallery (the phone ticks as this changes) */
+        open: boolean;
       } | null = null;
       let pinchRaf = 0;
       const span = () => {
         const [a, b] = [...pts.values()];
         return Math.hypot(a.x - b.x, a.y - b.y);
+      };
+      /** scale per ms over the last 100 ms; - is closing */
+      const pinchSpeed = (p: NonNullable<typeof pinch>, now: number) => {
+        const h0 = p.hist[0];
+        const dt = now - h0.t;
+        return dt >= 30 ? (p.k - h0.k) / dt : 0;
       };
       const beginPinch = () => {
         if (propsRef.current.clipping || galleryOn.current || pinched.current || !bookEl || !view) return;
@@ -1450,6 +1460,7 @@ const SpreadReader = memo(
           k: 1,
           hist: [{ t: performance.now(), k: 1 }],
           on: false,
+          open: false,
         };
       };
       const paintPinch = (t: number) => {
@@ -1474,6 +1485,12 @@ const SpreadReader = memo(
         pinch.k = k;
         pinch.hist.push({ t: now, k });
         while (pinch.hist.length > 2 && now - pinch.hist[0].t > 100) pinch.hist.shift();
+        // 2.7.3: drawn back past PINCH_OPEN, or closing fast past PINCH_FLICK, and letting go opens
+        // the gallery; it stays so until the fingers open back past PINCH_FLICK (one tick each way,
+        // never a buzz at the line, and a flick that slows as the fingers lift still opens)
+        const was = pinch.open;
+        pinch.open = k < PINCH_OPEN || (k < PINCH_FLICK && (was || pinchSpeed(pinch, now) < PINCH_FLICK_V));
+        if (pinch.open !== was) haptic(pinch.open ? 'snap' : 'tick'); // iOS: the pinch's switch (below)
         if (!pinch.on && k > 0.985) return;
         if (!pinchRaf) pinchRaf = requestAnimationFrame(paintPinch);
       };
@@ -1488,10 +1505,8 @@ const SpreadReader = memo(
         }
         // the last step drawn is where the page is: one queued behind the lift is dropped above
         bookMover.current?.step(scaledAbout(p.ox, p.oy, p.k), performance.now());
-        const h0 = p.hist[0];
-        const dt = performance.now() - h0.t;
-        const v = dt >= 30 ? (p.k - h0.k) / dt : 0; // scale per ms; - is closing
-        if (p.k < PINCH_OPEN || (p.k < PINCH_FLICK && v < PINCH_FLICK_V)) {
+        const v = pinchSpeed(p, performance.now());
+        if (p.open || p.k < PINCH_OPEN || (p.k < PINCH_FLICK && v < PINCH_FLICK_V)) {
           void flyInRef.current();
           return;
         }
@@ -1558,7 +1573,7 @@ const SpreadReader = memo(
         if (grip && e.target instanceof Node && grip.contains(e.target) && !hasSelection()) {
           mode = 'hold';
           holdTimer = window.setTimeout(beginShuttle, HOLD_MS);
-        }
+        } else if (e.pointerType === 'touch') armPinchHx();
       };
       const move = (e: PointerEvent) => {
         if (!pts.has(e.pointerId)) return;
@@ -1603,6 +1618,7 @@ const SpreadReader = memo(
       const up = (e: PointerEvent) => {
         if (!pts.has(e.pointerId)) return;
         pts.delete(e.pointerId);
+        if (!pts.size) disarmPinchHx();
         // 2.1.0.2: a drag frame still queued would run after the turn starts and pin the track
         // where the finger was, mid-turn (the "frozen halfway" page), so drop it
         if (raf && !pts.size) {
@@ -1752,6 +1768,37 @@ const SpreadReader = memo(
           onGrip = false;
         }, 50);
       };
+      // 2.7.3 (pranjal: a haptic as the pinch opens the gallery). The grip's way (above): only a real
+      // switch under a finger can tick mid-touch. A pinch's first finger lands on the page (it may
+      // be a tap, a swipe or a press to select), so while one finger is down a switch lies over the
+      // page (`.sp-pinch-hx[data-armed]`) and a second finger lands on it. Steered like the grip's
+      // (`steer`): kept on its side of that finger, and moved past it when `pinch.open` changes, so
+      // WebKit flips it on that move and the phone ticks. Off again once the fingers lift.
+      const pinchBox = pinchHxRef.current;
+      const phx = pinchBox?.querySelector<HTMLInputElement>('.hx') ?? null;
+      let phxOn = false;
+      const armPinchHx = () => {
+        if (!pinchBox || !phx || propsRef.current.clipping || !secAt(screen.current)?.wrap) return;
+        phxOn = phx.checked;
+        pinchBox.dataset.armed = '';
+      };
+      const disarmPinchHx = () => {
+        if (!pinchBox || !('armed' in pinchBox.dataset)) return;
+        delete pinchBox.dataset.armed;
+        phx?.removeAttribute('style');
+      };
+      const pinchHxMove = (e: TouchEvent) => {
+        const t = e.targetTouches[0];
+        if (!t || !pinchBox || !phx) return;
+        if (pinch) phxOn = pinch.open;
+        const g = pinchBox.getBoundingClientRect();
+        const left = t.clientX - g.left + (phxOn ? -FAR - HX_W : FAR);
+        const top = t.clientY - g.top - HX_H / 2;
+        Object.assign(phx.style, { inset: 'auto', left: `${left}px`, top: `${top}px`, width: `${HX_W}px`, height: `${HX_H}px` });
+        void phx.offsetLeft; // laid out before WebKit reads the switch's box for this move
+      };
+      // a touch iOS took over (text selection) never sends its pointerup
+      const touchesGone = (e: TouchEvent) => !e.touches.length && disarmPinchHx();
       const noSelect = (e: Event) => {
         if (onGrip || caught.current || mode === 'hold' || mode === 'shuttle') e.preventDefault();
       };
@@ -1760,6 +1807,9 @@ const SpreadReader = memo(
       el.addEventListener('contextmenu', noCaughtMenu);
       const noMenu = (e: Event) => e.preventDefault();
       grip?.addEventListener('touchstart', gripDown, { passive: true });
+      phx?.addEventListener('touchmove', pinchHxMove, { passive: true });
+      window.addEventListener('touchend', touchesGone, { passive: true });
+      window.addEventListener('touchcancel', touchesGone, { passive: true });
       // not passive, to keep the switch from sliding; the view has touch-action none, so no scroll waits on it
       grip?.addEventListener('touchmove', gripMove, { passive: false });
       window.addEventListener('touchend', gripUp, { passive: true });
@@ -1772,6 +1822,10 @@ const SpreadReader = memo(
         cancelAnimationFrame(pinchRaf);
         if (pinched.current && !galleryOn.current) unpinchRef.current();
         grip?.removeEventListener('touchstart', gripDown);
+        phx?.removeEventListener('touchmove', pinchHxMove);
+        window.removeEventListener('touchend', touchesGone);
+        window.removeEventListener('touchcancel', touchesGone);
+        disarmPinchHx();
         grip?.removeEventListener('touchmove', gripMove);
         window.removeEventListener('touchend', gripUp);
         window.removeEventListener('touchcancel', gripUp);
@@ -2089,6 +2143,10 @@ const SpreadReader = memo(
           <div className="sp-edges" aria-hidden />
           {/* 2.2.2: a real, invisible iOS switch under the finger (Kiron's way): the phone ticks when a finger flips it */}
           <div ref={gripRef} data-part="Folio grip" className="sp-grip" aria-hidden>
+            <HapticSwitch />
+          </div>
+          {/* 2.7.3: over the page while one finger is down, for a pinch's second finger: it ticks as the pinch will open the gallery */}
+          <div ref={pinchHxRef} className="sp-pinch-hx" aria-hidden>
             <HapticSwitch />
           </div>
           <div ref={cardRef} className="sp-shuttle" aria-hidden>

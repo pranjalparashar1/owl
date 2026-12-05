@@ -1507,6 +1507,21 @@ html.owl-scanning * {
 .sp-grip .hx {
   touch-action: none;
 }
+/* 2.7.3: the pinch's switch (SpreadReader `armPinchHx`): out of reach until one finger is down, then
+   over the whole page, so a pinch's second finger lands on it */
+.sp-pinch-hx {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.sp-pinch-hx .hx {
+  pointer-events: none;
+  touch-action: none;
+}
+.sp-pinch-hx[data-armed] .hx {
+  pointer-events: auto;
+}
 
 /* 2.7 Storage sheet: one bar split by kind. The accent and its tints (Design.md), the rest in ink. */
 .storage-bar {

@@ -481,6 +481,15 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     first. 4× CPU, 600-page PDF, pinch straight after turning: frames on screen with their picture as
     the wall comes up 0/15 → 15/15; frames dropped: pinch 8 → 3, wall opening 11 → 2. Test:
     `gallery-2.7.2.spec.ts`.
+57. **A tick mid-gesture needs a switch under a finger, and only a later finger can be given one**
+    (2.7.3, pranjal: a haptic as the pinch opens the gallery). iOS ticks only when a finger drags a
+    real switch past its middle (2.2.2–2.2.8, the Folio grip). A pinch's first finger lands on the page
+    before Owl knows it's a pinch, so a switch is laid over the page only while one finger is down
+    (`.sp-pinch-hx[data-armed]`): the second finger lands on it and is steered like the grip's. The
+    switch flips (one tick) when letting go would open the gallery, and back if the fingers open
+    again; that state latches (`pinch.open`, off only past `PINCH_FLICK`) so it never buzzes at the
+    line, and letting go after the tick always opens. Two fingers landing in the same instant both
+    miss the switch (no tick). Unverified on the iPhone.
 
 ## 1. Scrolling, paging and zoom stutters
 

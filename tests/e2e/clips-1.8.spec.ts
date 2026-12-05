@@ -187,7 +187,7 @@ test('Editorial card: re-set serif text on paper; tap a sentence to highlight it
   await sheet.getByRole('radio', { name: 'Editorial' }).click();
   await expect(sheet.getByRole('radio', { name: 'Light', exact: true })).toHaveText('Paper');
   const img = sheet.getByRole('img', { name: 'Clip preview' });
-  await expect.poll(async () => (await inspect(img)).bg, { timeout: 15_000 }).toEqual([0xfd, 0xfb, 0xf7]);
+  await expect.poll(async () => (await inspect(img)).bg, { timeout: 15_000 }).toEqual([0xfd, 0xfb, 0xf8]);
   await dump(img, 'editorial-paper');
   const before = await inspect(img);
   expect(Math.abs(before.left - before.right)).toBeLessThan(before.w * 0.12); // ragged right, but centred block

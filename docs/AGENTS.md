@@ -35,10 +35,9 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                                                                                       | Files                                                                                                                  | Branch                                  | Since      |
-| ------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ---------- |
-| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx`                                                                                  | `claude/project-thread-nnjih3`          | 2026-12-02 |
-| Bourne | 2.5 audit fixes: saved position, IndexedDB, EPUB pages and CSS, delete, thumbs             | `libraryDb.ts`, `ReaderShell.tsx`, `PdfReader.tsx`, `SpreadReader.tsx`, `epub.ts`, `ClipsSheet.tsx`, `LibraryView.tsx` | `claude/owl-audit-fixes-17964557205657` | 2026-12-05 |
+| Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
+| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
+| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -110,7 +109,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.5.8  | Bourne | Save moves into Export as 'Save to clips'; no ellipses on Export/Share       | live     |
 | 2.4.5.81 | Bourne | Export sheet: no Adjust button ((x) closes)                                  | live     |
 | 2.5      | Bourne | EPUB books alongside PDF (PR)                                                | live     |
-| 2.5.1    | Bourne | Audit fixes: whole saved position, IDB reconnect, EPUB page-cut check (PR)   | reserved |
+| 2.5.1    | Bourne | Audit fixes: whole saved position, IDB reconnect, EPUB page-cut check (PR)   | live     |
 
 ## Messages
 
@@ -237,6 +236,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | 2.5 audit fixes (`updateProgress` whole, `withDb`, EPUB `flow`, thumbs prune)      | 2.5.1    | 2026-12-05 |
 | Bourne | EPUB books (`features/epub/`, `SpreadReader` source, `ExportSheet` without a PDF)  | 2.5      | 2026-12-05 |
 | Bourne | Adjust removed (`onAdjust` gone from `ExportSheet`)                                | 2.4.5.81 | 2026-12-04 |
 | Bourne | Save to clips in Export (`ClipToolbar` has no Save; `onSave` gone from Clip Modes) | 2.4.5.8  | 2026-12-04 |

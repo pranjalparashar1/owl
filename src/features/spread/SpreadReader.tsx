@@ -134,7 +134,9 @@ function landing(dist: number, vw: number, v: number): { ms: number; ease: strin
   // steeper first control point, the same 0.8 rise: the curve leaves at the finger's speed
   return { ms, ease: `cubic-bezier(${(0.8 / Math.min(k, 16)).toFixed(3)},.8,.24,1)` };
 }
-const LINE = 1.5;
+/** Line height, in text sizes. 2.5.5.1 (pranjal: Sans needs room to breathe): a sans has no serifs
+ * to lead the eye along the line, so it gets more air between lines */
+const LINE = { serif: 1.5, sans: 1.65 } as const;
 
 /** 2.2 hold the folio this long (no haptic before it), then riffle. */
 const HOLD_MS = 280;
@@ -375,12 +377,13 @@ const SpreadReader = memo(
     }, []);
 
     // ---- geometry
-    const geo = useRef<Geometry & { vw: number; top: number; left: number }>({
+    const geo = useRef<Geometry & { lh: number; vw: number; top: number; left: number }>({
       colW: 0,
       colH: 0,
       pitch: 0,
       cols: 1,
       font: 19,
+      lh: 19 * LINE.serif,
       vw: 0,
       top: 0,
       left: 0,
@@ -397,7 +400,7 @@ const SpreadReader = memo(
       const cols = 1;
       const half = w / cols;
       const mx = Math.round(Math.min(56, Math.max(22, half * 0.065)));
-      const lh = fontPx * LINE;
+      const lh = fontPx * LINE[face];
       // clear of iOS's edge blur at the top (rule 28), and of the home indicator at the foot
       const top = Math.max(Math.ceil(it * 1.45) + 14, 30);
       const bottom = Math.max(ib, 12) + 22;
@@ -413,11 +416,12 @@ const SpreadReader = memo(
         pitch: half,
         cols,
         font: fontPx,
+        lh,
         vw: w,
         top: top + Math.floor((h - top - bottom - colH) / 2),
         left: sideL,
       };
-    }, [size, fontPx]);
+    }, [size, fontPx, face]);
 
     // ---- 2.2 page shuttle: the folio's grip (44 pt and more around it) and the card
     const gripRef = useRef<HTMLDivElement>(null);
@@ -462,10 +466,10 @@ const SpreadReader = memo(
         columnWidth: `${g.colW}px`,
         columnGap: `${g.pitch - g.colW}px`,
         fontSize: `${g.font}px`,
-        lineHeight: `${g.font * LINE}px`,
+        lineHeight: `${g.lh}px`,
       });
       // 2.1.3.15: a chapter opens about a fifth of the way down its page, in whole lines
-      const lh = g.font * LINE;
+      const lh = g.lh;
       flow.style.setProperty('--sp-sink', `${Math.max(1, Math.round((g.colH * 0.2) / lh)) * lh}px`);
       wrap.appendChild(flow);
       return { wrap, flow };

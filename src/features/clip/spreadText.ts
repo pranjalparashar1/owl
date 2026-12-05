@@ -44,7 +44,8 @@ function pdfY(bridge: SpreadClipBridge, p: Pos, which: 'start' | 'end'): BookPoi
 }
 const figSpan = (el: HTMLElement): Span => {
   const at = posOf(el);
-  const [, y0, , y1] = (el.dataset.rect ?? '0,0,0,1').split(',').map(Number);
+  // 2.5.5.1: a picture crossing a page break is drawn past its page's edge; a clip keeps to the page
+  const [, y0, , y1] = (el.dataset.rect ?? '0,0,0,1').split(',').map((v) => Math.min(1, Math.max(0, Number(v))));
   return { start: at, end: { ...at, c: at.c + 1 }, a: { page: at.page, y: y0 }, z: { page: at.page, y: y1 } };
 };
 

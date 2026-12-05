@@ -63,6 +63,10 @@ export interface FigureBlock {
   y0: number;
   x1: number;
   y1: number;
+  /** 2.5.5.1: a picture crossing a page break is drawn from here to `foot`, past the page's edge
+   * (y0 and y1 stay on the page, for positions and clips) */
+  top?: number;
+  foot?: number;
 }
 export type Block = TextBlock | FigureBlock;
 
@@ -111,6 +115,8 @@ export interface Rect {
   y0: number;
   x1: number;
   y1: number;
+  /** 2.5.5.1: a painted image (not a drawn path) */
+  img?: boolean;
 }
 
 // ---------------------------------------------------------------- gathering (pdf.js side)
@@ -201,14 +207,14 @@ export function marksFrom(ops: OpList, vt: M, pageArea: number): { marks: Rect[]
         if (annot) break;
         const r = boxOf(mul(vt, ctm), 0, 0, 1, 1);
         cover += ((r.x1 - r.x0) * (r.y1 - r.y0)) / pageArea;
-        marks.push(r);
+        marks.push({ ...r, img: true });
         break;
       }
       case IMAGE_REPEAT: {
         if (annot || !args) break;
         const [, sx, sy, pos] = args as [unknown, number, number, ArrayLike<number>];
         for (let k = 0; k + 1 < pos.length; k += 2)
-          marks.push(boxOf(mul(vt, mul(ctm, [sx, 0, 0, sy, pos[k], pos[k + 1]])), 0, 0, 1, 1));
+          marks.push({ ...boxOf(mul(vt, mul(ctm, [sx, 0, 0, sy, pos[k], pos[k + 1]])), 0, 0, 1, 1), img: true });
         break;
       }
       case PATH: {
@@ -456,14 +462,41 @@ const union = (a: Rect, b: Rect): Rect => ({
 });
 const lineRect = (l: Line): Rect => ({ x0: l.x0, y0: l.top, x1: l.x1, y1: l.bottom });
 
+/** 2.5.5.1: more of a picture than this off the page's edge, and it crosses a page break. */
+const OFF_EDGE = 20;
+/** 2.5.5.1: a page holding less of a picture than this hands it to the next page whole. */
+const SLIVER = 0.15;
+/**
+ * 2.5.5.1 (pranjal: pictures clipped in Spread, page 611): a book made from an ebook draws a picture
+ * that crosses a page break on both pages, each time whole, and lets the page's edge cut it. Spread
+ * showed the two cuts as two pictures, one of them a thin strip. A picture belongs to one page:
+ * where it starts, unless that page shows only a sliver of it; there its rect stays whole (past the
+ * page's edge, drawn from the page all the same) and the other page drops it. Says whether this
+ * page keeps it.
+ */
+function crossing(r: Rect, H: number): boolean {
+  const h = r.y1 - r.y0;
+  const above = Math.max(0, -r.y0);
+  const below = Math.max(0, r.y1 - H);
+  if (above <= OFF_EDGE && below <= OFF_EDGE) return true;
+  // started on the page before: kept here only if that page had just a sliver of it
+  if (above > OFF_EDGE) return above / h < SLIVER;
+  // starts here and runs over the break: kept here unless this is the sliver
+  return (h - below) / h >= SLIVER;
+}
+
 /** Clusters drawn marks into figure regions and takes in the labels that sit inside them. */
 function figures(input: PageInput, lines: Line[], body: number): Rect[] {
   const { width: W, height: H } = input;
   let rects = input.marks.filter((r) => {
     const w = r.x1 - r.x0;
     const h = r.y1 - r.y0;
-    if (w * h > 0.6 * W * H) return false; // a page background or frame
     if (r.x1 < 0 || r.y1 < 0 || r.x0 > W || r.y0 > H) return false;
+    // a page background or frame. 2.5.5.1: a photo counts by what shows of it on the page (one that
+    // runs on over the page break was dropped whole as a "background"), and only when it fills the page
+    const shown = (Math.min(W, r.x1) - Math.max(0, r.x0)) * (Math.min(H, r.y1) - Math.max(0, r.y0));
+    if (r.img ? shown > 0.9 * W * H : w * h > 0.6 * W * H) return false;
+    if (r.img && !crossing(r, H)) return false;
     return w > 0.5 || h > 0.5;
   });
   // table rules: thin lines stacked over the same span belong to one table
@@ -791,6 +824,9 @@ export function analyse(input: PageInput): PageFlow {
         y0: clamp01(Math.max(r.y0 - 3, Math.min(r.y0, above)) / H),
         x1: clamp01((r.x1 + 3) / W),
         y1: clamp01(Math.min(r.y1 + 3, Math.max(r.y1, below)) / H),
+        // 2.5.5.1: a picture that crosses a page break is drawn whole, past this page's edge
+        ...(r.y0 < -OFF_EDGE && { top: r.y0 / H }),
+        ...(r.y1 > H + OFF_EDGE && { foot: r.y1 / H }),
       });
       prev = null;
       continue;

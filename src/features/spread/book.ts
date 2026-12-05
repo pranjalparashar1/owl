@@ -257,8 +257,11 @@ export function typeset(
         prevKind = 'fig';
         continue;
       }
+      // 2.5.5.1: a picture crossing a page break, whole (top/foot run past the page)
+      const y0 = b.top ?? b.y0;
+      const y1 = b.foot ?? b.y1;
       const fw = (b.x1 - b.x0) * (flow0.width ?? 1);
-      const fh = (b.y1 - b.y0) * (flow0.height ?? 1);
+      const fh = (y1 - y0) * (flow0.height ?? 1);
       // a figure keeps its size relative to the text, like the page had it
       const k = g.font / (bodyPts(flow0) || 11);
       // 2.1.3.6: and its width next to the text's: a picture half as wide as the page's text stays
@@ -273,7 +276,7 @@ export function typeset(
       fig.className = 'sp-fig';
       fig.style.width = `${Math.floor(w)}px`;
       fig.style.height = `${Math.floor(h)}px`;
-      fig.dataset.rect = [b.x0, b.y0, b.x1, b.y1].join(',');
+      fig.dataset.rect = [b.x0, y0, b.x1, y1].join(',');
       mark(fig, { page: part.page, b: part.b, c: 0 });
       frag.appendChild(fig);
       prevKind = 'fig';

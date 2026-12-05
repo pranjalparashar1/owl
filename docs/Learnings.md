@@ -390,6 +390,21 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     (`face` in the open effect's deps, like `fontPx`). Saved spots and clips are blocks and characters,
     and an EPUB's page cut counts characters, so none of them move with the face (`face-2.5.5.spec.ts`
     reads the same words in both faces at 80, 100 and 160%). The cloud has no SF: shots stand in Inter.
+    2.5.5.1 (pranjal: Sans needs room to breathe): iOS tracks SF tight at reading sizes, so Sans gets
+    `letter-spacing: 0.02em` and more leading (`LINE.sans` 1.65, Serif stays 1.5; the line height is
+    part of the geometry, `geo.lh`, never CSS alone, or pages end mid-line). While Settings is open
+    the reader is `inert`: no touch, selection or focus reaches the page behind it.
+
+50. **A picture belongs to one page, even when the PDF draws it on two** (2.5.5.1, pranjal's page 611:
+    a photo under a chapter title showed as a thin strip, the next one cut off). Books made from
+    ebooks draw a picture that crosses a page break whole on both pages and let each page's edge cut
+    it, so Spread showed two cuts, one a sliver. `marksFrom` marks images (`img`); `figures` keeps a
+    picture on the page where it starts (or the next, if that page holds under 15% of it, `SLIVER`)
+    with its rect past the page's edge (`top`/`foot` on the block; `y0`/`y1` stay on the page for
+    positions and clips), and the other page drops its cut. The crop is drawn from that one page:
+    pdf.js doesn't clip to the page, so what runs past the edge still draws. A photo is a page
+    background only when it fills 90% of the page (paths keep 60%): a big photo was dropped whole.
+    Test: `pagebreak.pdf` (`make-pagebreak.py`), `pictures-2.5.5.1.spec.ts`.
 
 ## 1. Scrolling, paging and zoom stutters
 

@@ -438,7 +438,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 
   return (
     <div className="reader-shell fixed inset-0 overflow-hidden" style={{ background: 'var(--reader-bg)' }}>
-      <div className="absolute inset-0">
+      {/* 2.5.5.1 (pranjal): while Settings is open the page behind it takes no touch, selection or focus */}
+      <div className="absolute inset-0" inert={settingsOpen}>
         <Suspense fallback={null}>
           {readerProps &&
             (spread ? (

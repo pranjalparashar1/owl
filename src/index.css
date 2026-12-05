@@ -1006,6 +1006,11 @@ body:has(.reader-shell) {
 .sp-view[data-face='sans'] :is(.sp-flow, .sp-folio) {
   font-size-adjust: ex-height 0.507;
 }
+/* 2.5.5.1 (pranjal: Sans needs room to breathe): letters a touch apart (iOS sets SF tight at reading
+   sizes) and more space between lines (SpreadReader's LINE.sans) */
+.sp-view[data-face='sans'] .sp-flow {
+  letter-spacing: 0.02em;
+}
 .sp-track {
   position: absolute;
   inset: 0;

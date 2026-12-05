@@ -38,6 +38,7 @@ the files you expect to touch, and the branch you work on.
 | Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
 | ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
 | Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
+| Bourne | Export highlights: own colour per sentence, tap to recolour or remove, merged bands         | `ExportSheet.tsx`, `compose.ts`       | `claude/project-thread-6kiwdf` | 2026-12-05 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -112,6 +113,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.5.1    | Bourne | Audit fixes: whole saved position, IDB reconnect, EPUB page-cut check (PR)    | live     |
 | 2.5.2    | Bourne | Spread: hold the left or right edge to riffle back or forward                 | reverted |
 | 2.5.3    | Bourne | Spread reopens on the page it was left on, even if the exact spot isn't found | live     |
+| 2.5.4    | Bourne | Export highlights: each its own colour, tap to recolour/remove, merged bands  | reserved |
 
 ## Messages
 

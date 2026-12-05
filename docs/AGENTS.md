@@ -110,7 +110,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.5.81 | Bourne | Export sheet: no Adjust button ((x) closes)                                  | live     |
 | 2.5      | Bourne | EPUB books alongside PDF (PR)                                                | live     |
 | 2.5.1    | Bourne | Audit fixes: whole saved position, IDB reconnect, EPUB page-cut check (PR)   | live     |
-| 2.5.2    | Bourne | Spread: hold the left or right edge to riffle back or forward                | live     |
+| 2.5.2    | Bourne | Spread: hold the left or right edge to riffle back or forward                | reverted |
 
 ## Messages
 
@@ -237,7 +237,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
-| Bourne | Edge hold riffles (`onEdge`, `EDGE_MIN` in `SpreadReader`)                         | 2.5.2    | 2026-12-05 |
+| Bourne | Edge hold riffles (reverted by pranjal; main is 2.5.1 code again)                  | 2.5.2    | 2026-12-05 |
 | Bourne | 2.5 audit fixes (`updateProgress` whole, `withDb`, EPUB `flow`, thumbs prune)      | 2.5.1    | 2026-12-05 |
 | Bourne | EPUB books (`features/epub/`, `SpreadReader` source, `ExportSheet` without a PDF)  | 2.5      | 2026-12-05 |
 | Bourne | Adjust removed (`onAdjust` gone from `ExportSheet`)                                | 2.4.5.81 | 2026-12-04 |

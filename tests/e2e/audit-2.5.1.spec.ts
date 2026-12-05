@@ -83,7 +83,7 @@ async function reopenEpub(page: Page) {
 }
 const settled = (page: Page) =>
   page.waitForFunction(() => document.querySelector('.sp-flow') && !document.querySelector('.sp-view[data-busy]'));
-const label = (page: Page) => page.locator('[data-part="Page label"]').textContent();
+const label = (page: Page) => page.locator('[data-part="Scrubber"]').getAttribute('aria-valuetext');
 
 test('EPUB sanitising: no script, handler, frame or remote fetch from a hostile book runs', async ({ page }) => {
   const remote: string[] = [];

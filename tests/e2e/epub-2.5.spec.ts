@@ -20,7 +20,7 @@ async function openLantern(page: Page) {
     .click();
   await page.waitForFunction(() => document.querySelector('.sp-flow') && !document.querySelector('.sp-view[data-busy]'));
 }
-const label = (page: Page) => page.locator('[data-part="Page label"]').textContent();
+const label = (page: Page) => page.locator('[data-part="Scrubber"]').getAttribute('aria-valuetext');
 const turn = async (page: Page) => {
   await page.mouse.click(370, 420);
   await page.waitForTimeout(450);

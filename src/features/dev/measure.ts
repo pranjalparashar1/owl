@@ -235,7 +235,7 @@ export async function readState(): Promise<State> {
   lines.push(['Owl', `${VERSION} · ${cap(document.documentElement.dataset.theme ?? 'light')} · ${cap(mode)}`]);
   const zoom = document.querySelector('[data-part="Zoom stepper"][aria-label$="Default zoom"]')?.textContent;
   const size = document.querySelector('[data-part="Text size stepper"][aria-label$="Default size"]')?.textContent;
-  const page = document.querySelector('[data-part="Page label"]')?.textContent;
+  const page = document.querySelector('[data-part="Scrubber"]')?.getAttribute('aria-valuetext');
   if (zoom || size) lines.push([zoom ? 'Zoom' : 'Text size', (zoom ?? size)!]);
   if (page) lines.push(['Page', page]);
   const i = insets();

@@ -127,13 +127,13 @@ export async function currentPage(page: Page) {
 
 /** The reader hides its bars on page turns; a centre tap brings them back. */
 export async function showReaderBars(page: Page) {
-  if (await page.locator('footer[aria-hidden="false"]').count()) return;
+  if (await page.locator('header[aria-hidden="false"]').count()) return;
   await page.evaluate(() => {
     const s = document.querySelector('.pdf-scroller')!;
     const r = s.getBoundingClientRect();
     s.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
   });
-  await expect(page.locator('footer[aria-hidden="false"]')).toHaveCount(1);
+  await expect(page.locator('header[aria-hidden="false"]')).toHaveCount(1);
   // the bars slide in (380ms): wait until they're in place before pressing anything on them
   await page.waitForFunction(() =>
     ['header', 'footer'].every(
@@ -261,7 +261,7 @@ export async function goToPage(page: Page, n: number) {
 
 /** 2.0.3: the top bar's Clip button clips what's selected (the Clip pill is gone). */
 export async function clipSelected(page: Page) {
-  if (!(await page.locator('footer[aria-hidden="false"]').count())) {
+  if (!(await page.locator('header[aria-hidden="false"]').count())) {
     // a tap over a selection only dismisses it, so bring the bars up with the selection set aside
     await page.evaluate(() => {
       const w = window as unknown as { __kept?: Range };

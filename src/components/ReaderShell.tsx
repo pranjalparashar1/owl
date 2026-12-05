@@ -373,7 +373,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const scrubValue = scrub ?? location?.page ?? 1;
   const scrubMax = Math.max(1, pageCount);
   const fill = scrubMax > 1 ? ((scrubValue - 1) / (scrubMax - 1)) * 100 : 0;
-  const scrubLabel = scrub !== null ? `Page ${scrub} of ${pageCount}` : (location?.label ?? '');
 
   // ---- live scrubber preview: the page under the thumb, from the reader's preview cache (drawn
   // next in line when missing). Throttled; only the newest request may paint, so drags never queue.
@@ -424,6 +423,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   useEffect(() => () => window.clearTimeout(thumbTimer.current), []);
 
   const barsShown = barsOpen && !clip; // Clip Mode has its own toolbar
+  const footerShown = barsShown && showScrubber;
   // 2.0.7: on iOS a tap on the scrubber's track moves it after touchend, so the scrub card opens
   // with no release left to close it. Hiding the reader bars drops it without turning the page.
   useEffect(() => {
@@ -432,7 +432,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const onBarSlid = (e: React.TransitionEvent) => {
     if (e.target === e.currentTarget && e.propertyName === 'transform') setBarsParked(!barsShown);
   };
-  // 2.1.3.5: no-callout: a long press on the bars selected the page label ("Page 574") and opened Look up
+  // 2.1.3.5: no-callout: a long press on the bars selected their text and opened Look up
   const barBase = 'no-callout fixed inset-x-0 z-30 border-line bg-reader-bar will-change-transform';
 
   return (
@@ -538,18 +538,18 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         </div>
       </header>
 
-      {/* bottom bar */}
+      {/* bottom bar: 2.5.4.3 (pranjal), only with the Scrubber on; off, a tap brings up the top bar alone */}
       <footer
         ref={footerRef}
         data-part="Bottom bar"
         className={`${barBase} pb-safe bottom-0 border-t`}
         style={{
-          transform: barsShown ? 'none' : 'translateY(100%)',
-          visibility: barsShown || !barsParked ? 'visible' : 'hidden',
+          transform: footerShown ? 'none' : 'translateY(100%)',
+          visibility: footerShown || (showScrubber && !barsParked) ? 'visible' : 'hidden',
           transition: BAR_TRANSITION,
         }}
         onTransitionEnd={onBarSlid}
-        aria-hidden={!barsShown}
+        aria-hidden={!footerShown}
       >
         <div className="px-safe pt-2 pb-2">
           <div className="relative flex items-center gap-3">
@@ -582,9 +582,6 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
               />
             )}
           </div>
-          <div data-part="Page label" className="mt-1 truncate text-[12px] text-muted">
-            {scrubLabel}
-          </div>
         </div>
       </footer>
 
@@ -593,7 +590,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
           data-part="Back chip"
           className="back-chip no-callout"
           data-off={scrub !== null || !!clip || !!lookupReq || undefined}
-          style={{ bottom: barsShown ? footerH + 10 : 'calc(env(safe-area-inset-bottom) + 16px)' }}
+          style={{ bottom: footerShown ? footerH + 10 : 'calc(env(safe-area-inset-bottom) + 16px)' }}
           onClick={goBack}
           aria-label={`Back to page ${backTo.label}`}
         >
@@ -603,7 +600,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         </button>
       )}
       {selection.text && !lookupReq && !clip && !exportRange && (
-        <SelectionActions orientation={orientation} lift={barsOpen ? 76 : 0}>
+        <SelectionActions orientation={orientation} lift={barsOpen && showScrubber ? 76 : 0}>
           <LookupPill text={selection.text} onLookup={openLookup} />
         </SelectionActions>
       )}

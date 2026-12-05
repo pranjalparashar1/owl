@@ -1591,15 +1591,15 @@ html.owl-scanning * {
   touch-action: pan-y;
   background: var(--wall);
   color: var(--reader-ink);
-  opacity: 0;
-  transition: opacity 0.26s var(--ease-ios);
   outline: none;
+  /* 2.7.1: one layer, faded (and, under two fingers, scaled) by the GPU */
+  will-change: opacity, transform;
 }
-.gallery[data-shown] {
-  opacity: 1;
-}
-.gallery[data-leaving] {
-  transition: opacity 0.3s ease-in 0.12s;
+/* 2.7.1: hung under a pinch that may yet open it: laid out and drawn, but not seen (all but
+   transparent, so both engines still paint it) and not touched */
+.gallery[data-standby] {
+  opacity: 0.001;
+  pointer-events: none;
 }
 .gallery-head {
   position: sticky;
@@ -1614,7 +1614,6 @@ html.owl-scanning * {
 }
 .gallery-wall {
   padding: 4px max(20px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 40px) max(20px, env(safe-area-inset-left));
-  will-change: transform;
 }
 .gallery-room + .gallery-room {
   margin-top: 34px;
@@ -1639,6 +1638,13 @@ html.owl-scanning * {
   flex-direction: column;
   align-items: center;
   gap: 7px;
+  /* 2.7.1: off screen, a piece is a box of its height (Gallery's --piece-h), not laid out, styled or
+     drawn: hanging 600 pages costs what a screen of them does. The padding keeps the frame's ring and
+     shadow inside the piece's own paint (which content-visibility clips); the margin takes it back. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px auto var(--piece-h, 170px);
+  padding: 10px;
+  margin: -10px;
   -webkit-tap-highlight-color: transparent;
 }
 .gallery-frame {
@@ -1657,6 +1663,14 @@ html.owl-scanning * {
 }
 .gallery-piece:active .gallery-frame {
   transform: scale(0.96);
+}
+/* 2.7.1: picked, lifted off the wall while Spread lays its page out; then the page flies out of it */
+.gallery-piece[data-picked] .gallery-frame {
+  transform: scale(1.04);
+}
+/* the page is over this frame (landing or leaving): its picture waits; paper and ring stay */
+.gallery-frame[data-away] > * {
+  opacity: 0;
 }
 .gallery-frame > img {
   position: absolute;

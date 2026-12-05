@@ -452,6 +452,22 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     wants it), and a page far off lets its picture go, so a 600-page wall costs a few screens of
     pictures. A React state updater must be pure: one that also emptied a shared queue ran twice in
     dev and lost every change. Test: `gallery-2.7.spec.ts`.
+55. **A view changes by flying the real thing on the GPU, never by building or laying out mid-motion**
+    (2.7.1, pranjal: the pinch into the gallery stuttered; "use the phone's graphics engine"). 2.7 did
+    its work while things moved: a scale written to `.sp-book` each pinch step (a layer made
+    mid-gesture; Chromium re-rastered it every step), the 600-page wall built only after the fingers let
+    go (the page shrank away and the wall came ~0.4 s later at 4× CPU), the whole wall (tens of
+    thousands of pixels tall) scaled 3.7× to leave, and the picked page laid out during that exit (0.5
+    s and 3.3 s main-thread stalls: every frame of it dropped). Now the book is a layer from the moment
+    two fingers land and only Web Animations move it (`flight.ts`: one linear glide a step, rule 18; no
+    style transform is ever written). The wall is hung out of sight during the pinch (`shown` false,
+    rendered in time slices; pieces off screen are `content-visibility` boxes of `--piece-h`). The
+    gallery sits beside `.sp-view` (z 45) so the lifted page (z 46) flies over it into its own frame,
+    then hands over to the frame's decoded picture. A picked page is laid out under the wall first, then
+    flies out; `tend` and `report` wait while `pinched`, and the wall re-renders only once the page has
+    landed. 4× CPU, 600-page PDF: pinch raster jobs 208 → 13; flight in 15 → 3 dropped frames; flight
+    out 36 dropped, 0 shown → 1 dropped, 27 shown. Chromium isn't the iPhone's compositor: the feel is
+    checked on the phone. Test: `flight-2.7.1.spec.ts`.
 
 ## 1. Scrolling, paging and zoom stutters
 

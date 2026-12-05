@@ -55,14 +55,12 @@ interface Result {
 const PREFS = 'owl.export.v1';
 interface Prefs {
   style: Style;
-  mark: Mark;
 }
 function loadPrefs(): Prefs {
-  const d: Prefs = { style: 'original', mark: 'gold' };
+  const d: Prefs = { style: 'original' };
   try {
     const p = JSON.parse(localStorage.getItem(PREFS) ?? '{}');
     if (p.style === 'original' || p.style === 'editorial') d.style = p.style;
-    if (p.mark in MARKS) d.mark = p.mark;
   } catch {
     /* storage unavailable */
   }
@@ -76,7 +74,8 @@ const blocksOf = (doc: PDFDocumentProxy | null, passage: Props['passage'], r: Cl
 export default function ExportSheet({ book, range, doc, passage, theme, onClose, onSave }: Props) {
   const [format, setFormat] = useState<Format>('image');
   const [prefs, setPrefs] = useState(loadPrefs);
-  const { mark } = prefs;
+  // 2.5.4 (pranjal): the swatch is the colour of the next tap, not of every highlight. Gold to start.
+  const [mark, setMark] = useState<Mark>('gold');
   // 2.5: an EPUB has no pages to picture, so its image is always Editorial
   const style: Style = doc ? prefs.style : 'editorial';
   const setPref = (patch: Partial<Prefs>) =>
@@ -91,7 +90,7 @@ export default function ExportSheet({ book, range, doc, passage, theme, onClose,
     });
   // a dark reader exports on true black by default: #1f1f1f looks grey once it's in a chat
   const [imgTheme, setImgTheme] = useState<ReaderTheme>(theme === 'dark' ? 'black' : theme);
-  const [highlights, setHighlights] = useState<ReadonlySet<number>>(new Set());
+  const [highlights, setHighlights] = useState<ReadonlyMap<number, Mark>>(new Map());
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   // 2.4.5.7 (pranjal: every tap made Owl flash): a redraw (highlight, colour, theme) takes a moment,
@@ -145,7 +144,7 @@ export default function ExportSheet({ book, range, doc, passage, theme, onClose,
       }
       const content = await built.current.content;
       if (!alive) return;
-      const slides = frames(content, { footer: citationText(cite), highlights, mark });
+      const slides = frames(content, { footer: citationText(cite), highlights });
       const hits = slides.map((sl) => sl.hits);
       const sizes = slides.map((sl) => ({ w: sl.canvas.width, h: sl.canvas.height }));
       const blobs = await slideBlobs(slides);
@@ -177,8 +176,8 @@ export default function ExportSheet({ book, range, doc, passage, theme, onClose,
     return () => {
       alive = false;
     };
-  }, [format, style, imgTheme, highlights, mark, doc, passage, range, cite, book.title, label]);
-  useEffect(() => setHighlights(new Set()), [style, range]);
+  }, [format, style, imgTheme, highlights, doc, passage, range, cite, book.title, label]);
+  useEffect(() => setHighlights(new Map()), [style, range]);
 
   // ---- PDF and Markdown
   useEffect(() => {
@@ -238,7 +237,8 @@ export default function ExportSheet({ book, range, doc, passage, theme, onClose,
     );
   };
 
-  /** Tap a sentence in the preview to highlight it (tap again to clear). */
+  /** Tap a sentence to highlight it in the chosen colour; tap a highlight in another colour to recolour
+   * it, in its own colour to clear it (2.5.4). */
   const onPreviewTap = (slide: number) => (e: React.MouseEvent<HTMLImageElement>) => {
     const hits = result?.hits?.[slide];
     const size = result?.sizes?.[slide];
@@ -250,9 +250,9 @@ export default function ExportSheet({ book, range, doc, passage, theme, onClose,
     const hit = hits.find((h) => x >= h.x - slop && x <= h.x + h.w + slop && y >= h.y - slop && y <= h.y + h.h + slop);
     if (!hit) return;
     setHighlights((cur) => {
-      const next = new Set(cur);
-      if (next.has(hit.id)) next.delete(hit.id);
-      else next.add(hit.id);
+      const next = new Map(cur);
+      if (next.get(hit.id) === mark) next.delete(hit.id);
+      else next.set(hit.id, mark);
       return next;
     });
   };
@@ -361,9 +361,7 @@ export default function ExportSheet({ book, range, doc, passage, theme, onClose,
                 ))}
               </div>
               <div className="flex items-center justify-between gap-3 px-1">
-                <p className="text-[13px] text-muted">
-                  {highlights.size ? `${highlights.size} highlighted` : 'Tap a sentence to highlight'}
-                </p>
+                <p className="text-[13px] text-muted">{highlights.size ? '' : 'Tap a sentence to highlight'}</p>
                 <div className="flex gap-1" role="radiogroup" aria-label="Highlight colour">
                   {(Object.keys(MARKS) as Mark[]).map((m) => (
                     <button
@@ -373,7 +371,7 @@ export default function ExportSheet({ book, range, doc, passage, theme, onClose,
                       role="radio"
                       aria-checked={mark === m}
                       aria-label={`${MARKS[m].name} highlight`}
-                      onClick={() => setPref({ mark: m })}
+                      onClick={() => setMark(m)}
                       className="grid h-9 w-9 place-items-center rounded-full"
                     >
                       <span

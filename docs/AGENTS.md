@@ -38,7 +38,6 @@ the files you expect to touch, and the branch you work on.
 | Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
 | ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
 | Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
-| Bourne | Export highlights: own colour per sentence, tap to recolour or remove, merged bands         | `ExportSheet.tsx`, `compose.ts`       | `claude/project-thread-6kiwdf` | 2026-12-05 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -113,7 +112,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.5.1    | Bourne | Audit fixes: whole saved position, IDB reconnect, EPUB page-cut check (PR)    | live     |
 | 2.5.2    | Bourne | Spread: hold the left or right edge to riffle back or forward                 | reverted |
 | 2.5.3    | Bourne | Spread reopens on the page it was left on, even if the exact spot isn't found | live     |
-| 2.5.4    | Bourne | Export highlights: each its own colour, tap to recolour/remove, merged bands  | reserved |
+| 2.5.4    | Bourne | Export highlights: each its own colour, tap to recolour/remove, merged bands  | live     |
 
 ## Messages
 
@@ -240,6 +239,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Export highlights per colour (`bands` in `compose.ts`, `advances` in `layout.ts`)   | 2.5.4    | 2026-12-05 |
 | Bourne | Reopen on the saved page (`pageColumns` clamps `openAt`'s column)                  | 2.5.3    | 2026-12-05 |
 | Bourne | Edge hold riffles (reverted by pranjal; main is 2.5.1 code again)                  | 2.5.2    | 2026-12-05 |
 | Bourne | 2.5 audit fixes (`updateProgress` whole, `withDb`, EPUB `flow`, thumbs prune)      | 2.5.1    | 2026-12-05 |

@@ -131,7 +131,7 @@ at the end).
 | Clip tint        | The colour over the clipped lines                                | `.clip-tint`, `.clip-tag`                        |
 | Clip toolbar     | The bar at the bottom of Clip Mode (Cancel, the pages, Export)   | "Clip toolbar" in `ClipMode`                     |
 | Export sheet     | Turns a clip into an image, PDF or Markdown                      | `ExportSheet` (`features/clip/ExportSheet.tsx`)  |
-| Export options   | Format, Style, Image theme, highlight colour (2.4.5.6)           | the segmented controls in `ExportSheet`          |
+| Export options   | Format, Style, Image theme, colour of the next highlight (2.5.4) | the segmented controls in `ExportSheet`          |
 | Export header    | Adjust, Save and × at the top of the export sheet                | in `ExportSheet`                                 |
 | Export preview   | The picture of the clip as it will export; tap to see it larger  | "Clip preview" in `ExportSheet`                  |
 | Export actions   | Copy, Share and Download at the bottom of the export sheet       | in `ExportSheet`                                 |

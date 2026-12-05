@@ -99,6 +99,33 @@ export function pageLayout(doc: PDFDocumentProxy, n: number, withFonts = false):
   return p;
 }
 
+let gauge: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined;
+/** Where each character of a text item starts, as a fraction of the item's width. pdf.js gives only the
+ * item's width, so the characters are measured in a serif face and scaled to it (2.5.4: equal widths put
+ * a highlight's edge a letter off, which shows once two colours meet). */
+function advances(chars: string[], bold: boolean, italic: boolean): number[] {
+  if (gauge === undefined) {
+    try {
+      gauge =
+        typeof OffscreenCanvas !== 'undefined'
+          ? new OffscreenCanvas(1, 1).getContext('2d')
+          : document.createElement('canvas').getContext('2d');
+    } catch {
+      gauge = null;
+    }
+  }
+  const even = chars.map((_, k) => k / chars.length);
+  if (!gauge) return even;
+  gauge.font = `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}100px Georgia, 'Times New Roman', serif`;
+  const out: number[] = [];
+  let x = 0;
+  for (const ch of chars) {
+    out.push(x);
+    x += gauge.measureText(ch).width;
+  }
+  return x > 0 ? out.map((v) => v / x) : even;
+}
+
 async function buildLayout(doc: PDFDocumentProxy, n: number, withFonts: boolean): Promise<PageLayout> {
   const page = await doc.getPage(n);
   const vp = page.getViewport({ scale: 1 });
@@ -148,11 +175,12 @@ async function buildLayout(doc: PDFDocumentProxy, n: number, withFonts: boolean)
         xs.push(lastEnd / W);
       }
       const chars = [...i.it.str];
+      const at = advances(chars, i.bold, i.italic);
       chars.forEach((ch, k) => {
         const c = /\s/.test(ch) ? ' ' : ch;
         if (c === ' ' && (!norm || norm.endsWith(' '))) return;
         norm += c;
-        for (let u = 0; u < c.length; u++) xs.push((i.x + (i.w * k) / chars.length) / W);
+        for (let u = 0; u < c.length; u++) xs.push((i.x + i.w * at[k]) / W);
       });
       // a visible gap between items is a word space the PDF didn't encode
       if (gapSpace) str = ` ${str}`;

@@ -400,8 +400,8 @@ const FOOTER_INK: Record<ReaderTheme, string> = { light: '#78716c', sepia: '#7a6
 export interface FrameOptions {
   /** Attribution text for the footer. */
   footer: string;
-  highlights: ReadonlySet<number>;
-  mark: Mark;
+  /** Highlighted sentences, each in its own colour (2.5.4). */
+  highlights: ReadonlyMap<number, Mark>;
 }
 
 export interface Slide {
@@ -411,8 +411,7 @@ export interface Slide {
 }
 
 /** 2.4.5.6 (pranjal): three owl highlight colours. Gold, the eye of a snowy or eagle owl; rufous, a
- * tawny owl's plumage; slate, the blue-grey of a great grey owl (no owl is truly blue). Light pages
- * multiply the tint in, dark ones screen it. */
+ * tawny owl's plumage; slate, the blue-grey of a great grey owl (no owl is truly blue). */
 export type Mark = 'gold' | 'rufous' | 'slate';
 export const MARKS: Record<Mark, { name: string; light: string; dark: string }> = {
   gold: { name: 'Gold', light: '#ffdf86', dark: 'rgb(255 176 64 / 0.34)' },
@@ -420,16 +419,87 @@ export const MARKS: Record<Mark, { name: string; light: string; dark: string }> 
   slate: { name: 'Slate', light: '#b6cdf0', dark: 'rgb(104 156 228 / 0.42)' },
 };
 
-function paintHighlight(ctx: CanvasRenderingContext2D, theme: ReaderTheme, r: Rect, pad: number, mark: Mark) {
+interface Band extends Rect {
+  mark: Mark;
+  pad: number;
+  /** padded left and right edges, in frame pixels */
+  x0: number;
+  x1: number;
+  /** square at that end because it meets another colour */
+  cutL?: boolean;
+  cutR?: boolean;
+}
+
+/** 2.5.4 (pranjal): highlighted sentences read as one stroke. Neighbouring sentences of one colour
+ * become one band per line, so no seam shows where one ends and the next begins; where two colours
+ * meet on a line, each stops square at the middle of the gap instead of overlapping. */
+function bands(sentences: Sentence[], highlights: ReadonlyMap<number, Mark>, place: (r: Rect) => Rect): Band[] {
+  const out: Band[] = [];
+  let run = new Map<number, Band>();
+  let prev: { id: number; mark: Mark } | null = null;
+  for (const s of sentences) {
+    const mark = highlights.get(s.id);
+    if (!mark) continue;
+    if (!prev || prev.mark !== mark || prev.id !== s.id - 1) run = new Map();
+    prev = { id: s.id, mark };
+    for (const r of s.rects.map(place)) {
+      const line = Math.round(r.y);
+      const b = run.get(line);
+      if (b) {
+        const right = Math.max(b.x + b.w, r.x + r.w);
+        b.x = Math.min(b.x, r.x);
+        b.w = right - b.x;
+        b.h = Math.max(b.h, r.h);
+      } else {
+        const nb: Band = { ...r, mark, pad: 0, x0: 0, x1: 0 };
+        run.set(line, nb);
+        out.push(nb);
+      }
+    }
+  }
+  for (const b of out) {
+    b.pad = b.h * 0.14;
+    b.x0 = b.x - b.pad;
+    b.x1 = b.x + b.w + b.pad;
+  }
+  const lines = new Map<number, Band[]>();
+  for (const b of out) lines.set(Math.round(b.y), [...(lines.get(Math.round(b.y)) ?? []), b]);
+  for (const row of lines.values()) {
+    row.sort((a, b) => a.x - b.x);
+    for (let i = 1; i < row.length; i++) {
+      const a = row[i - 1];
+      const b = row[i];
+      if (a.mark === b.mark || a.x1 <= b.x0) continue;
+      const mid = (a.x + a.w + b.x) / 2;
+      a.x1 = b.x0 = mid;
+      a.cutR = b.cutL = true;
+    }
+  }
+  return out;
+}
+
+/** One fill per colour, so bands of a colour never darken where they touch. Light pages multiply the
+ * tint in, dark ones screen it. */
+function paintBands(ctx: CanvasRenderingContext2D, theme: ReaderTheme, list: Band[]) {
   const dark = isInverted(theme);
-  ctx.save();
-  ctx.globalCompositeOperation = dark ? 'screen' : 'multiply';
-  ctx.fillStyle = dark ? MARKS[mark].dark : MARKS[mark].light;
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(r.x - pad, r.y - pad * 0.4, r.w + pad * 2, r.h + pad * 0.8, pad);
-  else ctx.rect(r.x - pad, r.y - pad * 0.4, r.w + pad * 2, r.h + pad * 0.8); // iOS before 16
-  ctx.fill();
-  ctx.restore();
+  for (const mark of Object.keys(MARKS) as Mark[]) {
+    const mine = list.filter((b) => b.mark === mark);
+    if (!mine.length) continue;
+    ctx.save();
+    ctx.globalCompositeOperation = dark ? 'screen' : 'multiply';
+    ctx.fillStyle = dark ? MARKS[mark].dark : MARKS[mark].light;
+    ctx.beginPath();
+    for (const b of mine) {
+      const y = b.y - b.pad * 0.4;
+      const h = b.h + b.pad * 0.8;
+      const l = b.cutL ? 0 : b.pad;
+      const r = b.cutR ? 0 : b.pad;
+      if (ctx.roundRect) ctx.roundRect(b.x0, y, b.x1 - b.x0, h, [l, r, r, l]);
+      else ctx.rect(b.x0, y, b.x1 - b.x0, h); // iOS before 16
+    }
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 /** The content laid onto the output image: even margins, footer, highlights. */
@@ -457,9 +527,13 @@ export function frames(content: Content, opts: FrameOptions): Slide[] {
     for (const r of s.rects) {
       const rr = { x: x0 + r.x * f, y: m + r.y * f, w: r.w * f, h: r.h * f };
       hits.push({ id: s.id, ...rr });
-      if (opts.highlights.has(s.id)) paintHighlight(ctx, content.theme, rr, rr.h * 0.14, opts.mark);
     }
   }
+  paintBands(
+    ctx,
+    content.theme,
+    bands(content.sentences, opts.highlights, (r) => ({ x: x0 + r.x * f, y: m + r.y * f, w: r.w * f, h: r.h * f })),
+  );
   const fy = H - m - footerH + fontPx * 0.6;
   ctx.font = `${content.style === 'editorial' ? 'italic ' : ''}${fontPx}px ${SERIF}`;
   ctx.textBaseline = 'middle';

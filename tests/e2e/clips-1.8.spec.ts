@@ -196,9 +196,9 @@ test('Editorial card: re-set serif text on paper; tap a sentence to highlight it
   const box = (await img.boundingBox())!;
   for (let f = 0.2; f < 0.8; f += 0.04) {
     await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * f);
-    if (await sheet.getByText('1 highlighted').isVisible()) break;
+    if (await sheet.getByText('Tap a sentence to highlight').isHidden()) break;
   }
-  await expect(sheet.getByText('1 highlighted')).toBeVisible();
+  await expect(sheet.getByText('Tap a sentence to highlight')).toBeHidden();
   // the highlight is amber on paper: some pixels are now distinctly yellow
   await expect
     .poll(() =>

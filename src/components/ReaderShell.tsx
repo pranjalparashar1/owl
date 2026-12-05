@@ -10,7 +10,7 @@ import { clearPageHighlight, usePageHighlight } from '../hooks/usePageHighlight'
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
 import { DEFAULT_TEXT_SIZE, TEXT_SIZES, type ReadingMode, type Settings } from '../lib/settings';
 import SelectionActions, { LookupPill } from './SelectionActions';
-import LookupDrawer, { type LookupRequest } from './LookupDrawer';
+import LookupDrawer, { type LookupRequest, type PerchState } from './LookupDrawer';
 import SettingsPanel from './SettingsPanel';
 import ChapterMenu from './ChapterMenu';
 import { chapterLabel, chapterLevel, chapterTitleAt } from '../lib/chapters';
@@ -18,7 +18,7 @@ import Scrubber from './Scrubber';
 import { ErrorScreen } from './ErrorBoundary';
 import { HapticSwitch } from './HapticSwitch';
 import type { OutlineItem, ReaderHandle } from './readerTypes';
-import { BackIcon, ChevronDown, GearIcon, ScissorsIcon } from './icons';
+import { BackIcon, ChevronDown, GearIcon, PerchIcon, ScissorsIcon } from './icons';
 
 interface Props {
   book: BookRecord;
@@ -288,6 +288,40 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
   const closeLookup = useCallback(() => setLookupReq(null), []);
 
+  // ---- 2.6 Perch: the Owl button lists who and what the page names (text from the reader, names
+  // from a worker, all of it a dynamic import: nothing loads before the first tap). The first tap
+  // in a book also starts reading the whole book for "In this book", in the reader's idle time.
+  const [perch, setPerch] = useState<PerchState | null>(null);
+  const stopIndex = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopIndex.current?.(), []);
+  const openPerch = async () => {
+    const page = locationRef.current?.page ?? 1;
+    const total = locationRef.current?.pageCount ?? 0;
+    clearTextSelection();
+    setPageTerms([]);
+    setPerch((p) => ({ page, entities: null, record: p?.record ?? null }));
+    setLookupReq((r) => ({ query: '', id: (r?.id ?? 0) + 1, perch: true }));
+    try {
+      const [{ extractPage }, text] = await Promise.all([
+        import('../features/perch/client'),
+        readerRef.current?.getPageText(page) ?? Promise.reject(new Error('No reader')),
+      ]);
+      const entities = await extractPage(text);
+      setPerch((p) => (p && p.page === page ? { ...p, entities } : p));
+    } catch {
+      setPerch((p) => (p && p.page === page ? { ...p, entities: [] } : p));
+    }
+    if (stopIndex.current || !total) return;
+    const { startIndexing } = await import('../features/perch/indexer');
+    stopIndex.current ??= startIndexing({
+      bookId: book.id,
+      totalPages: total,
+      flow: readerRef.current?.flow?.id,
+      getText: (n) => readerRef.current?.getPageText(n, { idle: true }) ?? Promise.reject(new Error('No reader')),
+      onProgress: (record) => setPerch((p) => (p ? { ...p, record } : p)),
+    });
+  };
+
   // the back chip (2.1.3.3), declared here for the riffle's callback below
   const [backTo, setBackTo] = useState<{ label: number; at: BookPoint } | null>(null);
   const jump = useRef<{ to: number; landed: number | null; at: number } | null>(null);
@@ -507,6 +541,17 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
             </div>
           )}
           <div className="-mr-2 flex items-center">
+            {/* 2.6 Perch (pranjal): beside Clip, who and what is on this page */}
+            <button
+              data-part="Owl button"
+              onClick={() => void openPerch()}
+              disabled={!location}
+              aria-label="Who and what is on this page"
+              title="Perch"
+              className="flex h-11 w-9 items-center justify-center rounded-full text-tint active:opacity-50 disabled:opacity-40"
+            >
+              <PerchIcon size={22} />
+            </button>
             {/* 2.0.3: the one way in to Clip. With words selected (or a page highlighted) it clips
                 those; otherwise it opens Clip Mode. Pressing it mustn't collapse the selection. */}
             {/* 2.4.5.2: Spread too (ClipModeSpread) */}
@@ -685,7 +730,17 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
           />
         )}
       </Suspense>
-      <LookupDrawer request={lookupReq} orientation={orientation} onClose={closeLookup} pageTerms={pageTerms} />
+      <LookupDrawer
+        request={lookupReq}
+        orientation={orientation}
+        onClose={closeLookup}
+        pageTerms={pageTerms}
+        perch={perch}
+        onJump={(n) => {
+          closeLookup();
+          jumpTo(n);
+        }}
+      />
     </div>
   );
 }
@@ -693,7 +748,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
 // Slide on the compositor; flip visibility only after sliding out so a hidden bar
 // isn't composited on every frame of scrolling underneath it.
 /** Centred on the screen like an iOS navigation title, clear of the buttons on either side. */
-const TITLE_MAX = 'calc(100vw - 2 * (max(16px, env(safe-area-inset-right)) + 104px))';
+// 2.6: the three buttons on the right (Owl, Clip, Settings) are 108 px
+const TITLE_MAX = 'calc(100vw - 2 * (max(16px, env(safe-area-inset-right)) + 108px))';
 
 // 2.0.4.1: the hide is the show in reverse direction, same curve and duration, sliding exactly its
 // own height. 2.0.4.11: transform is the only thing that transitions. The bars used to also run a

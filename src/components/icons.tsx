@@ -109,6 +109,16 @@ export const ScissorsIcon = (p: P) => (
   </svg>
 );
 
+/** 2.6: the Owl button (Perch), the Owl mark drawn as a line glyph, like the other bar icons. */
+export const PerchIcon = (p: P) => (
+  <svg {...base(p)} strokeWidth={2}>
+    <path d="M3.6 3.2 7.8 6.4 12 4.4l4.2 2 4.2-3.2-.3 10.4c0 5-3.6 8.4-8.1 8.4s-8.1-3.4-8.1-8.4Z" />
+    <circle cx="8.4" cy="11.4" r="2.4" />
+    <circle cx="15.6" cy="11.4" r="2.4" />
+    <path d="m10.9 15.2 1.1 1.9 1.1-1.9Z" fill="currentColor" />
+  </svg>
+);
+
 export function OwlMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden>

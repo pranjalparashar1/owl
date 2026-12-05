@@ -47,6 +47,7 @@ at the end).
 | Chapter title   | The centred title ("Chapter 12"). Tap it for the chapter menu                                                                                                             | `chapterLabel` (`lib/chapters.ts`)                                            |
 | Chapter menu    | The list of chapters under the title                                                                                                                                      | `ChapterMenu`, `.chapter-menu`                                                |
 | Clip button     | ✂ in the top bar                                                                                                                                                          | "Clip passage" button in `ReaderShell`                                        |
+| Owl button      | The owl in the top bar, left of ✂; opens Perch (who and what is on this page)                                                                                             | "Owl button" in `ReaderShell`, `PerchIcon` (`icons.tsx`)                      |
 | Settings button | ⚙ in the top bar                                                                                                                                                          | "Reading settings" button in `ReaderShell`                                    |
 | Bottom bar      | The scrubber alone, and only with the Scrubber on (2.5.4.3: no page label)                                                                                                | `<footer>` in `ReaderShell`                                                   |
 | Scrubber        | The slider for jumping through the book (18 px knob), one plain track (2.2.9.13: no chapter bands, no fine scrub). Settings can hide it, in Classic and Spread separately | `Scrubber`, `.scrubber`, `settings.scrubber`, `settings.spreadScrubber`       |
@@ -121,6 +122,20 @@ at the end).
 | Google link         | "Search … on Google" at the bottom                              | `WebSearch` in `LookupCard`                               |
 | Wikipedia link      | "Read full article on Wikipedia" (or this section)              | `pageUrl` links in `LookupCard`                           |
 | Refresh button      | Fetches the article from Wikipedia again                        | `RefreshButton` in `LookupCard`                           |
+
+## Perch (2.6)
+
+Perch is Owl's X-Ray: who and what the book names, without leaving the page. See [Perch.md](Perch.md).
+
+| Plain name   | What it is                                                                                               | In code                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Perch        | The lookup drawer opened from the Owl button: the page's names first, lookups on top                     | `perch` request and `PerchState` in `LookupDrawer`         |
+| Perch list   | "On this page": the people, places, organisations and terms on the page, most mentioned first            | `PerchList` (`features/perch/PerchList.tsx`)               |
+| Kind dot     | The coloured dot before a name: person sky, place emerald, organisation violet, term amber               | `KIND_DOT`, `--kind-*` roles                               |
+| In this book | "p. 88 · 6 pages" above a lookup of a name the book mentions; opens the first mention and its pages      | `InThisBook` (`features/perch/InThisBook.tsx`)             |
+| Page pill    | One page number under In this book; closes the drawer and goes there (the back chip returns)             | in `InThisBook`                                            |
+| Perch index  | The whole book's names, read in the reader's idle time after the first Owl tap, saved every 10 pages     | `startIndexing` (`features/perch/indexer.ts`), IDB `perch` |
+| Perch worker | Finds the names in a page's text (compromise + capitalised terms), off the main thread; no pdf.js inside | `workers/perchWorker.ts`, `features/perch/client.ts`       |
 
 ## Clips
 

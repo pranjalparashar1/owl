@@ -9,8 +9,9 @@ export interface ReaderHandle {
   zoom(dir: 1 | -1 | 0): void; // 0 = fit the text column to the screen
   /** The page's 720 px preview (blob URL) for the scrubber; null if superseded or failed. */
   previewUrl(page: number): Promise<string | null>;
-  /** A page's text from pdf.js (for the lookup's context chips). */
-  getPageText(page: number): Promise<string>;
+  /** A page's text (the lookup's context chips, Perch). `idle` (2.6, Perch's whole-book index):
+   * read only when the reader is still, and never lay out a page to get it. */
+  getPageText(page: number, opts?: { idle?: boolean }): Promise<string>;
   /** The open pdf.js document, for on-demand tools (Clip & Export). */
   getDocument(): PDFDocumentProxy | null;
   /** The PDF's chapters (its outline), flattened; [] when it has none. */

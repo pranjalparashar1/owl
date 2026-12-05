@@ -1518,13 +1518,18 @@ const PdfReader = memo(
     refreshDetailRef.current = refreshDetail;
 
     const getPageText = useCallback(
-      async (n: number): Promise<string> => {
+      async (n: number, opts?: { idle?: boolean }): Promise<string> => {
         if (!doc || n < 1 || n > doc.numPages) throw new Error('No such page');
-        return viaGate(async () =>
-          pageTextFromItems((await (await doc.getPage(n)).getTextContent()).items as Array<{ str?: string }>),
-        );
+        const read = async () =>
+          pageTextFromItems((await (await doc.getPage(n)).getTextContent()).items as Array<{ str?: string }>);
+        // 2.6 Perch's book index: the idle slot, after every render and only once the reader is still
+        if (opts?.idle)
+          return new Promise<string>((resolve, reject) =>
+            scheduler.requestIdle(`perch${n}`, 13, () => read().then(resolve, reject)),
+          );
+        return viaGate(read);
       },
-      [doc, viaGate],
+      [doc, viaGate, scheduler],
     );
 
     useImperativeHandle(

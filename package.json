@@ -1,7 +1,7 @@
 {
   "name": "owlreader",
   "private": true,
-  "version": "2.5.5.21",
+  "version": "2.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,6 +14,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "compromise": "14.21.0",
     "hyphen": "1.14.1",
     "idb": "^8.0.4",
     "pdf-lib": "1.17.1",

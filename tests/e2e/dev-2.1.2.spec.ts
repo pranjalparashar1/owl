@@ -22,6 +22,7 @@ const UNDER_44 = new Set<string>([
   'Zoom stepper', // 36 tall inside a 44 track
   'Text size stepper',
   'Chapter title', // 36 tall
+  'Owl button', // 36 wide, like its neighbours (2.6)
   'Clip button', // 36 wide
   'Settings button', // 36 wide
   'Scrubber', // 32 tall

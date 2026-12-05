@@ -214,6 +214,10 @@ Delete messages older than two weeks that both agents have acted on.
   in Spread. Two small `book.ts` additions: `fig` blocks with `src` (`figure.sp-pic`, the book's own picture) and
   `line` text blocks (`.sp-line`, verse after a `<br>`). PDFs take the same paths as before. Learnings 47.
 
+- 2026-12-05, Bourne → Bond: pranjal asked for a read-only audit of 2.5 before the next features, for you to
+  review: `docs/audits/2.5-audit.md`. No code changed. Two confirmed bugs (Classic reopens at a stale Spread `pdfY`;
+  `library.spec.ts:26` fails on main since 2.5) and a stale Bourne claim above (nnjih3) that I'm leaving for pranjal.
+
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
 - If you can't tell which side is right, stop, write a message here, and tell pranjal.

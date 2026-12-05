@@ -114,6 +114,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.5.3    | Bourne | Spread reopens on the page it was left on, even if the exact spot isn't found | live     |
 | 2.5.4    | Bourne | Export highlights: each its own colour, tap to recolour/remove, merged bands  | live     |
 | 2.5.4.1  | Bourne | Export Editorial Paper halfway to Spread's Light paper (#fbf8f2)             | live     |
+| 2.5.4.2  | Bourne | Export Editorial Paper a shade lighter, near Spread's Light paper (#fdfbf7)  | reserved |
 
 ## Messages
 

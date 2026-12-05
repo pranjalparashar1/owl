@@ -114,7 +114,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.5.3    | Bourne | Spread reopens on the page it was left on, even if the exact spot isn't found | live     |
 | 2.5.4    | Bourne | Export highlights: each its own colour, tap to recolour/remove, merged bands  | live     |
 | 2.5.4.1  | Bourne | Export Editorial Paper halfway to Spread's Light paper (#fbf8f2)             | live     |
-| 2.5.4.2  | Bourne | Export Editorial Paper a shade lighter, near Spread's Light paper (#fdfbf7)  | reserved |
+| 2.5.4.2  | Bourne | Export Editorial Paper a shade lighter, near Spread's Light paper (#fdfbf7)  | live     |
 
 ## Messages
 
@@ -241,6 +241,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Export Editorial Paper a shade lighter (`CARD_BG.light` #fdfbf7)                 | 2.5.4.2  | 2026-12-05 |
 | Bourne | Export Editorial Paper lighter (`CARD_BG.light` #fbf8f2 in `compose.ts`)           | 2.5.4.1  | 2026-12-05 |
 | Bourne | Export highlights per colour (`bands` in `compose.ts`, `advances` in `layout.ts`)   | 2.5.4    | 2026-12-05 |
 | Bourne | Reopen on the saved page (`pageColumns` clamps `openAt`'s column)                  | 2.5.3    | 2026-12-05 |

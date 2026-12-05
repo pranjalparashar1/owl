@@ -335,10 +335,23 @@ export async function readPage(p: PDFPageProxy): Promise<PageInput> {
     ops,
   );
   const items: Frag[] = [];
+  // 2.5.5.21 (pranjal, page 608): a lost ligature's own item gives its letters to the next one
+  // ("Th" + "ursday") and goes; that item kept its own start, so a gap the glyph's width opened
+  // before it ("Twitter,   Thursday") and split the line in two. It starts where the glyph did.
+  let hole: { x0: number; base: number; x1: number } | null = null;
   for (const [n, it] of textItems.entries()) {
     const str = strs[n];
-    if (!str) continue;
+    if (!str) {
+      if (it.str.trim()) {
+        const g = mul(vt, it.transform as number[]);
+        const gw = it.width * (vp.width / (p.view[2] - p.view[0] || vp.width));
+        hole = { x0: g[4], base: g[5], x1: g[4] + gw };
+      }
+      continue;
+    }
     const m = mul(vt, it.transform as number[]);
+    const lost = hole;
+    hole = null;
     if (Math.abs(m[1]) > 0.01 * Math.abs(m[0]) || m[0] <= 0) continue; // rotated or mirrored
     const size = Math.hypot(m[2], m[3]);
     if (!(size > 1)) continue;
@@ -352,9 +365,10 @@ export async function readPage(p: PDFPageProxy): Promise<PageInput> {
       last.x1 = Math.max(last.x1, x1);
       continue;
     }
+    const fills = lost && Math.abs(lost.base - m[5]) < size * 0.3 && m[4] >= lost.x0 && m[4] - lost.x1 < size * 0.5;
     items.push({
       str,
-      x0: m[4],
+      x0: fills ? lost.x0 : m[4],
       x1,
       base: m[5],
       size,
@@ -511,7 +525,8 @@ function shownOf(r: Rect, W: number, H: number): Rect {
     img: true,
   };
 }
-type FigRect = Rect & { runs?: number };
+/** `photo`: only images in it (2.5.5.21: a caption under a photo stays text) */
+type FigRect = Rect & { runs?: number; photo?: boolean };
 
 /** Clusters drawn marks into figure regions and takes in the labels that sit inside them. */
 function figures(input: PageInput, lines: Line[], body: number): FigRect[] {
@@ -519,7 +534,7 @@ function figures(input: PageInput, lines: Line[], body: number): FigRect[] {
   // 2.5.5.2: a picture across a page break counts by its half on this page
   const marks = input.marks.map((r): FigRect => {
     const runs = r.img ? runsOver(r, H) : 0;
-    return runs ? { ...shownOf(r, W, H), runs } : r;
+    return runs ? { ...shownOf(r, W, H), runs, photo: true } : r.img ? { ...r, photo: true } : r;
   });
   let rects = marks.filter((r) => {
     const w = r.x1 - r.x0;
@@ -572,7 +587,8 @@ function figures(input: PageInput, lines: Line[], body: number): FigRect[] {
       const hit = out.findIndex((o) => overlaps(o, r, runsOf(o) || runsOf(r) ? 0 : gap));
       if (hit >= 0) {
         const runs = runsOf(out[hit]) | runsOf(r);
-        out[hit] = { ...union(out[hit], r), ...(runs && { runs }) };
+        const photo = !!(out[hit].photo && (r as FigRect).photo);
+        out[hit] = { ...union(out[hit], r), ...(runs && { runs }), ...(photo && { photo }) };
         merged = true;
       } else out.push(r);
     }
@@ -596,15 +612,21 @@ function figures(input: PageInput, lines: Line[], body: number): FigRect[] {
       for (let k = 0; k < rects.length; k++) {
         const r = rects[k];
         const within = lr.x0 >= r.x0 - 4 && lr.x1 <= r.x1 + 4 && lr.y0 >= r.y0 - 4 && lr.y1 <= r.y1 + 4;
-        // 2.5.5.2: not a photo's caption under its half (it stays text, not a picture of words)
+        // 2.5.5.2 / 2.5.5.21: small lines hug a chart or drawing (its labels), not a photo: a photo's
+        // caption stays text, not a picture of words in the PDF's font (pranjal, page 617)
         const hugging =
           !(r as FigRect).runs &&
+          !(r as FigRect).photo &&
           l.size < body * 0.85 &&
           overlaps(r, lr, l.size * 1.2) &&
           !/^(fig(ure)?|table|tab)\.?\s*\d/i.test(l.text);
         if (within || hugging) {
           l.fig = true;
-          rects[k] = { ...union(r, lr), ...((r as FigRect).runs && { runs: (r as FigRect).runs }) };
+          rects[k] = {
+            ...union(r, lr),
+            ...((r as FigRect).runs && { runs: (r as FigRect).runs }),
+            ...((r as FigRect).photo && { photo: true }),
+          };
           grew = true;
           break;
         }
@@ -679,7 +701,15 @@ export function analyse(input: PageInput): PageFlow {
   // 2.5.5.2: a page of just a photo that crosses a page break isn't a scan: its half is joined to
   // the other page's (page 611 went to the scan path and kept only its half, cut into strips)
   const halfPic = input.marks.some((r) => r.img && runsOver(r, H));
-  if (chars < 40 && (input.imageCover > 0.3 || chars < 8) && !halfPic) return { page, blocks: [], scanned: true };
+  // 2.5.5.21 (pranjal, page 617): a photo with a short caption isn't a scan either. Taken for one
+  // (images over 30% of the page), it was trimmed by ink, and a dark photo's columns passed for a
+  // scanner's spine shadow: its right side was cut off and the caption, drawn in the crop, sat off
+  // centre. A scan is a page image: no text and most of the page, or a little text over all of it.
+  const shown = (r: Rect) =>
+    Math.max(0, Math.min(W, r.x1) - Math.max(0, r.x0)) * Math.max(0, Math.min(H, r.y1) - Math.max(0, r.y0));
+  const picture = input.marks.some((r) => r.img && shown(r) > 0.02 * W * H);
+  const scan = chars < 8 ? input.imageCover > 0.6 || !picture : input.imageCover > 0.9;
+  if (chars < 40 && scan && !halfPic) return { page, blocks: [], scanned: true };
   const pics = inlinePictures(input);
   if (pics.frags.length) input = { ...input, items: [...input.items, ...pics.frags], marks: pics.rest };
   // 2.1.3.6: text the book stamps on page after page (a download site's "OceanofPDF.com") isn't
@@ -693,7 +723,7 @@ export function analyse(input: PageInput): PageFlow {
   // 2.1.3.14: a page that held only the stamp is empty, not a scan. pranjal's book ends sections
   // with a page of nothing but "OceanofPDF.com"; with its text gone it went to the scan path and
   // came back as a picture of the stamp, page-wide (huge, with the PDF's link underline)
-  if (!lines.length && !halfPic) return all.length ? { page, blocks: [] } : { page, blocks: [], scanned: true };
+  if (!lines.length && !halfPic && !picture) return all.length ? { page, blocks: [] } : { page, blocks: [], scanned: true };
 
   // body text size: the size most characters are set in. 2.1.3.6: a page with little text (a
   // figure page) takes the book's: there its captions were the most characters, so they passed
@@ -815,7 +845,24 @@ export function analyse(input: PageInput): PageFlow {
       0.9,
     );
     const flush = src.filter((l) => Math.abs(l.x1 - right) < body).length;
-    return { left, right, justified: flush > src.length * 0.5 };
+    // 2.5.5.21 (pranjal, page 608): a page with too little text to find its margins (a chapter's
+    // opener) took them from its own few lines, so its widest centred line ("Thursday, October 27,
+    // 2022") set them and wasn't centred: it came out flush left. There a line is centred when it
+    // shares its middle with the page's other lines (or the page's, alone) and no line shares its left
+    if (ls.length >= 3) return { left, right, justified: flush > src.length * 0.5 };
+    const all = text.filter((l) => l.col === col);
+    const midOf = (l: Line) => (l.x0 + l.x1) / 2;
+    let mid = W / 2;
+    let most = 1;
+    for (const a of all) {
+      const n = all.filter((o) => Math.abs(midOf(o) - midOf(a)) < body * 1.5).length;
+      if (n > most) [most, mid] = [n, midOf(a)];
+    }
+    const centred = (l: Line) =>
+      Math.abs(midOf(l) - mid) < Math.max(body, l.size) * 1.5 &&
+      l.x1 - l.x0 < W * 0.8 &&
+      !all.some((o) => o !== l && Math.abs(o.x0 - l.x0) < l.size * 0.5 && Math.abs(o.x1 - l.x1) > l.size);
+    return { left, right, justified: flush > src.length * 0.5, centred };
   };
   const M = [margins(0), margins(1), margins(2)];
   if (!gutter) M[1] = M[2] = M[0];
@@ -842,7 +889,8 @@ export function analyse(input: PageInput): PageFlow {
   // 2.1.2.2: the page's own words, to tell a compound's line-end hyphen from a break
   const words = pageWords(text.map((l) => l.text));
   const blocks: Block[] = [];
-  let cur: { lines: Line[] } | null = null;
+  // `after`: the kind of block before it (2.5.5.21: a heading's subtitle, a picture's caption)
+  let cur: { lines: Line[]; after?: Block['k'] } | null = null;
   // 2.1.3.6: each text block's sides, to tell a caption centred under its picture
   const sides = new Map<Block, [number, number]>();
   const end = () => {
@@ -902,13 +950,36 @@ export function analyse(input: PageInput): PageFlow {
       // centred lines stand alone, unless it's an evenly indented block (an abstract, a quote)
       const centred = (isCentred(l, m) || isCentred(prev, pm)) && Math.abs(l.x0 - prev.x0) > l.size * 0.5;
       const styleJump = allBold(prev) !== allBold(l) && (allBold(prev) || allBold(l)) && prev.text.length < 90;
-      let brk = sizeJump || indented || prevShort || centred || styleJump;
+      // 2.5.5.21 (pranjal, page 608): but a title, subtitle or caption the book breaks over centred
+      // lines is one: "Twitter," / "Thursday, October 27, 2022" came out as two, the second flush
+      // left; a two-line title as two headings a page apart; a caption's second line as text. Lines
+      // set alike and close, in a heading's size, or italic or bold, or a caption's (small, or right
+      // under a picture). Not plain lines at the text's size (verse, an address: each its own).
+      const rel = l.size / body;
+      const alike =
+        Math.abs(l.size - prev.size) < l.size * 0.06 && allItalic(l) === allItalic(prev) && allBold(l) === allBold(prev);
+      const shown =
+        rel >= 1.12 ||
+        rel <= 0.92 ||
+        cur.after === 'fig' ||
+        ((allItalic(l) || allBold(l)) &&
+          cur.lines.length < 3 &&
+          cur.lines.reduce((n, c) => n + c.text.length, l.text.length) <= 100);
+      const display =
+        !jumped &&
+        step > 0 &&
+        step < Math.max(l.size, prev.size) * 1.6 &&
+        isCentred(l, m) &&
+        isCentred(prev, pm) &&
+        alike &&
+        shown;
+      let brk = display ? false : sizeJump || indented || prevShort || centred || styleJump;
       if (!jumped && step > Math.max(lead, prev.size * 1.05) * 1.4) brk = true;
       // into the next column: one paragraph if the last line ran full and this one isn't indented
       if (jumped) brk = indented || prevShort || sizeJump || styleJump;
       if (brk) end();
     }
-    if (!cur) cur = { lines: [] };
+    if (!cur) cur = { lines: [], after: blocks[blocks.length - 1]?.k };
     cur.lines.push(l);
     prev = l;
   }
@@ -920,8 +991,12 @@ export function analyse(input: PageInput): PageFlow {
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const isCentred = (l: Line, m: { left: number; right: number }) =>
-  l.x0 - m.left > l.size * 2 && m.right - l.x1 > l.size * 2 && Math.abs(l.x0 - m.left - (m.right - l.x1)) < l.size * 1.5;
+type Margins = { left: number; right: number; justified: boolean; centred?: (l: Line) => boolean };
+const isCentred = (l: Line, m: Margins) =>
+  m.centred
+    ? m.centred(l)
+    : l.x0 - m.left > l.size * 2 && m.right - l.x1 > l.size * 2 && Math.abs(l.x0 - m.left - (m.right - l.x1)) < l.size * 1.5;
+const allItalic = (l: Line) => l.frags.every((f) => f.i || !f.str.trim());
 const allBold = (l: Line) => l.frags.every((f) => f.b || !f.str.trim());
 
 export const edgeKey = (s: string) =>
@@ -930,13 +1005,7 @@ export const edgeKey = (s: string) =>
     .replace(/\d+/g, '#')
     .replace(/[^a-z#]+/g, '');
 
-function toBlock(
-  lines: Line[],
-  body: number,
-  m: { left: number; right: number; justified: boolean },
-  H: number,
-  words?: PageWords,
-): TextBlock {
+function toBlock(lines: Line[], body: number, m: Margins, H: number, words?: PageWords): TextBlock {
   const runs: Run[] = [];
   const push = (t: string, f: Frag | null, sup = false) => {
     if (!t) return;
@@ -1089,6 +1158,20 @@ function markCaptionsAndNotes(blocks: Block[], W: number, H: number, body: numbe
  */
 function markSubheadings(blocks: Block[], H: number, body: number) {
   blocks.forEach((b, i) => {
+    // 2.5.5.21: a short centred italic line (or two) right under a title is its subtitle
+    const above = blocks[i - 1];
+    if (b.k === 'p' && b.center && above?.k === 'h' && (above.level ?? 3) <= 2 && !above.num) {
+      const t = b.runs
+        .map((r) => r.t)
+        .join('')
+        .trim();
+      if (t && t.length <= 100 && b.runs.every((r) => r.i || !r.t.trim())) {
+        b.k = 'h';
+        b.level = 3;
+        delete b.open;
+        return;
+      }
+    }
     if (b.k !== 'p' || b.indent || b.center) return;
     const next = blocks[i + 1];
     if (!next || next.k !== 'p') return;

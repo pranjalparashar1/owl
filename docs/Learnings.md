@@ -410,6 +410,22 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     figure's place (and a clip of it) is its first half's page. Test: `pagebreak.pdf`
     (`make-pagebreak.py`, now with clipped photo-only pages), `pictures-2.5.5.2.spec.ts`.
 
+51. **What a line is (heading, subtitle, caption) depends on seeing it whole** (2.5.5.21, pranjal's
+    pages 608 and 617). Four causes, one pass: (a) a lost ligature's item ("\0" for "Th") gives its
+    letters to the next item, which kept its own start, so a glyph-wide gap split "Twitter, Thursday"
+    into two lines: the item now starts where the glyph did. (b) A page with too few body lines took
+    its margins from its own lines, so its widest centred line wasn't centred: there a line is
+    centred when it shares its middle with the others (`margins().centred`). (c) Centred lines stood
+    alone; now lines set alike and close join when they are display text (heading size, small,
+    italic or bold and short, or under a picture): a wrapped title, a broken subtitle, a two-line
+    caption. Plain body-size roman lines (verse) still stand alone. A short centred italic block
+    under a title is its subtitle. (d) A photo with a short caption (8-40 characters, images over
+    30%) was taken for a scan: trimmed by ink (a dark photo's columns pass for a spine shadow, so
+    its side was cut) with the caption and the "OceanofPDF.com" stamp drawn in the crop. A scan is
+    now a page image (no text and over 60% image, or over 90% with a little text); small lines don't
+    hug a photo (only drawings, for their labels), so its caption is text. Test:
+    `roles-2.5.5.21.spec.ts` (`opener.pdf`, `make-opener.py`).
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

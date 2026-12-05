@@ -38,6 +38,7 @@ the files you expect to touch, and the branch you work on.
 | Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
 | ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
 | Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
+| Bourne | Spread headings, subtitles and captions: centred lines split                               | `extract.ts`, `book.ts`               | `main` (fourth digit)          | 2026-12-05 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -119,6 +120,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.5.5    | Bourne | Spread typeface: Serif or Sans (Settings)                                      | live     |
 | 2.5.5.1  | Bourne | Sans room to breathe; pictures across a page break whole; Settings blocks page | live     |
 | 2.5.5.2  | Bourne | Spread: a photo across a page break stitched from both pages (page 611)        | live     |
+| 2.5.5.21 | Bourne | Spread: centred headings, subtitles and captions kept whole (page 608)         | reserved |
 
 ## Messages
 

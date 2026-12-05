@@ -9,10 +9,15 @@ export type ReadingMode = 'classic' | 'spread';
 export const TEXT_SIZES = [80, 90, 100, 110, 120, 130, 140, 150, 160].map((pct) => (19 * pct) / 100);
 export const DEFAULT_TEXT_SIZE = 2;
 
+/** 2.5.5: Spread's typeface. Serif is Literata (bundled); Sans is the device's own (SF Pro on an
+ * iPhone). Classic shows the PDF as printed, so it has no typeface to change. */
+export type Typeface = 'serif' | 'sans';
+
 export interface Settings {
   theme: ReaderTheme;
   readingMode: ReadingMode;
   textSize: number;
+  typeface: Typeface;
   /** 2.2: Classic shows the scrubber in the bottom bar; off, the page column scrolls with the
    * device's own scrolling (its scroll indicator, its momentum, no fling cap). */
   scrubber: boolean;
@@ -27,6 +32,7 @@ const DEFAULTS: Settings = {
   theme: 'light',
   readingMode: 'classic',
   textSize: DEFAULT_TEXT_SIZE,
+  typeface: 'serif',
   scrubber: true,
   spreadScrubber: true,
 };
@@ -42,6 +48,7 @@ function load(): Settings {
       if (saved.readingMode === 'spread') out.readingMode = 'spread';
       if (Number.isInteger(saved.textSize) && saved.textSize >= 0 && saved.textSize < TEXT_SIZES.length)
         out.textSize = saved.textSize;
+      if (saved.typeface === 'sans') out.typeface = 'sans';
       if (saved.scrubber === false) out.scrubber = false;
       if (saved.spreadScrubber === false) out.spreadScrubber = false;
       return out;

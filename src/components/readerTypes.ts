@@ -1,6 +1,7 @@
 import type { BookPoint, BookRecord, ClipRange, ReaderLocation, ReaderTheme, ReadingProgress } from '../types';
 import type { PDFDocumentProxy } from '../lib/pdfjs';
 import type { Block as PassageBlock } from '../features/clip/text';
+import type { Typeface } from '../lib/settings';
 
 export interface ReaderHandle {
   /** 1-indexed. `frac` (Scroll mode) lands that far down the page instead of at its top. */
@@ -62,6 +63,8 @@ export interface ReaderProps {
   startAt?: BookPoint | null;
   /** Spread mode's text size, CSS px. */
   textSize?: number;
+  /** 2.5.5, Spread: the book's typeface (Settings). */
+  typeface?: Typeface;
   /** 2.2, Classic: the scrubber is off, so scroll with the device's own scrolling (scroll
    * indicator shown, iOS momentum never capped). */
   nativeScroll?: boolean;

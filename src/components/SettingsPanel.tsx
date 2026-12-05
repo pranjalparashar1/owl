@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { ReaderTheme } from '../types';
-import { TEXT_SIZES, DEFAULT_TEXT_SIZE, type ReadingMode, type Settings } from '../lib/settings';
+import { TEXT_SIZES, DEFAULT_TEXT_SIZE, type ReadingMode, type Settings, type Typeface } from '../lib/settings';
 import { ChevronRight, ExternalIcon, MinusIcon, PlusIcon, ScissorsIcon } from './icons';
 import { haptic } from '../lib/haptics';
 import { HapticSwitch } from './HapticSwitch';
@@ -11,6 +11,12 @@ const THEMES: Array<{ id: ReaderTheme; label: string; swatch: string; ink: strin
   { id: 'sepia', label: 'Sepia', swatch: '#f4ecd8', ink: '#433422' },
   { id: 'dark', label: 'Dark', swatch: '#121212', ink: '#f3ede3' },
   { id: 'black', label: 'Black', swatch: '#000000', ink: '#f7f3ec' },
+];
+
+/** 2.5.5: each name set in its own face, so the choice shows itself */
+const FACES: Array<{ id: Typeface; label: string; family: string }> = [
+  { id: 'serif', label: 'Serif', family: 'var(--font-book)' },
+  { id: 'sans', label: 'Sans', family: 'var(--font-sans)' },
 ];
 
 interface Props {
@@ -29,6 +35,8 @@ interface Props {
   onMode?: (mode: ReadingMode) => void;
   /** Spread's text size: 1 = bigger, -1 = smaller, 0 = the default. Shown in Spread instead of Zoom. */
   onTextSize?: (dir: 1 | -1 | 0) => void;
+  /** 2.5.5: Spread's typeface, serif or sans. Spread only (Classic shows the PDF's own type). */
+  onTypeface?: (typeface: Typeface) => void;
   onClose: () => void;
   /** 2.2: show or hide the scrubber (Classic off = the device's own scrolling; 2.2.9.13: Spread too, its own setting). */
   onScrubber?: (on: boolean) => void;
@@ -58,6 +66,7 @@ export default function SettingsPanel(props: Props) {
     onClips,
     onMode,
     onTextSize,
+    onTypeface,
     onScrubber,
     onOpenInBrowser,
     epub,
@@ -146,6 +155,27 @@ export default function SettingsPanel(props: Props) {
             </button>
           ))}
         </div>
+
+        {spread && onTypeface && (
+          <>
+            <Label>Font</Label>
+            <div className="seg grid-cols-2" role="radiogroup" aria-label="Font">
+              {FACES.map((f) => (
+                <button
+                  data-part="Font switch"
+                  key={f.id}
+                  role="radio"
+                  aria-checked={settings.typeface === f.id}
+                  onClick={() => onTypeface(f.id)}
+                  className={`seg-press h-9 text-[14px] ${settings.typeface === f.id ? 'seg-on' : ''}`}
+                  style={{ fontFamily: f.family }}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
         {spread && onTextSize && (
           <>

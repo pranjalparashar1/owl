@@ -993,6 +993,19 @@ body:has(.reader-shell) {
   background: var(--reader-bg);
   touch-action: none; /* swipes and pinches are Owl's; long-press still selects text */
 }
+/* 2.5.5 (pranjal): Sans, the device's own (SF Pro on an iPhone), in place of Literata (Settings > Font).
+   Same line height and margins, and Literata's x-height (0.507 of the size at 19 px), so 100% looks
+   the same size in both and a paragraph takes as many lines. At that size Regular (400) gives the page
+   Literata's colour at 340 (ink 10.6% vs 10.8% of the same paragraph, measured with Inter, SF's
+   open cousin); headings at SF's semibold */
+.sp-view[data-face='sans'] {
+  --book-face: var(--font-sans);
+  --book-weight: 400;
+  --book-head: 600;
+}
+.sp-view[data-face='sans'] :is(.sp-flow, .sp-folio) {
+  font-size-adjust: ex-height 0.507;
+}
 .sp-track {
   position: absolute;
   inset: 0;
@@ -1016,7 +1029,7 @@ body:has(.reader-shell) {
 .sp-flow {
   position: absolute;
   column-fill: auto;
-  font-family: var(--font-book);
+  font-family: var(--book-face, var(--font-book));
   /* 2.1.0.2: Literata, made for reading on screens, a touch under Regular. 2.2.9 (pranjal): 340 in
      every theme (was Dark only, 370 elsewhere). Literata's letters narrow as it lightens, so the
      weight sets the line breaks; Dark's were the best, and now every theme lays out alike */
@@ -1084,7 +1097,7 @@ body:has(.reader-shell) {
 }
 .sp-flow .sp-h {
   margin: 1.5em 0 0.5em;
-  font-weight: 560; /* 2.1.0.2: Literata's display cut is dark at 600 */
+  font-weight: var(--book-head, 560); /* 2.1.0.2: Literata's display cut is dark at 600 */
   line-height: 1.25;
   text-align: left;
   text-indent: 0;
@@ -1205,7 +1218,7 @@ body:has(.reader-shell) {
    running head (pranjal: works in print, not on a phone) */
 .sp-folio {
   position: absolute;
-  font-family: var(--font-book);
+  font-family: var(--book-face, var(--font-book));
   color: var(--reader-ink);
   opacity: 0.55;
   pointer-events: none;

@@ -35,10 +35,9 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                                                                                       | Files                                                                                      | Branch                         | Since      |
-| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------ | ---------- |
-| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx`                                                      | `claude/project-thread-nnjih3` | 2026-12-02 |
-| Bourne | Spread typeface (Serif or Sans) in Settings                                                | `settings.ts`, `SettingsPanel.tsx`, `ReaderShell.tsx`, `SpreadReader.tsx`, `src/index.css` | `claude/project-thread-0v0c52` | 2026-12-05 |
+| Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
+| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
+| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -117,7 +116,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.5.4.1  | Bourne | Export Editorial Paper halfway to Spread's Light paper (#fbf8f2)              | live     |
 | 2.5.4.2  | Bourne | Export Editorial Paper a shade lighter, near Spread's Light paper (#fdfbf8)   | live     |
 | 2.5.4.3  | Bourne | Bottom bar only with the Scrubber on; no page label                           | live     |
-| 2.5.5    | Bourne | Spread typeface: Serif or Sans (Settings)                                     | reserved |
+| 2.5.5    | Bourne | Spread typeface: Serif or Sans (Settings)                                     | live     |
 
 ## Messages
 
@@ -232,6 +231,12 @@ Delete messages older than two weeks that both agents have acted on.
   connection (`withDb`, `terminated`). EPUB progress and clips carry `flow` (a page-cut fingerprint). `WORDS_CACHE`
   and `wordsKey` moved to `libraryDb.ts`. `ClipMode`'s first guess no longer overwrites a paragraph tapped before it.
 
+- 2026-12-05, Bourne → Bond: pranjal asked for 2.5.5, a minimal typeface choice in Spread (Settings > Font: Serif
+  or Sans, no other options). Sans is `system-ui` (SF Pro on iPhone) via `.sp-view[data-face='sans']`, which sets
+  `--book-face`, `--book-weight` (400) and `--book-head` (600) and `font-size-adjust: ex-height 0.507` (Literata's
+  x-height). `.sp-flow`, `.sp-folio` and `.sp-h` read those vars with Literata's values as fallbacks, so Serif is
+  unchanged. `face` joins `fontPx` in SpreadReader's open effect deps. Layout matrix: `face-2.5.5.spec.ts`. Learnings 49.
+
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
 - If you can't tell which side is right, stop, write a message here, and tell pranjal.
@@ -244,6 +249,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bourne | Spread Font switch (`typeface`, `.sp-view[data-face]`, `--book-face`)              | 2.5.5    | 2026-12-05 |
 | Bourne | Export Editorial Paper a shade lighter (`CARD_BG.light` #fdfbf8)                   | 2.5.4.2  | 2026-12-05 |
 | Bourne | Export Editorial Paper lighter (`CARD_BG.light` #fbf8f2 in `compose.ts`)           | 2.5.4.1  | 2026-12-05 |
 | Bourne | Export highlights per colour (`bands` in `compose.ts`, `advances` in `layout.ts`)  | 2.5.4    | 2026-12-05 |

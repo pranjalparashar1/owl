@@ -308,6 +308,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     onError: setError,
     startAt,
     textSize: TEXT_SIZES[settings.textSize],
+    typeface: settings.typeface,
     nativeScroll: !settings.scrubber,
     onRiffled,
     clipping: !!clip,
@@ -614,6 +615,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         onMode={epub ? undefined : onMode}
         epub={epub}
         onTextSize={onTextSize}
+        onTypeface={(typeface) => onSettings({ typeface })}
         onScrubber={(on) => onSettings(spread ? { spreadScrubber: on } : { scrubber: on })}
         onOpenInBrowser={inBrowser && file && !epub ? openInBrowser : undefined}
         onClose={() => setSettingsOpen(false)}

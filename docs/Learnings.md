@@ -381,6 +381,16 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     page's columns (`pageColumns`), so an exact spot that isn't found can't fall back to the run's
     first screen. Book-independent on purpose (pranjal: one real PDF would overfit).
 
+49. **A typeface is matched by x-height and page colour, not by name or size** (2.5.5, pranjal: serif
+    or sans, nothing more). Sans is the device's own (`system-ui`, SF Pro on an iPhone: native, no
+    download, variable, so any weight is real). At the same px it read about 7% bigger than
+    Literata, wider, and justified lines opened gaps, so `font-size-adjust: ex-height 0.507` gives it
+    Literata's x-height, and then Regular (400) inks a page as Literata at 340 does. Line height,
+    margins and the text size steps stay the same, so a switch is only a relayout at the same spot
+    (`face` in the open effect's deps, like `fontPx`). Saved spots and clips are blocks and characters,
+    and an EPUB's page cut counts characters, so none of them move with the face (`face-2.5.5.spec.ts`
+    reads the same words in both faces at 80, 100 and 160%). The cloud has no SF: shots stand in Inter.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

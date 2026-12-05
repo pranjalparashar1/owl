@@ -170,6 +170,8 @@ const SpreadReader = memo(
   forwardRef<ReaderHandle, Props>(function SpreadReader(props, ref) {
     const { data, theme } = props;
     const fontPx = props.textSize ?? 19;
+    /** 2.5.5: the typeface (Settings); `.sp-view[data-face]` sets it, and a change lays the book out again */
+    const face = props.typeface === 'sans' ? 'sans' : 'serif';
     const propsRef = useRef(props);
     propsRef.current = props;
 
@@ -841,8 +843,8 @@ const SpreadReader = memo(
       if (target) void openAt(target);
       else if (exact) void openAt({ page, b: exact.b, c: exact.c });
       else void getFlow(page).then((f) => openAt(f ? posFromY(f, at.y) : { page, b: 0, c: 0 }));
-      // re-runs on a new text size or screen size: same place, new pages
-    }, [ready, numPages, pool, outline, size.w, size.h, fontPx, openAt, getFlow]);
+      // re-runs on a new text size, typeface or screen size: same place, new pages
+    }, [ready, numPages, pool, outline, size.w, size.h, fontPx, face, openAt, getFlow]);
 
     // ---- turning
     const turnTimer = useRef(0);
@@ -1481,7 +1483,13 @@ const SpreadReader = memo(
     );
 
     return (
-      <div ref={viewRef} className="sp-view" data-busy={busy || undefined} data-clipping={props.clipping || undefined}>
+      <div
+        ref={viewRef}
+        className="sp-view"
+        data-face={face}
+        data-busy={busy || undefined}
+        data-clipping={props.clipping || undefined}
+      >
         <div ref={probeRef} className="safe-probe sp-probe" aria-hidden />
         <div className="sp-book">
           <div ref={trackRef} className="sp-track" />

@@ -17,6 +17,8 @@ interface Props {
   onGo: (clip: ClipRecord) => void;
   onExport: (range: ClipRange) => void;
   onClose: () => void;
+  /** 2.5.1: an EPUB clip saved in another page cut: its range no longer points at its words */
+  stale?: (clip: ClipRecord) => boolean;
 }
 
 export const clipRange = (c: ClipRecord): ClipRange => ({
@@ -24,7 +26,7 @@ export const clipRange = (c: ClipRecord): ClipRange => ({
   end: { page: c.endPage, y: c.endY },
 });
 
-export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props) {
+export default function ClipsSheet({ book, doc, onGo, onExport, onClose, stale }: Props) {
   const bookId = book.id;
   const [clips, setClips] = useState<ClipRecord[] | null>(null);
   const [selecting, setSelecting] = useState(false);
@@ -152,14 +154,16 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose }: Props
                       )}
                     </button>
                     <div className="flex flex-col justify-center gap-1 pr-2">
-                      <button
-                        data-part="Clip row"
-                        onClick={() => onExport(clipRange(c))}
-                        className="rounded-full px-2.5 py-1 text-[13px] font-medium active:bg-fill-strong"
-                        aria-label={`Export clip ${c.title}`}
-                      >
-                        Export
-                      </button>
+                      {!stale?.(c) && (
+                        <button
+                          data-part="Clip row"
+                          onClick={() => onExport(clipRange(c))}
+                          className="rounded-full px-2.5 py-1 text-[13px] font-medium active:bg-fill-strong"
+                          aria-label={`Export clip ${c.title}`}
+                        >
+                          Export
+                        </button>
+                      )}
                       <button
                         data-part="Clip row"
                         onClick={async () => {

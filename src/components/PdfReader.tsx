@@ -42,7 +42,9 @@ const LIVE_AHEAD = 6;
 const LIVE_BEHIND = 2;
 /** With a render pool (2.0), the live range follows the scroll this often, so pages are drawn mid-fling. */
 const LIVE_EVERY_MS = 100;
-const POOL_SPLIT_BYTES = 60 * 1024 * 1024;
+/** Two render workers only below this (each holds its own copy of the file); 2.5.1: was 60 MB,
+ * four copies of a 55 MB book risk iOS killing the page. */
+const POOL_SPLIT_BYTES = 25 * 1024 * 1024;
 const MOUNT_AROUND = 10; // Scroll mode keeps current ± this many page boxes in the DOM
 const MOUNT_LEAD = 3; // while scrolling, the mounted window is centred this many pages ahead
 /** Previews: small JPEGs of each page, painted as the page box's background the moment it
@@ -925,7 +927,18 @@ const PdfReader = memo(
         label: `Page ${page} of ${numPages}`,
         zoom: zoom / fitZoom,
       });
-      propsRef.current.onProgressChange({ pdfPage: page, percentage: Math.round((page / numPages) * 1000) / 10 });
+      // 2.5.1: the whole position (the store no longer merges it into Spread's last one): how far
+      // down the page, and Spread's exact spot only while this is still the place it was saved at
+      const a = anchor.current;
+      const y = a.page === page ? Math.round(Math.min(0.98, Math.max(0, a.frac)) * 1000) / 1000 : 0;
+      const { progress } = propsRef.current.book;
+      const kept = progress.spot && progress.pdfPage === page && (progress.pdfY ?? 0) === y;
+      propsRef.current.onProgressChange({
+        pdfPage: page,
+        pdfY: y,
+        percentage: Math.round((page / numPages) * 1000) / 10,
+        ...(kept && { spot: progress.spot }),
+      });
     }, [page, zoom, fitZoom, numPages]);
     // a page turn hides the reader bars (not the first report, and not a zoom)
     const reportedPage = useRef(0);

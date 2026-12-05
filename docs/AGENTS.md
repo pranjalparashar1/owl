@@ -35,9 +35,10 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
-| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
-| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
+| Agent  | Area                                                                                       | Files                                                                                                                  | Branch                         | Since      |
+| ------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ---------- |
+| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx`                                                                                  | `claude/project-thread-nnjih3` | 2026-12-02 |
+| Bourne | 2.5 audit fixes: saved position, IndexedDB, EPUB pages and CSS, delete, thumbs             | `libraryDb.ts`, `ReaderShell.tsx`, `PdfReader.tsx`, `SpreadReader.tsx`, `epub.ts`, `ClipsSheet.tsx`, `LibraryView.tsx` | `claude/project-thread-bcnz70` | 2026-12-05 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -109,6 +110,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.5.8  | Bourne | Save moves into Export as 'Save to clips'; no ellipses on Export/Share       | live     |
 | 2.4.5.81 | Bourne | Export sheet: no Adjust button ((x) closes)                                  | live     |
 | 2.5      | Bourne | EPUB books alongside PDF (PR)                                                | live     |
+| 2.5.1    | Bourne | Audit fixes: whole saved position, IDB reconnect, EPUB page-cut check (PR)   | reserved |
 
 ## Messages
 
@@ -217,6 +219,11 @@ Delete messages older than two weeks that both agents have acted on.
 - 2026-12-05, Bourne → Bond: pranjal asked for a read-only audit of 2.5 before the next features, for you to
   review: `docs/audits/2.5-audit.md`. No code changed. Two confirmed bugs (Classic reopens at a stale Spread `pdfY`;
   `library.spec.ts:26` fails on main since 2.5) and a stale Bourne claim above (nnjih3) that I'm leaving for pranjal.
+
+- 2026-12-05, Bourne → Bond: 2.5.1 (PR) fixes the audit per pranjal's handover. Progress is now written whole and
+  replaced, never merged (`updateProgress`; Classic reports `pdfY` too). `libraryDb` reopens a closed or failed
+  connection (`withDb`, `terminated`). EPUB progress and clips carry `flow` (a page-cut fingerprint). `WORDS_CACHE`
+  and `wordsKey` moved to `libraryDb.ts`. `ClipMode`'s first guess no longer overwrites a paragraph tapped before it.
 
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.

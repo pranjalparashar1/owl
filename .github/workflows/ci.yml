@@ -42,10 +42,8 @@ jobs:
       - name: Build (typecheck + vite)
         run: npm run build
       - name: Lint and formatting
-        if: steps.tier.outputs.tier != 'build'
         run: npx eslint . && npx prettier --check .
       - name: Install Chromium for Playwright
-        if: steps.tier.outputs.tier != 'build'
         run: npx playwright install --with-deps chromium
       - name: Smoke tests
         if: steps.tier.outputs.tier == 'smoke'

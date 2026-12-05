@@ -32,6 +32,10 @@ export interface EpubBook extends EpubMeta {
   outline: OutlineItem[];
   /** the first page of each spine document: a new document starts a new page of the book */
   starts: number[];
+  /** 2.5.1: a fingerprint of how this book is cut into pages (H3 in docs/audits/2.5-audit.md).
+   * Pages are derived (PAGE_CHARS, the parser), so a saved page or clip is only good while this
+   * matches the one it was saved with. */
+  flow: string;
   /** a picture's size, loaded once (null: missing or not an image) */
   size(path: string): Promise<{ w: number; h: number } | null>;
   /** a picture as a blob URL, kept until dispose */
@@ -453,15 +457,18 @@ export async function openEpub(buf: ArrayBuffer): Promise<EpubBook> {
     const s = await p.zip.text(it.href);
     if (!s) continue;
     const doc = parseDoc(s);
-    // a document's own <style> too
-    for (const st of byName(doc, 'style')) readCss(st.textContent ?? '', styles);
-    docs.push({ path: it.href, ...readDoc(doc, it.href, styles) });
+    // a document's own <style> too, for that document only (2.5.1: it leaked into later ones)
+    const own = byName(doc, 'style');
+    const st = own.length ? new Map(styles) : styles;
+    for (const e of own) readCss(e.textContent ?? '', st);
+    docs.push({ path: it.href, ...readDoc(doc, it.href, st) });
   }
   // heading tags as Spread's three levels: the book's biggest heading is a chapter's title
   const tags = [...new Set(docs.flatMap((d) => d.drafts.map((x) => x.tag).filter((t): t is number => !!t)))].sort();
   const flows: PageFlow[] = [];
   const starts: number[] = [];
   const where = new Map<string, number>(); // `${path}#${id}` (and path alone) -> page
+  let cuts = ''; // every page's block sizes, for `flow`
   for (const d of docs) {
     if (!d.drafts.length) continue;
     starts.push(flows.length + 1);
@@ -486,6 +493,7 @@ export async function openEpub(buf: ArrayBuffer): Promise<EpubBook> {
         return b;
       });
       flows.push({ page: n, blocks });
+      cuts += `${page.map((x) => x.chars).join(',')};`;
       page = [];
       chars = 0;
     };
@@ -549,10 +557,18 @@ export async function openEpub(buf: ArrayBuffer): Promise<EpubBook> {
     flows,
     outline,
     starts,
+    flow: fingerprint(cuts),
     size,
     url,
     dispose: () => made.forEach((u) => URL.revokeObjectURL(u)),
   };
+}
+
+/** FNV-1a, as 8 hex digits */
+function fingerprint(s: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, '0');
 }
 
 const typeOf = (path: string) =>

@@ -4,7 +4,7 @@ import { VERSION } from '../lib/pwaUpdate';
 import { countTap, devOn, loadDev, setDev } from '../features/dev/flag';
 import type { BookRecord, ReaderTheme } from '../types';
 import type { Settings } from '../lib/settings';
-import { deleteBook, listBooks } from '../db/libraryDb';
+import { deleteBook, listBooks, pruneOldThumbs } from '../db/libraryDb';
 import { importBook } from '../services/importBook';
 import { prefersReducedMotion, useFocusTrap } from '../hooks/useFocusTrap';
 import SettingsPanel from './SettingsPanel';
@@ -220,6 +220,9 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
       .catch(() => setBooks([]));
   useEffect(() => {
     refresh();
+    // 2.5.1: once, a few seconds in, so it never competes with opening a book
+    const t = window.setTimeout(() => void pruneOldThumbs(), 5000);
+    return () => window.clearTimeout(t);
   }, []);
 
   async function onFiles(files: FileList | null) {
@@ -242,8 +245,13 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
 
   async function confirmDelete() {
     if (!pendingDelete) return;
-    await deleteBook(pendingDelete.id);
+    const { id, title } = pendingDelete;
     setPendingDelete(null);
+    try {
+      await deleteBook(id);
+    } catch {
+      setError(`Couldn't delete “${title}”. Try again.`);
+    }
     refresh();
   }
 

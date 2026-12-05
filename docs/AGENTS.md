@@ -38,6 +38,7 @@ the files you expect to touch, and the branch you work on.
 | Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
 | ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
 | Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
+| Bourne | Spread book riffle from a hold on the left or right edge                                   | `SpreadReader.tsx`, `src/index.css`   | `claude/project-thread-t1fsgg` | 2026-12-05 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -110,6 +111,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.5.81 | Bourne | Export sheet: no Adjust button ((x) closes)                                  | live     |
 | 2.5      | Bourne | EPUB books alongside PDF (PR)                                                | live     |
 | 2.5.1    | Bourne | Audit fixes: whole saved position, IDB reconnect, EPUB page-cut check (PR)   | live     |
+| 2.5.2    | Bourne | Spread: hold the left or right edge to riffle back or forward                | reserved |
 
 ## Messages
 

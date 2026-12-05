@@ -101,6 +101,13 @@ export const RefreshIcon = (p: P) => (
   </svg>
 );
 
+/** 2.7 Storage row (the 1.6 Storage button's database glyph) */
+export const StorageIcon = (p: P) => (
+  <svg {...base(p)}>
+    <ellipse cx="12" cy="6" rx="7" ry="2.8" />
+    <path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8" />
+  </svg>
+);
 export const ScissorsIcon = (p: P) => (
   <svg {...base(p)}>
     <circle cx="6.2" cy="6.5" r="2.7" />

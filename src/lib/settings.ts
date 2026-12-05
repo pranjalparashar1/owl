@@ -13,6 +13,11 @@ export const DEFAULT_TEXT_SIZE = 2;
  * iPhone). Classic shows the PDF as printed, so it has no typeface to change. */
 export type Typeface = 'serif' | 'sans';
 
+/** 2.7: how the library lays out the books. Expanded is the big covers with titles (the library
+ * before 2.7); Shelf stands small covers on shelves; List is one row per book. */
+export type LibraryView = 'expanded' | 'shelf' | 'list';
+export const LIBRARY_VIEWS: readonly LibraryView[] = ['expanded', 'shelf', 'list'];
+
 export interface Settings {
   theme: ReaderTheme;
   readingMode: ReadingMode;
@@ -24,6 +29,8 @@ export interface Settings {
   /** 2.2.9.13: Spread shows the scrubber; off, there is none (pranjal: on purpose, to watch how
    * people navigate without it). Its own switch, so Classic keeps its choice. */
   spreadScrubber: boolean;
+  /** 2.7: the library's layout (Library settings > View) */
+  libraryView: LibraryView;
 }
 
 const KEY = 'owl.settings.v1';
@@ -35,6 +42,7 @@ const DEFAULTS: Settings = {
   typeface: 'serif',
   scrubber: true,
   spreadScrubber: true,
+  libraryView: 'expanded',
 };
 
 function load(): Settings {
@@ -51,6 +59,7 @@ function load(): Settings {
       if (saved.typeface === 'sans') out.typeface = 'sans';
       if (saved.scrubber === false) out.scrubber = false;
       if (saved.spreadScrubber === false) out.spreadScrubber = false;
+      if (LIBRARY_VIEWS.includes(saved.libraryView)) out.libraryView = saved.libraryView;
       return out;
     }
   } catch {

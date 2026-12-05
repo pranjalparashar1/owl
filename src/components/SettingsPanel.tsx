@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { ReaderTheme } from '../types';
-import { TEXT_SIZES, DEFAULT_TEXT_SIZE, type ReadingMode, type Settings, type Typeface } from '../lib/settings';
-import { ChevronRight, ExternalIcon, MinusIcon, PlusIcon, ScissorsIcon } from './icons';
+import {
+  TEXT_SIZES,
+  DEFAULT_TEXT_SIZE,
+  LIBRARY_VIEWS,
+  type LibraryView,
+  type ReadingMode,
+  type Settings,
+  type Typeface,
+} from '../lib/settings';
+import { ChevronRight, ExternalIcon, MinusIcon, PlusIcon, ScissorsIcon, StorageIcon } from './icons';
 import { haptic } from '../lib/haptics';
 import { HapticSwitch } from './HapticSwitch';
 
@@ -12,6 +20,9 @@ const THEMES: Array<{ id: ReaderTheme; label: string; swatch: string; ink: strin
   { id: 'dark', label: 'Dark', swatch: '#121212', ink: '#f3ede3' },
   { id: 'black', label: 'Black', swatch: '#000000', ink: '#f7f3ec' },
 ];
+
+/** 2.7: the library's layouts, named as they look */
+const VIEW_LABEL: Record<LibraryView, string> = { expanded: 'Expanded', shelf: 'Shelf', list: 'List' };
 
 /** 2.5.5: each name set in its own face, so the choice shows itself */
 const FACES: Array<{ id: Typeface; label: string; family: string }> = [
@@ -46,6 +57,10 @@ interface Props {
   onClips?: () => void;
   /** 2.5: an EPUB, read in Spread only (no Reading row, no Zoom) */
   epub?: boolean;
+  /** 2.7, library only: the library's layout (Expanded, Shelf or List) */
+  onView?: (view: LibraryView) => void;
+  /** 2.7, library only: opens the Storage sheet */
+  onStorage?: () => void;
   label?: string;
   /** Where the panel's top edge sits; the reader's by default. */
   top?: string;
@@ -69,6 +84,8 @@ export default function SettingsPanel(props: Props) {
     onTypeface,
     onScrubber,
     onOpenInBrowser,
+    onView,
+    onStorage,
     epub,
   } = props;
   const spread = epub || settings.readingMode === 'spread';
@@ -155,6 +172,38 @@ export default function SettingsPanel(props: Props) {
             </button>
           ))}
         </div>
+
+        {onView && (
+          <>
+            <Label>View</Label>
+            <div className="seg grid-cols-3" role="radiogroup" aria-label="Library view">
+              {LIBRARY_VIEWS.map((v) => (
+                <button
+                  data-part="View switch"
+                  key={v}
+                  role="radio"
+                  aria-checked={settings.libraryView === v}
+                  onClick={() => onView(v)}
+                  className={`seg-press h-9 text-[14px] ${settings.libraryView === v ? 'seg-on' : ''}`}
+                >
+                  {VIEW_LABEL[v]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {onStorage && (
+          <button
+            data-part="Storage row"
+            onClick={onStorage}
+            className="mt-4 flex h-11 w-full items-center gap-2.5 rounded-xl bg-fill px-3.5 text-left text-[15px] font-medium active:bg-fill-strong"
+          >
+            <StorageIcon size={18} className="text-tint" />
+            <span className="flex-1">Storage</span>
+            <ChevronRight size={16} className="text-muted" />
+          </button>
+        )}
 
         {spread && onTypeface && (
           <>

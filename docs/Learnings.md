@@ -141,8 +141,8 @@ Sources: PRs #1–#19 (`pranjalparashar1/owl`, formerly `Owlreader`), the projec
     list (`ligaturesFrom`); a line-end hyphen after self-, well- etc. is a real one and stays. A new
     text object is not a new word (2.1.1.1, "re flected"): some ebooks restart the text (BT, Tm)
     mid-word at a ligature, so `holesOf` tracks where the text is and breaks words only where
-    the baseline moves or the text jumps (0.15 em). Spread has no pinch since 2.1.1.1 (pranjal);
-    the text size stepper sets the size. 2.1.2.1 (pranjal's Classic vs Spread screenshots): display fonts
+    the baseline moves or the text jumps (0.15 em). Spread has no pinch for text size since 2.1.1.1 (pranjal);
+    the text size stepper sets the size (2.7: a pinch closed opens the gallery). 2.1.2.1 (pranjal's Classic vs Spread screenshots): display fonts
     have a Th ligature too, wider than any f-ligature, so a heading read "e deal"; holes up to 6
     f-widths at a word start are tried as Th against a word list. A big number over a title is
     the chapter's number, not a page number. Same-specificity CSS: `.sp-h` came after
@@ -442,6 +442,16 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     that mentions none of them gives way to ranked choices (never cached: a plain search for the
     word still gets the article). A capital at a sentence's start is a name only once the book has
     used it as one. Test: `perch-2.6.1.spec.ts` (`musk.pdf`).
+54. **A pinch's speed is read over time, not between events; a scaled page reports nothing** (2.7,
+    pranjal: Storage back, library views, the Spread gallery). Each finger of a pinch sends its own
+    pointer event, often in the same millisecond, so the scale's speed between two events came out
+    huge and a slight pinch opened the gallery as a "flick": speed is read over the last 100 ms. The
+    gallery's pinch shrinks `.sp-book` under the fingers, so a turn landing meanwhile would read its
+    lines' rects scaled (rule 39): `report` waits (`pinched`, `reportLater`) until the page is full
+    size. Only gallery pages near the screen are drawn (one draw per page, cancelled once no page
+    wants it), and a page far off lets its picture go, so a 600-page wall costs a few screens of
+    pictures. A React state updater must be pure: one that also emptied a shared queue ran twice in
+    dev and lost every change. Test: `gallery-2.7.spec.ts`.
 
 ## 1. Scrolling, paging and zoom stutters
 

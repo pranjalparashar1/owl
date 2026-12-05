@@ -179,6 +179,87 @@ async function pruneLookups(d: IDBPDatabase<OwlDB>) {
   await tx.done;
 }
 
+/** 2.7 Storage sheet: what Owl keeps on this device, by kind and by book. Sizes are what each
+ * part holds (a book's file, its page pictures, its cover and Perch index), read without loading
+ * any file or picture; `usage` and `quota` are the browser's own count, when it gives one. */
+export interface StorageReport {
+  usage?: number;
+  quota?: number;
+  books: Array<{ id: string; title: string; file: number; pictures: number; extra: number }>;
+  /** Classic's page pictures (thumbs), every book and theme */
+  pictures: number;
+  lookups: { count: number; bytes: number };
+}
+
+/** A stored value's rough size: its JSON, two bytes a character as JS strings are kept. */
+const jsonBytes = (v: unknown) => {
+  try {
+    return JSON.stringify(v).length * 2;
+  } catch {
+    return 0;
+  }
+};
+
+export async function storageReport(): Promise<StorageReport> {
+  const est = await navigator.storage?.estimate?.().catch(() => undefined);
+  return withDb(async (d) => {
+    const books = await d.getAll('books');
+    const byBook = new Map(
+      books.map((b) => [
+        b.id,
+        { id: b.id, title: b.title, file: b.fileSize || 0, pictures: 0, extra: (b.coverDataUrl?.length ?? 0) * 2 },
+      ]),
+    );
+    // page pictures: a Blob's size is known without reading it
+    let pictures = 0;
+    const tx = d.transaction('thumbs');
+    for (let c = await tx.store.openCursor(); c; c = await c.continue()) {
+      const size = c.value.blob?.size ?? 0;
+      pictures += size;
+      const b = byBook.get(c.value.bookId);
+      if (b) b.pictures += size;
+    }
+    await tx.done;
+    for (const r of await d.getAll('perch')) {
+      const b = byBook.get(r.bookId);
+      if (b) b.extra += jsonBytes(r);
+    }
+    const looks = await d.getAll('lookupCache');
+    let lookupBytes = looks.reduce((a, l) => a + jsonBytes(l), 0);
+    // their photos (Wikimedia, runtime-cached by the service worker): the size each response declares
+    if ('caches' in window) {
+      for (const name of await caches.keys().catch(() => [] as string[])) {
+        if (!name.startsWith('wiki-images')) continue;
+        const cache = await caches.open(name);
+        for (const req of await cache.keys()) {
+          const res = await cache.match(req);
+          lookupBytes += Number(res?.headers.get('content-length')) || 0;
+        }
+      }
+    }
+    return {
+      usage: est?.usage,
+      quota: est?.quota,
+      books: [...byBook.values()].sort((a, b) => b.file + b.pictures + b.extra - (a.file + a.pictures + a.extra)),
+      pictures,
+      lookups: { count: looks.length, bytes: lookupBytes },
+    };
+  });
+}
+
+/** Frees the space used by saved Wikipedia lookups and their cached photos. Books are untouched. */
+export async function clearLookups() {
+  await withDb((d) => d.clear('lookupCache'));
+  if ('caches' in window) {
+    for (const name of await caches.keys()) if (name.startsWith('wiki-images')) await caches.delete(name);
+  }
+}
+
+/** 2.7: drops every page picture (Classic draws them again as you read; they're only a speed-up). */
+export async function clearPagePictures() {
+  await withDb((d) => d.clear('thumbs'));
+}
+
 let persistRequested = false;
 /** Ask the browser to keep our storage (reduces iOS Safari eviction risk). */
 export function requestPersistentStorage() {

@@ -10,8 +10,9 @@ export interface ReaderHandle {
   /** The page's 720 px preview (blob URL) for the scrubber; null if superseded or failed. */
   previewUrl(page: number): Promise<string | null>;
   /** A page's text (the lookup's context chips, Perch). `idle` (2.6, Perch's whole-book index):
-   * read only when the reader is still, and never lay out a page to get it. */
-  getPageText(page: number, opts?: { idle?: boolean }): Promise<string>;
+   * read only when the reader is still, and never lay out a page to get it. `plain` (2.6.1, Perch's
+   * chapter): now, but text only (Spread doesn't lay the page out). */
+  getPageText(page: number, opts?: { idle?: boolean; plain?: boolean }): Promise<string>;
   /** The open pdf.js document, for on-demand tools (Clip & Export). */
   getDocument(): PDFDocumentProxy | null;
   /** The PDF's chapters (its outline), flattened; [] when it has none. */

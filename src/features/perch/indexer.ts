@@ -8,6 +8,8 @@ import { getPerch, putPerch } from '../../db/libraryDb';
 import type { BookEntity, PerchRecord } from '../../types';
 import { extractPages, type ExtractedEntity } from './client';
 
+/** 2.6.1: events are their own kind and known names count at a sentence's start; read again */
+const PERCH_V = 2;
 const BATCH = 10;
 /** Past this, terms seen on only one page are dropped (keeps a long book's record small). */
 const MAX_ENTITIES = 6000;
@@ -28,7 +30,7 @@ export function startIndexing(opts: IndexerOptions): () => void {
   (async () => {
     const saved = await getPerch(opts.bookId).catch(() => undefined);
     const record: PerchRecord =
-      saved && saved.totalPages === opts.totalPages && saved.flow === opts.flow
+      saved && saved.v === PERCH_V && saved.totalPages === opts.totalPages && saved.flow === opts.flow
         ? saved
         : {
             bookId: opts.bookId,
@@ -48,7 +50,7 @@ export function startIndexing(opts: IndexerOptions): () => void {
         if (stopped) return;
         await new Promise((r) => setTimeout(r, BREATH_MS));
       }
-      const results = await extractPages(pages);
+      const results = await extractPages(opts.bookId, pages);
       if (stopped) return;
       for (const { page, entities } of results) merge(record.entities, page, entities);
       prune(record.entities);
@@ -82,11 +84,4 @@ function prune(index: Record<string, BookEntity>) {
   const keys = Object.keys(index);
   if (keys.length <= MAX_ENTITIES) return;
   for (const k of keys) if (index[k].pages.length === 1 && index[k].kind === 'term') delete index[k];
-}
-
-/** The book's entry for a looked-up name, if the book mentions it. */
-export function findEntity(record: PerchRecord | null | undefined, query: string): BookEntity | undefined {
-  if (!record) return undefined;
-  const q = query.trim().toLowerCase();
-  return record.entities[q] ?? record.entities[q.replace(/['’]s$/, '')];
 }

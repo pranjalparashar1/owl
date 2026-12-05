@@ -2,8 +2,7 @@
  * 2.6 Perch, main-thread side. This module, the worker and compromise are a dynamic import(): no
  * Perch byte is parsed until the first tap on the Owl button.
  */
-import type { PageEntity } from '../../types';
-import type { ExtractedEntity, PerchRequest, PerchResponse } from '../../workers/perchWorker';
+import type { ChapterEntity, ExtractedEntity, PerchRequest, PerchResponse } from '../../workers/perchWorker';
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -39,16 +38,19 @@ function send(req: WithoutId<PerchRequest>): Promise<PerchResponse> {
   });
 }
 
-/** The names on one page, most mentioned first (top 40). */
-export async function extractPage(text: string): Promise<PageEntity[]> {
-  const r = await send({ type: 'page', text });
-  if (r.type !== 'page') return [];
-  return r.entities.slice(0, 40).map(({ label, kind, count }) => ({ label, kind, count }));
+/** 2.6.1: the names of a chapter so far, surnames joined to full names (see `chapter` in the worker). */
+export async function extractChapter(
+  book: string,
+  pages: Array<{ page: number; text: string }>,
+  hints: string[],
+): Promise<ChapterEntity[]> {
+  const r = await send({ type: 'chapter', book, pages, hints });
+  return r.type === 'chapter' ? r.entities : [];
 }
 
-export async function extractPages(pages: Array<{ page: number; text: string }>) {
-  const r = await send({ type: 'pages', pages });
+export async function extractPages(book: string, pages: Array<{ page: number; text: string }>) {
+  const r = await send({ type: 'pages', book, pages });
   return r.type === 'pages' ? r.pages : [];
 }
 
-export type { ExtractedEntity };
+export type { ChapterEntity, ExtractedEntity };

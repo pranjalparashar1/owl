@@ -37,6 +37,26 @@ below disagree, this one wins.
 - Nothing of Perch loads before the first tap: worker, compromise, `PerchList`, `InThisBook`, client
   and indexer are all dynamic imports (`tests/e2e/perch-2.6.spec.ts` checks it).
 
+## 0.1 2.6.1 (pranjal: "page-only is quite limiting")
+
+- **In this chapter**, not on this page: the chapter's names from its first page to the one being
+  read (nothing ahead, so no spoilers), at most 40 pages, read text-only (`getPageText(n, { plain:
+true })`: Spread doesn't lay pages out). The chapter is the outline's chapter level (or an EPUB's
+  document); without chapters, "Around this page" = the 10 pages up to this one.
+- **Sections** instead of one long list: People, Places, Organisations, Events, Terms, each up to 6
+  chips (most pages first, then most mentions), "+N" for the rest. Events are a new kind (wars,
+  conferences, launches, IPOs, scandals, "-gate").
+- **One person, one name**: a lone surname or first name joins the full name it stands for, the
+  chapter's most mentioned one, else the title's or author's ("Musk" → Elon Musk in Isaacson's
+  book; the Musk tap used to open the scent). "His brother Kimbal", "Kimbal said" make a person.
+  Names the book is known to use count at a sentence's start too ("Musk founded…").
+- **Lookups in context**: a Perch tap ranks choices by the chapter's other names plus the book's
+  title and author, and an article that is neither the right kind nor mentions any of those
+  gives way to Wikipedia's own matches as choices (`lookupInContext`, not cached; a typed search
+  still finds the article).
+- **In this book** counts a full name's lone surname and first name pages too. The index is read
+  again (`PERCH_V` 2); the store's shape is unchanged (no IDB version change).
+
 ## 1. What stays in Owl 1.x (the lookup part)
 
 Only the part of X-Ray that made **lookups** better is kept, and it needs no index, worker or setting:

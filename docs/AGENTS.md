@@ -121,7 +121,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.5.5.2  | Bourne | Spread: a photo across a page break stitched from both pages (page 611)        | live     |
 | 2.5.5.21 | Bourne | Spread: centred headings, subtitles and captions kept whole (page 608)         | live     |
 | 2.6      | Bourne | Perch: Owl button, who and what is on this page, In this book (PR, IDB v6)     | live     |
-| 2.6.1    | Bourne | Perch: in this chapter, in sections, names merged (Musk → Elon Musk)           | reserved |
+| 2.6.1    | Bourne | Perch: in this chapter, in sections, names merged (Musk → Elon Musk)           | live     |
 
 ## Messages
 

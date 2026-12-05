@@ -44,27 +44,32 @@ async function openPerch(page: Page) {
   await showReaderBars(page);
   await page.getByRole('button', { name: 'Who and what is on this page' }).click();
   const drawer = page.getByRole('dialog', { name: 'Lookup' });
-  await expect(drawer.getByRole('list', { name: 'On this page' })).toBeVisible();
+  await expect(drawer.locator('section[data-kind]').first()).toBeVisible();
   return drawer;
 }
 
-test('the Owl button lists the names on this page; a tap looks one up and Back returns', { tag: '@smoke' }, async ({ page }) => {
-  await importChronicle(page);
-  await openChronicle(page);
-  await page.waitForTimeout(500);
-  expect(await perchLoaded(page)).toBe(false); // nothing of Perch loads before the first tap
-  const drawer = await openPerch(page);
-  const list = drawer.getByRole('list', { name: 'On this page' });
-  for (const name of [/^Jensen Huang, person/, /^Nvidia, /, /^Santa Clara, place/])
-    await expect(list.getByRole('button', { name })).toBeVisible();
-  await expect(list.getByRole('button', { name: /^Chapter/ })).toHaveCount(0);
-  await list.getByRole('button', { name: /^Santa Clara, / }).click();
-  await expect(drawer).toContainText('Santa Clara is a city in California');
-  await expect(drawer.getByRole('link', { name: /Search “Santa Clara” on Google/ })).toBeVisible();
-  await drawer.getByRole('button', { name: 'Back to results' }).click();
-  await expect(drawer.getByRole('list', { name: 'On this page' })).toBeVisible();
-  await expect(drawer.getByRole('searchbox', { name: 'Search Wikipedia' })).toHaveValue('');
-});
+test(
+  'the Owl button lists the chapter names in sections; a tap looks one up and Back returns',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await importChronicle(page);
+    await openChronicle(page);
+    await page.waitForTimeout(500);
+    expect(await perchLoaded(page)).toBe(false); // nothing of Perch loads before the first tap
+    const drawer = await openPerch(page);
+    await expect(drawer).toContainText('In this chapter');
+    await expect(drawer.getByRole('region', { name: 'People' }).getByRole('button', { name: /^Jensen Huang, / })).toBeVisible();
+    await expect(drawer.getByRole('region', { name: 'Places' }).getByRole('button', { name: /^Santa Clara, / })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: /^Nvidia, / })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: /^Chapter/ })).toHaveCount(0);
+    await drawer.getByRole('button', { name: /^Santa Clara, / }).click();
+    await expect(drawer).toContainText('Santa Clara is a city in California');
+    await expect(drawer.getByRole('link', { name: /Search “Santa Clara” on Google/ })).toBeVisible();
+    await drawer.getByRole('button', { name: 'Back to results' }).click();
+    await expect(drawer.getByRole('region', { name: 'People' })).toBeVisible();
+    await expect(drawer.getByRole('searchbox', { name: 'Search Wikipedia' })).toHaveValue('');
+  },
+);
 
 test('In this book: the whole book is read after the first tap, and a page pill jumps there and back', async ({ page }) => {
   await importChronicle(page);
@@ -192,7 +197,7 @@ test('Perch reads an EPUB in Spread the same way', async ({ page }) => {
   }
   await page.mouse.click(195, 420);
   await page.locator('[data-part="Owl button"]').click();
-  const list = page.getByRole('dialog', { name: 'Lookup' }).getByRole('list', { name: 'On this page' });
+  const list = page.getByRole('dialog', { name: 'Lookup' });
   await expect(
     list.getByRole('button', { name: /^(Ada Lovelace|Charles Babbage|Mary Somerville|London|Cambridge), / }).first(),
   ).toBeVisible();

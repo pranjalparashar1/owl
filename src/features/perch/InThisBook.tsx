@@ -9,11 +9,27 @@ import { ChevronDown } from '../../components/icons';
 
 const PILLS = 24;
 
-/** The book's entry for a looked-up name, if the book mentions it. */
+/**
+ * The book's entry for a looked-up name, if the book mentions it. 2.6.1: a full name takes in its
+ * lone surname and first name too ("Elon Musk" counts the pages that say only "Musk").
+ */
 export function findEntity(record: PerchRecord | null | undefined, query: string): BookEntity | undefined {
   if (!record) return undefined;
-  const q = query.trim().toLowerCase();
-  return record.entities[q] ?? record.entities[q.replace(/['’]s$/, '')];
+  const q = query
+    .trim()
+    .toLowerCase()
+    .replace(/['’]s$/, '');
+  const e = record.entities[q];
+  const words = q.split(/\s+/);
+  if (words.length < 2 || (e && e.kind !== 'person' && e.kind !== 'term')) return e;
+  const parts = [words[0], words[words.length - 1]]
+    .map((w) => record.entities[w])
+    .filter((x): x is BookEntity => !!x && (x.kind === 'person' || x.kind === 'term'));
+  if (!parts.length) return e;
+  const all = [e, ...parts].filter((x): x is BookEntity => !!x);
+  const pages = [...new Set(all.flatMap((x) => x.pages))].sort((a, b) => a - b);
+  const first = all.reduce((a, b) => (b.firstPage < a.firstPage ? b : a));
+  return { label: e?.label ?? query, kind: 'person', pages, firstPage: pages[0], firstSentence: first.firstSentence };
 }
 
 export default function InThisBook({

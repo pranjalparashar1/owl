@@ -29,6 +29,9 @@ interface Props {
 const SAVE_DEBOUNCE_MS = 600;
 const THUMB_THROTTLE_MS = 70;
 const SCRUB_CARD_W = 132; // preview card width in CSS px
+/** 2.6.1 Perch: a book without chapters reads this many pages back; a chapter, at most PERCH_MAX */
+const PERCH_AROUND = 9;
+const PERCH_MAX = 40;
 
 // PDF.js is ~450 kB: keep it out of the library screen's first load.
 const PdfReader = lazy(() => import('./PdfReader'));
@@ -288,28 +291,41 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   };
   const closeLookup = useCallback(() => setLookupReq(null), []);
 
-  // ---- 2.6 Perch: the Owl button lists who and what the page names (text from the reader, names
-  // from a worker, all of it a dynamic import: nothing loads before the first tap). The first tap
-  // in a book also starts reading the whole book for "In this book", in the reader's idle time.
+  // ---- 2.6 Perch: the Owl button lists who and what the chapter names so far (2.6.1; text from
+  // the reader, names from a worker, all of it a dynamic import: nothing loads before the first
+  // tap). The first tap in a book also starts reading the whole book for "In this book", in the
+  // reader's idle time.
   const [perch, setPerch] = useState<PerchState | null>(null);
   const stopIndex = useRef<(() => void) | null>(null);
+  const perchSeq = useRef(0);
   useEffect(() => () => stopIndex.current?.(), []);
   const openPerch = async () => {
+    const seq = ++perchSeq.current;
     const page = locationRef.current?.page ?? 1;
     const total = locationRef.current?.pageCount ?? 0;
+    // 2.6.1 (pranjal): the chapter, from its start to this page (nothing ahead of the reader); a
+    // book without chapters: the pages around this one
+    const at = [...level].reverse().find((c) => c.page <= page);
+    const epubStart = !at && level.length === 0 ? readerRef.current?.flow?.chapterStart(page) : undefined;
+    const chapter = at ? at.title.trim() : epubStart ? '' : null;
+    const from = Math.max(at?.page ?? epubStart ?? page - PERCH_AROUND, page - PERCH_MAX + 1, 1);
+    const bookTerms = [book.title, book.author ?? ''].filter(Boolean);
     clearTextSelection();
     setPageTerms([]);
-    setPerch((p) => ({ page, entities: null, record: p?.record ?? null }));
+    setPerch((p) => ({ chapter, from, entities: null, record: p?.record ?? null, book: bookTerms }));
     setLookupReq((r) => ({ query: '', id: (r?.id ?? 0) + 1, perch: true }));
+    const reader = readerRef.current;
     try {
-      const [{ extractPage }, text] = await Promise.all([
-        import('../features/perch/client'),
-        readerRef.current?.getPageText(page) ?? Promise.reject(new Error('No reader')),
-      ]);
-      const entities = await extractPage(text);
-      setPerch((p) => (p && p.page === page ? { ...p, entities } : p));
+      if (!reader) throw new Error('No reader');
+      const client = import('../features/perch/client');
+      const pages: Array<{ page: number; text: string }> = [];
+      // text only: Spread reads it without laying the pages out (the chapter can be 40 pages)
+      for (let n = page; n >= from; n--)
+        pages.push({ page: n, text: await reader.getPageText(n, { plain: true }).catch(() => '') });
+      const entities = await (await client).extractChapter(book.id, pages, bookTerms);
+      if (seq === perchSeq.current) setPerch((p) => (p ? { ...p, entities } : p));
     } catch {
-      setPerch((p) => (p && p.page === page ? { ...p, entities: [] } : p));
+      if (seq === perchSeq.current) setPerch((p) => (p ? { ...p, entities: [] } : p));
     }
     if (stopIndex.current || !total) return;
     const { startIndexing } = await import('../features/perch/indexer');

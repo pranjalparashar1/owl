@@ -435,6 +435,14 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     before tagging, or "Jensen / Huang" across a wrap isn't a name. compromise takes "Santa Clara"
     for a person (Clara): a person you're "in" is a place. Test: `perch-2.6.spec.ts`.
 
+53. **A name means what the book means by it** (2.6.1, pranjal: "Musk" in the Elon Musk book opened
+    the article on musk the scent). A page is too small to tell: Perch reads the chapter so far and
+    joins a lone surname to the full name it stands for there, or in the title or author line. A
+    Perch tap knows the name's kind and the chapter's other names, so an article of the wrong kind
+    that mentions none of them gives way to ranked choices (never cached: a plain search for the
+    word still gets the article). A capital at a sentence's start is a name only once the book has
+    used it as one. Test: `perch-2.6.1.spec.ts` (`musk.pdf`).
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

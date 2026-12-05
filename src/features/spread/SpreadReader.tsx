@@ -1461,10 +1461,10 @@ const SpreadReader = memo(
     }, [theme]);
 
     const getPageText = useCallback(
-      async (n: number, opts?: { idle?: boolean }) => {
-        // 2.6 Perch's book index: the text alone, never a page layout (an EPUB's is in memory; a
-        // PDF's from pdf.js, as readWords reads it)
-        if (opts?.idle && epub) {
+      async (n: number, opts?: { idle?: boolean; plain?: boolean }) => {
+        // 2.6 Perch's book index and 2.6.1 chapter: the text alone, never a page layout (an EPUB's
+        // is in memory; a PDF's from pdf.js, as readWords reads it)
+        if ((opts?.idle || opts?.plain) && epub) {
           const f = epub.flows[n - 1];
           if (!f) throw new Error('No such page');
           return f.blocks
@@ -1472,7 +1472,7 @@ const SpreadReader = memo(
             .map((b) => b.runs.map((r) => r.t).join(''))
             .join('\n');
         }
-        if (opts?.idle && doc) {
+        if ((opts?.idle || opts?.plain) && doc) {
           if (n < 1 || n > doc.numPages) throw new Error('No such page');
           const page = await doc.getPage(n);
           const text = pageTextFromItems((await page.getTextContent()).items as Array<{ str?: string; hasEOL?: boolean }>);

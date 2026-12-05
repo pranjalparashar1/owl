@@ -406,3 +406,45 @@ export function osmEmbedUrl(lat: number, lon: number, span = 0.03) {
 export function osmPageUrl(lat: number, lon: number) {
   return `https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lon.toFixed(5)}#map=13/${lat.toFixed(5)}/${lon.toFixed(5)}`;
 }
+
+/** 2.6.1: words that say an article is about this kind of thing (its description and first lines). */
+const KIND_WORDS: Record<string, RegExp> = {
+  person:
+    /\b(?:born|died|businessman|businesswoman|entrepreneur|politician|actor|actress|writer|author|novelist|poet|engineer|scientist|physicist|chemist|investor|executive|singer|musician|player|founder|journalist|artist|painter|philosopher|king|queen|emperor|president|general|lawyer|director|economist|inventor|mathematician)\b|\(\s*(?:born|b\.|c\.\s*)?\d{3,4}/,
+  place:
+    /\b(?:city|town|village|country|state|county|region|river|mountain|island|province|capital|district|neighbou?rhood|municipality|suburb|borough|lake|sea|ocean|desert|valley|street|avenue|square|building|airport|port|metropolitan)\b/,
+  org: /\b(?:company|corporation|organi[sz]ation|agency|university|college|institute|party|band|team|club|firm|manufacturer|bank|foundation|startup|brand|maker|conglomerate|retailer|publisher|newspaper|magazine|network|laboratory|lab|ministry|department|government|army|navy)\b/,
+  event:
+    /\b(?:war|battle|event|conference|election|crisis|scandal|launch|revolution|treaty|festival|ceremony|disaster|attack|tournament|championship|games|summit|trial|incident|affair|campaign)\b/,
+};
+
+/**
+ * 2.6.1 Perch: a name tapped in Perch is looked up as usual, then checked against what the book
+ * says it is. An article that is neither the right kind ("Musk", a person in this book, but the
+ * article is on the scent) nor mentions any of the chapter's names or the book's title gives way
+ * to Wikipedia's own matches for the name, ranked by those names (shown as choices, not cached,
+ * so a plain lookup of the word still finds the article). The search is the name alone (rule 9).
+ */
+export async function lookupInContext(query: string, kind: string, terms: readonly string[]): Promise<LookupResponse> {
+  const first = await lookup(query);
+  const r = first.result;
+  if (r.type !== 'standard' || kind === 'term') return first;
+  const text = `${r.title} ${r.description ?? ''} ${r.extract}`.toLowerCase();
+  if (KIND_WORDS[kind]?.test(text) || (kind === 'place' && r.coordinates) || scoreCandidate(text, terms) > 0) return first;
+  let hits: SearchHit[];
+  try {
+    hits = await searchHits(query);
+  } catch {
+    return first;
+  }
+  const candidates = toCandidates(hits).filter((c) => !c.section);
+  // the article itself stays a choice; nothing better: keep it
+  if (!candidates.some((c) => c.title !== r.title && scoreCandidate(`${c.title} ${c.snippet}`.toLowerCase(), terms) > 0))
+    return first;
+  if (!candidates.some((c) => c.title === r.title))
+    candidates.push({ title: r.title, snippet: r.description ?? shortenExtract(r.extract, 1, 160) });
+  return {
+    result: { query, title: query, extract: '', type: 'disambiguation', candidates, cachedAt: Date.now() },
+    fromCache: false,
+  };
+}

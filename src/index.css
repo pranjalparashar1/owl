@@ -10,6 +10,7 @@
   --color-kind-person: var(--kind-person);
   --color-kind-place: var(--kind-place);
   --color-kind-org: var(--kind-org);
+  --color-kind-event: var(--kind-event);
   --color-kind-term: var(--kind-term);
   --color-dev-hit: var(--dev-hit);
   --color-dev-bad: var(--dev-bad);
@@ -56,10 +57,11 @@
   --accent: #9a5c0c;
   --accent-fg: var(--bg);
   --danger: #d70015;
-  /* 2.6 Perch: a name's kind dot (pranjal: person sky, place emerald, organisation violet, term amber) */
+  /* 2.6 Perch: a name's kind dot (pranjal: person sky, place emerald, organisation violet, term amber; 2.6.1 event rose) */
   --kind-person: #0284c7;
   --kind-place: #059669;
   --kind-org: #7c3aed;
+  --kind-event: #e11d48;
   --kind-term: #d97706;
   --chrome: #faf7f2;
   --reader-bg: #ffffff;
@@ -130,6 +132,7 @@
   --kind-person: #38bdf8;
   --kind-place: #34d399;
   --kind-org: #a78bfa;
+  --kind-event: #fb7185;
   --kind-term: #fbbf24;
   --tint: #f3ede3;
   /* 2.1.3.2 (pranjal): the Look up pill, Update, primary buttons and the scrubber's fill are the

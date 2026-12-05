@@ -103,13 +103,15 @@ export interface ClipRecord {
 }
 
 /** 2.6 Perch: what a name on the page is (its dot's colour). */
-export type EntityKind = 'person' | 'place' | 'org' | 'term';
+export type EntityKind = 'person' | 'place' | 'org' | 'event' | 'term'; // event: 2.6.1
 
 /** 2.6 Perch: a name on one page, most mentioned first. */
 export interface PageEntity {
   label: string;
   kind: EntityKind;
   count: number;
+  /** 2.6.1: on how many of the chapter's pages */
+  pages?: number;
 }
 
 /** 2.6 Perch: a name across the whole book. */
@@ -124,6 +126,8 @@ export interface BookEntity {
 /** 2.6 Perch: a book's index (IndexedDB `perch`, v6), checkpointed every 10 pages. */
 export interface PerchRecord {
   bookId: string;
+  /** How the names were read (`PERCH_V` in indexer.ts); another way reads the book again. None = 2.6. */
+  v?: number;
   indexedPages: number;
   totalPages: number;
   /** EPUB only: the page cut it was read in (`EpubBook.flow`); another cut starts it over. */

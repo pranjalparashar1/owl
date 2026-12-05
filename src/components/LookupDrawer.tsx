@@ -1,6 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Orientation, PageEntity, PerchRecord } from '../types';
-import { lookup, normalizeQuery, OfflineError, rankCandidates, ServiceError, type LookupResponse } from '../services/wikipedia';
+import {
+  lookup,
+  lookupInContext,
+  normalizeQuery,
+  OfflineError,
+  rankCandidates,
+  ServiceError,
+  type LookupResponse,
+} from '../services/wikipedia';
 import LookupCard, { WebSearch } from './LookupCard';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { BackIcon, CloseIcon, PlusIcon, SearchIcon } from './icons';
@@ -18,10 +26,15 @@ export interface LookupRequest {
 
 /** 2.6 Perch, from the reader: the names on the page and, as it's read, the whole book's index. */
 export interface PerchState {
-  page: number;
-  /** null while the page is read */
+  /** 2.6.1: the chapter being read (its title), null without chapters (then: the pages around) */
+  chapter: string | null;
+  /** the first page read (the chapter's start), for tests and the next tap */
+  from: number;
+  /** null while the chapter is read */
   entities: PageEntity[] | null;
   record: PerchRecord | null;
+  /** the book's title and author: they rank a Perch lookup too */
+  book: string[];
 }
 
 interface Props {
@@ -37,9 +50,9 @@ interface Props {
 
 // `terms` (2.6): the names that rank its candidates (a Perch lookup: the page's other names)
 type View =
-  | { status: 'perch'; query: ''; terms?: undefined }
-  | { status: 'loading'; query: string; terms?: string[] }
-  | { status: 'done'; query: string; exactTitle?: boolean; response: LookupResponse; terms?: string[] }
+  | { status: 'perch'; query: ''; terms?: undefined; kind?: undefined }
+  | { status: 'loading'; query: string; terms?: string[]; kind?: string }
+  | { status: 'done'; query: string; exactTitle?: boolean; response: LookupResponse; terms?: string[]; kind?: string }
   | {
       status: 'error';
       query: string;
@@ -48,9 +61,11 @@ type View =
       detail?: string;
       offline?: boolean;
       terms?: string[];
+      kind?: string;
     };
 
-type RunOpts = { exactTitle?: boolean; push?: boolean; retry?: boolean; refresh?: boolean; terms?: string[] };
+// `kind` (2.6.1): what Perch says the name is, so an article on something else gives way to choices
+type RunOpts = { exactTitle?: boolean; push?: boolean; retry?: boolean; refresh?: boolean; terms?: string[]; kind?: string };
 
 const ANIM_MS = 380;
 const SWIPE_CLOSE_PX = 90;
@@ -100,21 +115,28 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms,
 
   async function run(query: string, opts: RunOpts = {}) {
     const id = ++runId.current;
-    const terms = opts.terms ?? (opts.push || opts.retry || opts.refresh ? stack[stack.length - 1]?.terms : undefined);
-    const loading: View = { status: 'loading', query, terms };
+    const top = opts.push || opts.retry || opts.refresh ? stack[stack.length - 1] : undefined;
+    const terms = opts.terms ?? top?.terms;
+    // a picked choice is a title, not a name to check again
+    const kind = opts.exactTitle ? undefined : (opts.kind ?? (opts.retry || opts.refresh ? top?.kind : undefined));
+    const loading: View = { status: 'loading', query, terms, kind };
     setStack((s) => (opts.push ? [...s, loading] : opts.retry || opts.refresh ? [...s.slice(0, -1), loading] : [loading]));
     let next: View;
     try {
       // no book context here: a title like "The Gathering Storm" poisons the search. The page's own
       // terms rank the candidates instead (below), and the context stays a one-tap chip.
-      const response = await lookup(query, { exactTitle: opts.exactTitle, refresh: opts.refresh });
-      next = { status: 'done', query, exactTitle: opts.exactTitle, response, terms };
+      const response =
+        kind && !opts.refresh
+          ? await lookupInContext(query, kind, terms ?? [])
+          : await lookup(query, { exactTitle: opts.exactTitle, refresh: opts.refresh });
+      next = { status: 'done', query, exactTitle: opts.exactTitle, response, terms, kind };
     } catch (e) {
       next = {
         status: 'error',
         query,
         exactTitle: opts.exactTitle,
         terms,
+        kind,
         ...(e instanceof OfflineError
           ? { message: "You're offline, and this hasn't been looked up before.", offline: true }
           : e instanceof ServiceError
@@ -424,12 +446,12 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms,
             <Suspense fallback={null}>
               <PerchList
                 entities={perch.entities}
-                page={perch.page}
-                onPick={(label) => {
-                  setInput(label);
-                  // the page's other names rank the right "Epping" first
-                  const terms = (perch.entities ?? []).map((e) => e.label).filter((l) => l !== label);
-                  run(label, { push: true, terms });
+                chapter={perch.chapter}
+                onPick={(e) => {
+                  setInput(e.label);
+                  // the chapter's other names and the book's title and author rank the right sense first
+                  const terms = [...(perch.entities ?? []).map((x) => x.label).filter((l) => l !== e.label), ...perch.book];
+                  run(e.label, { push: true, terms, kind: e.kind });
                 }}
               />
             </Suspense>

@@ -1518,7 +1518,7 @@ const PdfReader = memo(
     refreshDetailRef.current = refreshDetail;
 
     const getPageText = useCallback(
-      async (n: number, opts?: { idle?: boolean }): Promise<string> => {
+      async (n: number, opts?: { idle?: boolean; plain?: boolean }): Promise<string> => {
         if (!doc || n < 1 || n > doc.numPages) throw new Error('No such page');
         const read = async () =>
           pageTextFromItems((await (await doc.getPage(n)).getTextContent()).items as Array<{ str?: string }>);

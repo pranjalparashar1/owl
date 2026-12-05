@@ -35,10 +35,10 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                                                                                       | Files                                                                                                                  | Branch                         | Since      |
-| ------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ---------- |
-| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx`                                                                                  | `claude/project-thread-nnjih3` | 2026-12-02 |
-| Bourne | 2.5 audit fixes: saved position, IndexedDB, EPUB pages and CSS, delete, thumbs             | `libraryDb.ts`, `ReaderShell.tsx`, `PdfReader.tsx`, `SpreadReader.tsx`, `epub.ts`, `ClipsSheet.tsx`, `LibraryView.tsx` | `claude/project-thread-bcnz70` | 2026-12-05 |
+| Agent  | Area                                                                                       | Files                                                                                                                  | Branch                                  | Since      |
+| ------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ---------- |
+| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx`                                                                                  | `claude/project-thread-nnjih3`          | 2026-12-02 |
+| Bourne | 2.5 audit fixes: saved position, IndexedDB, EPUB pages and CSS, delete, thumbs             | `libraryDb.ts`, `ReaderShell.tsx`, `PdfReader.tsx`, `SpreadReader.tsx`, `epub.ts`, `ClipsSheet.tsx`, `LibraryView.tsx` | `claude/owl-audit-fixes-17964557205657` | 2026-12-05 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before

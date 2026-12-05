@@ -35,9 +35,10 @@ wait for an answer or for pranjal.
 One line per agent (per thread or session) per area. Name the area in [Glossary.md](Glossary.md) words, list
 the files you expect to touch, and the branch you work on.
 
-| Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
-| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
-| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
+| Agent  | Area                                                                                       | Files                                                                     | Branch                         | Since      |
+| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------ | ---------- |
+| Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx`                                     | `claude/project-thread-nnjih3` | 2026-12-02 |
+| Bourne | EPUB books: import, library, reading in Spread                                             | `features/epub/`, `SpreadReader.tsx`, `ReaderShell.tsx`, `db/`, `Library` | `claude/project-thread-1thc88` | 2026-12-05 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -108,6 +109,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.4.5.7  | Bourne | Export sheet no longer blinks on each tap (busy look only after 400 ms)      | live     |
 | 2.4.5.8  | Bourne | Save moves into Export as 'Save to clips'; no ellipses on Export/Share       | live     |
 | 2.4.5.81 | Bourne | Export sheet: no Adjust button ((x) closes)                                  | live     |
+| 2.5      | Bourne | EPUB books alongside PDF (PR)                                                | reserved |
 
 ## Messages
 

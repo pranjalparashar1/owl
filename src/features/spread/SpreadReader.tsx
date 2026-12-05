@@ -137,6 +137,9 @@ const LINE = 1.5;
 
 /** 2.2 hold the folio this long (no haptic before it), then riffle. */
 const HOLD_MS = 280;
+/** 2.5.2: a hold this close to either side of the screen riffles too (the page's side margin, at
+ * least this many px): the strip with no text, so a long press on a word still selects or looks it up. */
+const EDGE_MIN = 32;
 /** 2.2.1 book riffle: px of travel per page near home, where it starts to speed up, and how
  * quickly (pages = d / RIFFLE_PX + ((d - RIFFLE_EASY) / RIFFLE_FAR)^2): 80 px = 5 pages,
  * 200 px about 17, 400 px about 53. */
@@ -1065,6 +1068,12 @@ const SpreadReader = memo(
         const d = edge ? Math.sign(dx) * Math.pow(Math.abs(dx), 0.7) : dx;
         setTrack(base - d, false);
       };
+      const onEdge = (x: number) => {
+        const r = el.getBoundingClientRect();
+        const g = geo.current;
+        const right = r.width - g.left - g.colW;
+        return x - r.left < Math.max(g.left, EDGE_MIN) || r.right - x < Math.max(right, EDGE_MIN);
+      };
       const down = (e: PointerEvent) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         // 2.1.2.4: a primary pointer means no other finger is down. A finger whose up never
@@ -1104,8 +1113,14 @@ const SpreadReader = memo(
         mode = 'none';
         dx = 0;
         finger = { x: e.clientX, y: e.clientY };
-        // 2.2: a press on the folio may become the page shuttle; a tap there still turns the page
-        if (grip && e.target instanceof Node && grip.contains(e.target) && !hasSelection()) {
+        // 2.2: a press on the folio may become the page shuttle; a tap there still turns the page.
+        // 2.5.2 (pranjal): so may a press on the screen's left or right edge (`onEdge`), where the
+        // finger has room only inward: right edge, drag left = forward; left edge, drag right = back.
+        // Not in Clip Mode, whose knobs sit in those margins.
+        if (
+          ((grip && e.target instanceof Node && grip.contains(e.target)) || (onEdge(e.clientX) && !propsRef.current.clipping)) &&
+          !hasSelection()
+        ) {
           mode = 'hold';
           holdTimer = window.setTimeout(beginShuttle, HOLD_MS);
         }

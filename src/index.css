@@ -173,7 +173,7 @@
   --accent: #e39552; /* 2.1.3.1 (pranjal's pick): tawny, the eagle-owl's amber eye */
 }
 /* 2.7.5 (pranjal: the gallery's wall felt dated): the gallery is a deep room in every theme, a dark
-   tone of the theme's owl, so the pages hang on it like lit pictures (docs/Design.md). Its words
+   tone of the theme's owl, one flat colour (2.7.5.1, pranjal: no gradients), so the pages hang on it like lit pictures (docs/Design.md). Its words
    are the warm white of the dark themes, its accent the dark themes' owl eye (the Light and Sepia
    owl colours are too dark to read on it). */
 :root {
@@ -1618,20 +1618,13 @@ html.owl-scanning * {
    the page, so paper reads as hung on it in every theme. */
 .gallery {
   --wall: var(--gallery-wall);
-  /* 2.7.5: light falls on the wall from above, the owl colour in it (the head carries the same
-     light, so it never shows as a band) */
-  --wall-light: radial-gradient(
-    130vw 62vh at 50vw -14vh,
-    color-mix(in srgb, var(--gallery-accent) 16%, transparent),
-    transparent 78%
-  );
   position: fixed;
   inset: 0;
   z-index: 45;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  background: var(--wall-light), var(--wall);
+  background: var(--wall);
   color: var(--gallery-ink);
   outline: none;
   /* 2.7.1: one layer, faded (and, under two fingers, scaled) by the GPU */
@@ -1656,7 +1649,7 @@ html.owl-scanning * {
   gap: 8px;
   padding: calc(env(safe-area-inset-top) * 1.45 + 6px) max(12px, env(safe-area-inset-right)) 6px
     max(20px, env(safe-area-inset-left));
-  background: var(--wall-light), var(--wall);
+  background: var(--wall);
 }
 .gallery-x {
   background: color-mix(in srgb, var(--gallery-ink) 12%, transparent);

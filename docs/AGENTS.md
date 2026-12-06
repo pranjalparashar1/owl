@@ -130,7 +130,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.5    | Bond   | Gallery: Chapter scrub (rail, card, a tick per chapter), deep owl-tone wall    | live     |
 | 2.7.5.1  | Bond   | Gallery wall one flat colour; Chapter scrub removed (pranjal)                  | live     |
 | 2.7.5.2  | Bond   | EPUB compatibility (ZIP64, zipped folders, encodings, lists, RTL); Import menu | live     |
-| 2.7.5.3  | Bond   | Gallery in each theme's own colours (Light, Sepia light; Dark, Black dark)    | PR       |
+| 2.7.5.3  | Bond   | Gallery in each theme's own colours (Light, Sepia light; Dark, Black dark)     | PR       |
 
 ## Messages
 

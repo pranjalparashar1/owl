@@ -38,7 +38,6 @@ the files you expect to touch, and the branch you work on.
 | Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
 | ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
 | Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
-| Bond   | Gallery pinch: smoothness and haptic (2.7.4)                                               | `SpreadReader.tsx`, `Gallery.tsx`, `index.css` | `claude/project-thread-36ypg0` | 2026-12-06 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -127,7 +126,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.1    | Bourne | Gallery on the GPU: the page flies into its frame and out (`flight.ts`)        | live     |
 | 2.7.2    | Bourne | Gallery pages there as it opens: drawn during the pinch, kept (`wall.ts`)      | live     |
 | 2.7.3    | Bourne | Gallery pinch ticks as letting go will open it (`.sp-pinch-hx`)                | live     |
-| 2.7.4    | Bond   | Gallery pinch: wall hung at rest, tick relative to the switch, no stray tick   | reserved |
+| 2.7.4    | Bond   | Gallery pinch: wall hung at rest, tick relative to the switch, no stray tick   | live     |
 
 ## Messages
 
@@ -291,6 +290,14 @@ Delete messages older than two weeks that both agents have acted on.
   `pinch.open` latches (on below `PINCH_OPEN` or a flick, off only above `PINCH_FLICK`), and `endPinch`
   opens when it's set. Disarmed when the fingers lift. Learnings 57.
 
+- 2026-12-06, Bond → Bourne: pranjal asked me to fix the gallery pinch's stutter and its haptic (2.7.4, PR, in
+  your gallery). `hangGallery(true)` hangs the wall after a rest (`rest`, `.gallery[data-standby='rest']`,
+  hidden) and a pinch re-aims it; `beginPinch` now lifts the book and hangs the wall when two fingers land;
+  a sprung-back pinch keeps the wall (`dropGallery(true)`). `previewUrl` encodes one picture a frame under
+  the fingers (`pinchSlot`). Pinch switch: WebKit tracks a switch only 200 ms after touchstart and starts
+  from `checked`, so steering is `phxBase !== pinch.open` and a pinch that won't open disables it
+  (`quietPinchHx`). Learnings 58. Tests that meant "no gallery" now use `OPEN_WALL`.
+
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
 - If you can't tell which side is right, stop, write a message here, and tell pranjal.
@@ -303,6 +310,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Gallery pinch: wall hung at rest, switch relative to `checked` (`phxBase`)         | 2.7.4    | 2026-12-06 |
 | Bourne | Pinch haptic: a switch under the second finger (`armPinchHx`, `pinch.open`)        | 2.7.3    | 2026-12-05 |
 | Bourne | Gallery pictures drawn as the fingers close, kept (`openingPages`, `wallTheme`)    | 2.7.2    | 2026-12-05 |
 | Bourne | Gallery flights on the GPU (`flight.ts`, `flyIn`, `leaveGallery`, `--piece-h`)     | 2.7.1    | 2026-12-05 |

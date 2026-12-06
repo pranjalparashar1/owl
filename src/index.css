@@ -1616,6 +1616,10 @@ html.owl-scanning * {
   opacity: 0.001;
   pointer-events: none;
 }
+/* 2.7.4: hung ahead while reading (laid out, pictures decoded), but not painted until a pinch */
+.gallery[data-standby='rest'] {
+  visibility: hidden;
+}
 .gallery-head {
   position: sticky;
   top: 0;

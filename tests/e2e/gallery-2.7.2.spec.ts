@@ -2,6 +2,9 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** 2.7.4: a wall hung at rest (out of sight, not painted) is still in the page; this is the one in use */
+const OPEN_WALL = ".gallery:not([data-standby='rest'])";
+
 /**
  * 2.7.2 (pranjal: the gallery took half a second to bring its pages). The pages the wall opens on
  * are drawn while the fingers close, so they're in their frames before the wall is seen, and every
@@ -88,7 +91,7 @@ test('the wall opens on its pictures, and keeps them for the next time', async (
 
   // closed: the pictures are written to IndexedDB under Spread's own name, beside Classic's
   await page.keyboard.press('Escape');
-  await expect(page.locator('.gallery')).toHaveCount(0);
+  await expect(page.locator(OPEN_WALL)).toHaveCount(0);
   const kept = async () =>
     page.evaluate(
       () =>

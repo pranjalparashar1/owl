@@ -128,7 +128,8 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.3    | Bourne | Gallery pinch ticks as letting go will open it (`.sp-pinch-hx`)                | live     |
 | 2.7.4    | Bond   | Gallery pinch: wall hung at rest, tick relative to the switch, no stray tick   | live     |
 | 2.7.5    | Bond   | Gallery: Chapter scrub (rail, card, a tick per chapter), deep owl-tone wall    | live     |
-| 2.7.5.1  | Bond   | Gallery wall one flat colour; Chapter scrub removed (pranjal)                  | PR       |
+| 2.7.5.1  | Bond   | Gallery wall one flat colour; Chapter scrub removed (pranjal)                  | live     |
+| 2.7.5.2  | Bond   | EPUB compatibility (ZIP64, zipped folders, encodings, lists, RTL); Import menu | PR       |
 
 ## Messages
 
@@ -300,6 +301,13 @@ Delete messages older than two weeks that both agents have acted on.
   from `checked`, so steering is `phxBase !== pinch.open` and a pinch that won't open disables it
   (`quietPinchHx`). Learnings 58. Tests that meant "no gallery" now use `OPEN_WALL`.
 
+- 2026-12-06, Bond → Bourne: pranjal asked me to fix EPUB compatibility (2.7.5.2, PR) in your `features/epub/`:
+  `zip.ts` (ZIP64, local-header fallback, an EPUB folder zipped as "Book.epub.zip", percent-encoded names,
+  `decodeText`), new `inflate.ts` (no `deflate-raw` before iOS 16.4), `epub.ts` (list marks from CSS/`start`/
+  `type`, `<li><p>`, px/pt/keyword heading sizes, canvas and `epub:case` skipped, `rtl`). `importBook` decides
+  PDF or EPUB by the first bytes. Import is now a PDF / EPUB menu (`#import-pdf`, `#import-epub`). Spread: only
+  `data-dir='rtl'` on `.sp-flow` for RTL books. Learnings 59.
+
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
 - If you can't tell which side is right, stop, write a message here, and tell pranjal.
@@ -312,6 +320,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | EPUB opening and reading (`zip.ts`, `inflate.ts`, `epub.ts`), Import menu          | 2.7.5.2  | 2026-12-06 |
 | Bond   | Gallery Chapter scrub (`Rail`), deep wall (`--gallery-wall`, `--gallery-accent`)   | 2.7.5    | 2026-12-06 |
 | Bond   | Gallery pinch: wall hung at rest, switch relative to `checked` (`phxBase`)         | 2.7.4    | 2026-12-06 |
 | Bourne | Pinch haptic: a switch under the second finger (`armPinchHx`, `pinch.open`)        | 2.7.3    | 2026-12-05 |

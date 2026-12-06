@@ -1126,6 +1126,13 @@ body:has(.reader-shell) {
 .sp-flow p.sp-line {
   text-align: left;
 }
+/* 2.7.5.2, EPUB: Arabic, Hebrew, Persian, Urdu lines run right to left; the columns (pages) don't */
+.sp-flow[data-dir='rtl'] > * {
+  direction: rtl;
+}
+.sp-flow[data-dir='rtl'] p.sp-line {
+  text-align: right;
+}
 .sp-flow p.ni,
 .sp-flow .sp-center {
   text-indent: 0;

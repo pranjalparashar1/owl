@@ -25,6 +25,8 @@ export interface EpubMeta {
   lang: string;
   /** the cover image's path in the ZIP */
   cover?: string;
+  /** 2.7.5.2: the book's text runs right to left (Arabic, Hebrew, Persian, Urdu) */
+  rtl?: boolean;
 }
 
 export interface EpubBook extends EpubMeta {
@@ -116,7 +118,8 @@ async function readPackage(buf: ArrayBuffer): Promise<Package> {
     .map((r) => items.get(r.getAttribute('idref') ?? ''))
     .filter((i): i is Item => !!i && /html|xml/.test(i.type));
   const text = (name: string) => byName(pkg, name)[0]?.textContent?.replace(/\s+/g, ' ').trim() || undefined;
-  const lang = (text('language') ?? 'en').slice(0, 2).toLowerCase();
+  const full = (text('language') ?? 'en').toLowerCase();
+  const lang = full.slice(0, 2);
   const all = [...items.values()];
   const images = all.filter((i) => i.type.startsWith('image/'));
   const metaCover = byName(pkg, 'meta')
@@ -137,6 +140,11 @@ async function readPackage(buf: ArrayBuffer): Promise<Package> {
     author: text('creator'),
     lang: /^[a-z]{2}$/.test(lang) ? lang : 'en',
     cover: cover || undefined,
+    // a right-to-left script, by language (page-progression-direction alone also means Japanese
+    // and Chinese set vertically, which still read left to right here)
+    rtl:
+      /^(ar|he|iw|fa|ur|yi|ps|sd|ug|dv|ckb)\b/.test(full) ||
+      (spineEl?.getAttribute('page-progression-direction') === 'rtl' && !/^(ja|zh|ko)\b/.test(full)),
   };
 }
 
@@ -173,6 +181,8 @@ interface ClassStyle {
   size?: number;
   /** a block that sets its lines apart (verse) */
   pre?: boolean;
+  /** 2.7.5.2: a list's marks (list-style-type: none, decimal, lower-alpha, …) */
+  list?: string;
 }
 type Styles = Map<string, ClassStyle>;
 
@@ -187,8 +197,10 @@ function readCss(css: string, into: Styles) {
     if (/font-weight\s*:\s*(bold|[6-9]00)/.test(body)) st.b = true;
     if (/display\s*:\s*none/.test(body)) st.hide = true;
     if (/white-space\s*:\s*pre/.test(body)) st.pre = true;
-    const fs = /font-size\s*:\s*([\d.]+)\s*(em|rem|%)/.exec(body);
-    if (fs) st.size = fs[2] === '%' ? +fs[1] / 100 : +fs[1];
+    const size = fontSize(body);
+    if (size) st.size = size;
+    const ls = /list-style(?:-type)?\s*:\s*([a-z-]+)/.exec(body);
+    if (ls) st.list = ls[1];
     if (!Object.keys(st).length) continue;
     for (const sel of m[1].split(',')) {
       // only plain class selectors (p.center, .center, div.x .center's last class)
@@ -198,11 +210,89 @@ function readCss(css: string, into: Styles) {
           .split(/[\s>+~]+/)
           .pop() ?? '';
       if (/[:[]/.test(last)) continue;
-      const cls = last.split('.').slice(1);
+      const [tag, ...cls] = last.split('.');
       for (const c of cls) into.set(c, { ...into.get(c), ...st });
+      // 2.7.5.2: a list's marks set for the tag alone (ol { list-style-type: none }); `ol > li` or
+      // `nav ol` depend on where the list is, so they aren't kept…
+      if (!cls.length && st.list && /^(ol|ul|li)$/i.test(tag)) {
+        const k = `<${tag.toLowerCase()}>`;
+        if (sel.trim().toLowerCase() === tag.toLowerCase()) into.set(k, { ...into.get(k), list: st.list });
+        // …but one that brings marks back there (li { none } then ul > li { disc }) undoes the tag's
+        else if (st.list !== 'none') into.delete(k);
+      }
     }
   }
 }
+
+/** 2.7.5.2: a font size relative to the body: em, rem, %, px and pt (of 16 px), and the keywords. */
+function fontSize(body: string): number | undefined {
+  const m = /font-size\s*:\s*(?:([\d.]+)\s*(em|rem|%|px|pt)|(xx-large|x-large|large|xxx-large))/.exec(body);
+  if (!m) return undefined;
+  if (m[3]) return { large: 1.2, 'x-large': 1.5, 'xx-large': 2, 'xxx-large': 3 }[m[3]];
+  const v = +m[1];
+  if (!Number.isFinite(v) || v <= 0) return undefined;
+  return m[2] === '%' ? v / 100 : m[2] === 'px' ? v / 16 : m[2] === 'pt' ? v / 12 : v;
+}
+
+const ROMAN: Array<[number, string]> = [
+  [1000, 'm'],
+  [900, 'cm'],
+  [500, 'd'],
+  [400, 'cd'],
+  [100, 'c'],
+  [90, 'xc'],
+  [50, 'l'],
+  [40, 'xl'],
+  [10, 'x'],
+  [9, 'ix'],
+  [5, 'v'],
+  [4, 'iv'],
+  [1, 'i'],
+];
+/** 2.7.5.2: a list item's mark in its list's style ('' for none). */
+export function listMark(style: string, n: number): string {
+  const roman = (k: number) => {
+    let out = '';
+    for (const [v, r] of ROMAN)
+      while (k >= v) {
+        out += r;
+        k -= v;
+      }
+    return out;
+  };
+  const alpha = (k: number) => {
+    let out = '';
+    for (; k > 0; k = Math.floor((k - 1) / 26)) out = String.fromCharCode(97 + ((k - 1) % 26)) + out;
+    return out;
+  };
+  switch (style) {
+    case 'none':
+      return '';
+    case 'disc':
+    case 'circle':
+    case 'square':
+      return '\u2022 ';
+    case 'lower-alpha':
+    case 'lower-latin':
+      return `${alpha(n)}. `;
+    case 'upper-alpha':
+    case 'upper-latin':
+      return `${alpha(n).toUpperCase()}. `;
+    case 'lower-roman':
+      return `${roman(n)}. `;
+    case 'upper-roman':
+      return `${roman(n).toUpperCase()}. `;
+    default:
+      return `${n}. `;
+  }
+}
+const TYPE_ATTR: Record<string, string> = {
+  a: 'lower-alpha',
+  A: 'upper-alpha',
+  i: 'lower-roman',
+  I: 'upper-roman',
+  '1': 'decimal',
+};
 
 // ---------------------------------------------------------------- documents into blocks
 
@@ -222,7 +312,23 @@ interface Draft {
   ids: string[];
 }
 
-const SKIP = new Set(['script', 'style', 'head', 'title', 'noscript', 'template', 'math', 'object', 'iframe', 'video', 'audio']);
+const SKIP = new Set([
+  'script',
+  'style',
+  'head',
+  'title',
+  'noscript',
+  'template',
+  'math',
+  'object',
+  'iframe',
+  'video',
+  'audio',
+  // 2.7.5.2: a canvas's fallback is "your reading system does not support canvas"; an epub:switch's
+  // cases are markup Owl can't show (its default is read)
+  'canvas',
+  'case',
+]);
 const BLOCK = new Set([
   'p',
   'div',
@@ -264,6 +370,8 @@ const BLOCK = new Set([
 ]);
 const NOTE = /\b(footnote|endnote|rearnote|note)\b/;
 
+const listStyleAttr = (style: string) => /list-style(?:-type)?\s*:\s*([a-z-]+)/.exec(style)?.[1];
+
 const epubType = (e: Element) => e.getAttributeNS(EPUB_NS, 'type') ?? e.getAttribute('epub:type') ?? e.getAttribute('role') ?? '';
 
 /** One spine document's blocks, with the ids that start each (for the contents' links). */
@@ -275,6 +383,8 @@ function readDoc(doc: Document, path: string, styles: Styles): { drafts: Draft[]
   let ids: string[] = [];
   /** a <br> (or a line of verse) just ended a block: the next one runs on under it */
   let brk = false;
+  /** 2.7.5.2: a list item's mark, set before its first words (an <li> often holds a <p>) */
+  let mark = '';
   const flush = () => {
     if (!open) return;
     const k = open;
@@ -309,6 +419,11 @@ function readDoc(doc: Document, path: string, styles: Styles): { drafts: Draft[]
     if (!open) {
       open = { ...k, center: k.center ?? st.center, line: brk };
       brk = false;
+      if (mark) {
+        runs.push({ t: mark });
+        open.center = false;
+        mark = '';
+      }
     }
     runs.push({ t, ...(st.i && { i: 1 }), ...(st.b && { b: 1 }), ...(st.sup && { sup: 1 }) } as Run);
   };
@@ -321,12 +436,7 @@ function readDoc(doc: Document, path: string, styles: Styles): { drafts: Draft[]
     ids = [];
   };
 
-  const walk = (
-    node: Node,
-    st: Style,
-    k: { k: Kind; center?: boolean; tag?: number },
-    list?: { n: number; ordered: boolean },
-  ) => {
+  const walk = (node: Node, st: Style, k: { k: Kind; center?: boolean; tag?: number }, list?: { n: number; style: string }) => {
     if (node.nodeType === 3) {
       const t = (node as Text).data;
       if (st.pre && t.includes('\n')) {
@@ -346,7 +456,8 @@ function readDoc(doc: Document, path: string, styles: Styles): { drafts: Draft[]
     }
     if (node.nodeType !== 1) return;
     const e = node as Element;
-    const tag = e.localName.toLowerCase();
+    // an HTML-parsed document keeps the prefix in the name (epub:switch)
+    const tag = e.localName.toLowerCase().replace(/^epub:/, '');
     if (SKIP.has(tag)) return;
     const type = epubType(e);
     // a print edition's page number marker, or something hidden: not part of the text
@@ -367,6 +478,9 @@ function readDoc(doc: Document, path: string, styles: Styles): { drafts: Draft[]
       if (Number.isFinite(h) && h > 0 && h < 24 && tag === 'img') return;
       return pic(src);
     }
+    if (tag === 'tspan' && open && !/\s$/.test(runs[runs.length - 1]?.t ?? ' '))
+      // 2.7.5.2: SVG text sets each line as a tspan with no space between them
+      add(' ', st, k);
     if (tag === 'br') {
       flush();
       brk = true;
@@ -419,11 +533,25 @@ function readDoc(doc: Document, path: string, styles: Styles): { drafts: Draft[]
       kk = { k: 'h', tag: cs.size >= 1.6 ? 1 : cs.size >= 1.4 ? 2 : 3, center: centred || undefined };
     else if (k.center && !centred && tag !== 'body') kk = { k: 'p', center: true };
     if (tag === 'li') {
-      const mark = list?.ordered ? `${(list.n += 1)}. ` : '\u2022 ';
-      add(mark, {}, kk);
-      if (open) open.center = false;
+      // 2.7.5.2: no mark where the book has none (a contents list), numbering from `start`/`value`
+      const value = parseInt(e.getAttribute('value') ?? '', 10);
+      if (list) list.n = Number.isFinite(value) ? value : list.n + 1;
+      const own = cs.list ?? styles.get('<li>')?.list ?? listStyleAttr(style);
+      mark = listMark(own ?? list?.style ?? 'disc', list?.n ?? 1);
     }
-    const sub = tag === 'ol' || tag === 'ul' ? { n: 0, ordered: tag === 'ol' } : list;
+    let sub = list;
+    if (tag === 'ol' || tag === 'ul') {
+      const start = parseInt(e.getAttribute('start') ?? '', 10);
+      const typed = TYPE_ATTR[e.getAttribute('type') ?? ''];
+      const inNav = !!e.closest?.('nav') || /\b(toc|landmarks|page-list)\b/.test(type);
+      const ls =
+        listStyleAttr(style) ??
+        cs.list ??
+        styles.get(`<${tag}>`)?.list ??
+        // EPUB 3: a nav's lists have no marks by default
+        (inNav ? 'none' : (typed ?? (tag === 'ol' ? 'decimal' : 'disc')));
+      sub = { n: Number.isFinite(start) ? start - 1 : 0, style: ls };
+    }
     const cells = tag === 'tr' ? [...e.children].filter((c) => /^t[dh]$/.test(c.localName)) : null;
     if (cells) {
       // a table row: one line, cells set apart
@@ -434,6 +562,7 @@ function readDoc(doc: Document, path: string, styles: Styles): { drafts: Draft[]
     } else for (const c of e.childNodes) walk(c, next, kk, sub);
     flush();
     brk = false;
+    if (tag === 'li') mark = '';
   };
   const body = doc.body ?? byName(doc, 'body')[0] ?? doc.documentElement;
   if (body) walk(body, {}, { k: 'p' });
@@ -453,6 +582,7 @@ export async function openEpub(buf: ArrayBuffer): Promise<EpubBook> {
   }
   // every spine document's blocks; pages cut between blocks
   const docs: Array<{ path: string; drafts: Draft[] }> = [];
+  let rtlDocs = 0;
   for (const it of p.spine) {
     const s = await p.zip.text(it.href);
     if (!s) continue;
@@ -461,6 +591,7 @@ export async function openEpub(buf: ArrayBuffer): Promise<EpubBook> {
     const own = byName(doc, 'style');
     const st = own.length ? new Map(styles) : styles;
     for (const e of own) readCss(e.textContent ?? '', st);
+    if ((doc.body ?? doc.documentElement)?.closest('[dir]')?.getAttribute('dir') === 'rtl') rtlDocs += 1;
     docs.push({ path: it.href, ...readDoc(doc, it.href, st) });
   }
   // heading tags as Spread's three levels: the book's biggest heading is a chapter's title
@@ -554,6 +685,7 @@ export async function openEpub(buf: ArrayBuffer): Promise<EpubBook> {
     author: p.author,
     lang: p.lang,
     cover: p.cover,
+    rtl: p.rtl || rtlDocs > docs.length / 2,
     flows,
     outline,
     starts,

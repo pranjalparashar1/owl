@@ -1851,14 +1851,28 @@ const SpreadReader = memo(
         const [l, t, r, b] = [x - g.left - HOLE, y - g.top - HOLE, x - g.left + HOLE, y - g.top + HOLE];
         // the page, then the hole inside it (evenodd leaves the hole out)
         pinchBox.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l}px ${t}px, ${r}px ${t}px, ${r}px ${b}px, ${l}px ${b}px, ${l}px ${t}px)`;
+        if (hasSelection()) return; // 2.7.5.5: a finger on a selection's handle drags it over the words
         phx.disabled = false;
         phxBase = phxOn = phx.checked;
         pinchBox.dataset.armed = '';
+        // 2.7.5.5: a finger held still is a press to select, not a pinch's first finger
+        window.clearTimeout(stillTimer);
+        stillTimer = window.setTimeout(() => {
+          if (pts.size === 1 && !pinch && start && Math.hypot(finger.x - start.x, finger.y - start.y) < 10) disarmPinchHx();
+        }, STILL_MS);
       };
+      // 2.7.5.5 (pranjal: dragging a selection over "San Francisco" stopped at "San Francis"). The hole
+      // only cleared the press's spot: the finger then slid on, still down, past the hole's edge onto
+      // the switch, and the selection could grow no further. Once words are selected, or the finger
+      // has rested STILL_MS, the switch goes away until every finger is up.
+      const STILL_MS = 300;
+      let stillTimer = 0;
+      const selected = () => hasSelection() && disarmPinchHx();
       quietPinchHx = () => {
         if (phx && pinchBox && 'armed' in pinchBox.dataset) phx.disabled = true;
       };
       const disarmPinchHx = () => {
+        window.clearTimeout(stillTimer);
         if (!pinchBox || !('armed' in pinchBox.dataset)) return;
         delete pinchBox.dataset.armed;
         pinchBox.style.clipPath = '';
@@ -1893,6 +1907,7 @@ const SpreadReader = memo(
       window.addEventListener('touchcancel', gripUp, { passive: true });
       document.addEventListener('selectstart', noSelect);
       grip?.addEventListener('contextmenu', noMenu);
+      document.addEventListener('selectionchange', selected);
       return () => {
         cancelHold();
         sh = null;
@@ -1909,6 +1924,7 @@ const SpreadReader = memo(
         window.removeEventListener('touchend', gripUp);
         window.removeEventListener('touchcancel', gripUp);
         document.removeEventListener('selectstart', noSelect);
+        document.removeEventListener('selectionchange', selected);
         grip?.removeEventListener('contextmenu', noMenu);
         el.removeEventListener('contextmenu', noCaughtMenu);
         dropCatch();

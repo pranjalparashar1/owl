@@ -535,7 +535,11 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     (`HOLE` 64 px each way, a `polygon(evenodd, …)` clip on `.sp-pinch-hx`) around the first
     finger; the second finger of a pinch lands further off and still finds it. Chromium can't
     long-press-select from a touch, so the test checks what is under each finger
-    (`lookup-2.7.5.4.spec.ts`); only the iPhone shows the selection coming back.
+    (`lookup-2.7.5.5.spec.ts`); only the iPhone shows the selection coming back. 2.7.5.5 (pranjal:
+    dragging the selection over "San Francisco" stopped at "San Francis"): a long press keeps its
+    finger down and slides on to grow the selection, so the hole wasn't enough; the finger left it
+    and met the switch. The switch now goes once words are selected (`selectionchange`) or the
+    finger has rested `STILL_MS` (300 ms), and a touch with a selection up (a handle) never arms it.
 
 ## 1. Scrolling, paging and zoom stutters
 

@@ -38,6 +38,7 @@ the files you expect to touch, and the branch you work on.
 | Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
 | ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
 | Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
+| Bond   | Gallery pinch: smoothness and haptic (2.7.4)                                               | `SpreadReader.tsx`, `Gallery.tsx`, `index.css` | `claude/project-thread-36ypg0` | 2026-12-06 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -126,6 +127,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.1    | Bourne | Gallery on the GPU: the page flies into its frame and out (`flight.ts`)        | live     |
 | 2.7.2    | Bourne | Gallery pages there as it opens: drawn during the pinch, kept (`wall.ts`)      | live     |
 | 2.7.3    | Bourne | Gallery pinch ticks as letting go will open it (`.sp-pinch-hx`)                | live     |
+| 2.7.4    | Bond   | Gallery pinch: wall hung at rest, tick relative to the switch, no stray tick   | reserved |
 
 ## Messages
 

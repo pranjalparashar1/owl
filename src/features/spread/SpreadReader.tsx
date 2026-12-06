@@ -500,6 +500,8 @@ const SpreadReader = memo(
       const flow = document.createElement('div');
       flow.className = 'sp-flow';
       flow.lang = lang;
+      // 2.7.5.2: an Arabic or Hebrew EPUB's lines run right to left (its columns, and turns, don't)
+      if (epubRef.current?.rtl) flow.dataset.dir = 'rtl';
       Object.assign(flow.style, {
         top: `${g.top}px`,
         left: `${g.left}px`,

@@ -19,7 +19,9 @@ interface Props {
   onSettings: (patch: Partial<Settings>) => void;
 }
 
-const ACCEPT = '.pdf,application/pdf,.epub,application/epub+zip';
+/** 2.7.5.2 (pranjal): Import asks PDF or EPUB, so the Files picker (and its search) shows only that kind */
+const ACCEPT = { pdf: '.pdf,application/pdf', epub: '.epub,application/epub+zip' } as const;
+type Kind = keyof typeof ACCEPT;
 const PALETTE = ['#7c2d12', '#1e3a5f', '#14532d', '#4c1d95', '#713f12', '#134e4a', '#831843', '#3f3f46'];
 
 function hash(s: string) {
@@ -310,7 +312,9 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BookRecord | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<Record<Kind, HTMLInputElement | null>>({ pdf: null, epub: null });
+  /** which Import button's menu is open (the header's, or the empty shelf's) */
+  const [importMenu, setImportMenu] = useState<'top' | 'empty' | null>(null);
   // 2.1.2: 7 taps on the version label turn on developer mode; the only hint is at 3 to go
   const taps = useRef({ n: 0, t: 0 });
   const [devHint, setDevHint] = useState<string | null>(null);
@@ -357,7 +361,7 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
     }
     setBusy(null);
     if (errors.length) setError(errors.join(' '));
-    if (inputRef.current) inputRef.current.value = '';
+    for (const el of Object.values(inputRef.current)) if (el) el.value = '';
   }
 
   async function confirmDelete() {
@@ -372,18 +376,66 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
     refresh();
   }
 
-  const importButton = (
-    <label
-      data-part="Import button"
-      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-cta px-4 text-[14px] leading-none font-semibold text-cta-fg active:opacity-80"
-    >
-      <PlusIcon size={16} strokeWidth={2.7} /> Import
-      <input ref={inputRef} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} />
-    </label>
+  // each kind's own file input, outside the menu so it outlives it while the picker is up
+  const inputs = (Object.keys(ACCEPT) as Kind[]).map((k) => (
+    <input
+      key={k}
+      data-part="Import menu"
+      id={`import-${k}`}
+      ref={(el) => {
+        inputRef.current[k] = el;
+      }}
+      type="file"
+      accept={ACCEPT[k]}
+      multiple
+      className="sr-only"
+      tabIndex={-1}
+      onChange={(e) => onFiles(e.target.files)}
+    />
+  ));
+  const importButton = (at: 'top' | 'empty') => (
+    <div className="relative">
+      <button
+        data-part="Import button"
+        aria-haspopup="menu"
+        aria-expanded={importMenu === at}
+        onClick={() => setImportMenu(importMenu === at ? null : at)}
+        className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-cta px-4 text-[14px] leading-none font-semibold text-cta-fg active:opacity-80"
+      >
+        <PlusIcon size={16} strokeWidth={2.7} /> Import
+      </button>
+      {importMenu === at && (
+        <>
+          <div data-part="Scrim" className="fixed inset-0 z-30" onClick={() => setImportMenu(null)} />
+          <div
+            role="menu"
+            aria-label="Import"
+            className={`chapter-menu absolute top-full z-40 mt-2 w-36 overflow-hidden rounded-sheet bg-surface py-1.5 text-left text-fg shadow-[var(--shadow-float)] ring-1 ring-line ${
+              at === 'top' ? 'right-0 origin-top-right' : 'left-1/2 -translate-x-1/2'
+            }`}
+          >
+            {(Object.keys(ACCEPT) as Kind[]).map((k) => (
+              <label
+                key={k}
+                data-part="Import menu"
+                role="menuitem"
+                htmlFor={`import-${k}`}
+                // the label opens its input's picker; the menu closes once the tap is done
+                onClick={() => window.setTimeout(() => setImportMenu(null), 0)}
+                className="flex w-full cursor-pointer items-center px-4 py-2.5 text-[15px] font-medium active:bg-fill"
+              >
+                {k.toUpperCase()}
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 
   return (
     <div className="h-dvh-safe no-scrollbar overflow-y-auto bg-bg">
+      {inputs}
       {/* Fixed, opaque, no backdrop-filter, and its buttons sit below the band iOS 26 blurs
           under the status bar (see .library-header). */}
       <header ref={headerRef} className="library-header fixed inset-x-0 top-0 z-20 border-b border-line bg-chrome">
@@ -405,7 +457,7 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
                 style={{ transform: settingsOpen ? 'rotate(60deg)' : 'none', transition: 'transform 500ms var(--spring)' }}
               />
             </button>
-            {importButton}
+            {importButton('top')}
           </div>
         </div>
       </header>
@@ -432,7 +484,7 @@ export default function LibraryView({ onOpen, settings, onSettings }: Props) {
               <OwlMark size={72} />
             </div>
             <h2 className="font-serif text-[22px] font-semibold">Your shelf is empty</h2>
-            <div className="mt-6">{importButton}</div>
+            <div className="mt-6 flex justify-center">{importButton('empty')}</div>
           </div>
         )}
 

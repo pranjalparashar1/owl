@@ -25,10 +25,15 @@ test('imports a PDF, reopens it and remembers the page', { tag: '@smoke' }, asyn
 
 test('rejects files that are not PDFs or EPUBs', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('input[type=file]').first()).toHaveAttribute(
-    'accept',
-    '.pdf,application/pdf,.epub,application/epub+zip',
-  );
+  // 2.7.5.2: Import asks PDF or EPUB; each opens a picker for that kind only
+  await page.locator('[data-part="Import button"]').first().click();
+  await expect(page.getByRole('menuitem')).toHaveText(['PDF', 'EPUB']);
+  await expect(page.locator('#import-pdf')).toHaveAttribute('accept', '.pdf,application/pdf');
+  await expect(page.locator('#import-epub')).toHaveAttribute('accept', '.epub,application/epub+zip');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name: 'EPUB' }).click();
+  expect((await chooser).isMultiple()).toBe(true);
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await page
     .locator('input[type=file]')
     .first()

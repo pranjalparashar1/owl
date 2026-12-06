@@ -9,6 +9,7 @@ export const isEpubFile = (file: File) => file.name.toLowerCase().endsWith('.epu
 
 const titleFromFilename = (name: string) =>
   name
+    .replace(/\.zip$/i, '')
     .replace(/\.(pdf|epub)$/i, '')
     .replace(/[_]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -62,11 +63,32 @@ async function epubMeta(data: ArrayBuffer) {
   return { title: m.title, author: m.author, coverDataUrl };
 }
 
+/**
+ * 2.7.5.2: what the file is, by its first bytes, then its name. A phone often hands over a book
+ * with the wrong name or none: "Book.epub.zip" (an EPUB folder zipped on the way), a download saved
+ * without its extension, a type of application/octet-stream.
+ */
+function kindOf(file: File, data: ArrayBuffer): 'pdf' | 'epub' | null {
+  const head = new Uint8Array(data, 0, Math.min(data.byteLength, 1024));
+  const ascii = String.fromCharCode(...head);
+  if (ascii.includes('%PDF-')) return 'pdf';
+  if (head[0] === 0x50 && head[1] === 0x4b) {
+    // a ZIP: an EPUB says so in its first entry (mimetype), or holds a container or package
+    if (ascii.includes('application/epub+zip')) return 'epub';
+    const tail = new TextDecoder('latin1').decode(new Uint8Array(data, Math.max(0, data.byteLength - 262144)));
+    if (/META-INF\/container\.xml|\.opf/i.test(tail) || isEpubFile(file)) return 'epub';
+    return null;
+  }
+  if (isPdfFile(file)) return 'pdf';
+  return null;
+}
+
 export async function importBook(file: File): Promise<BookRecord> {
-  const epub = isEpubFile(file);
-  if (!epub && !isPdfFile(file)) throw new Error(`"${file.name}" isn't a PDF or EPUB.`);
   requestPersistentStorage();
   const data = await file.arrayBuffer();
+  const kind = kindOf(file, data);
+  if (!kind) throw new Error(`"${file.name}" isn't a PDF or EPUB.`);
+  const epub = kind === 'epub';
   let meta: { title?: string; author?: string; coverDataUrl?: string } = {};
   try {
     meta = epub ? await epubMeta(data) : await pdfMeta(data);

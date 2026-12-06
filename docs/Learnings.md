@@ -509,6 +509,24 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     landing in the same instant still miss the switch. Test: `gallery-2.7.4.spec.ts`; feel and tick
     are iPhone-only.
 
+59. **An EPUB is opened by what it is, not by what it's called, and read as it was written** (2.7.5.2,
+    Bond, pranjal: EPUBs failed on several people's phones). Opening: a book is a PDF or EPUB by its
+    first bytes (`kindOf` in `importBook.ts`), so "Book.epub.zip", no extension or a wrong type still
+    import. `zip.ts` reads ZIP64 (Java and .NET zippers write it even for small books), falls back to
+    the local headers when the central directory is cut off, takes an EPUB folder zipped on the way
+    (Apple Books keeps EPUBs as folders; everything under "Book.epub/"), finds names stored
+    percent-encoded (a whole chapter went missing before), and inflates in script (`inflate.ts`)
+    where the browser has no `DecompressionStream('deflate-raw')` (iOS before 16.4). Text is decoded
+    in the encoding its prolog or `<meta charset>` names (`decodeText`; Windows-1252 read as UTF-8
+    was "caf�"). Reading: a list's marks follow its CSS and attributes (`list-style-type: none`,
+    a nav's lists, `start`, `value`, `type`, alpha and roman; `listMark`), an `<li><p>` keeps its
+    number on its line, a heading sized in px, pt or keywords counts, `<canvas>` fallbacks and
+    `epub:case` are skipped (the switch's default is read), SVG tspans get a space, and Arabic,
+    Hebrew, Persian and Urdu lines run right to left (`rtl`, `.sp-flow[data-dir='rtl'] > *`; the
+    columns and turns stay left to right). Import asks PDF or EPUB, so iOS's picker and its search
+    show only that kind. Corpus: IDPF's 23 epub3-samples parse the same or better. Tests:
+    `epub-2.7.5.2.spec.ts`, fixtures from `make-quirks-epub.py`.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

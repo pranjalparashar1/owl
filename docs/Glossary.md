@@ -13,6 +13,7 @@ at the end).
 | Library settings    | ⚙ in the library header; the settings panel: Reading, Theme, View, Storage             | "Settings" button, `settingsOpen` in `LibraryView`      |
 | Owl mark            | The owl logo                                                                           | `OwlMark` (`icons.tsx`)                                 |
 | Import button       | Adds a PDF or EPUB to the shelf (was Import PDF button until 2.5)                      | `importButton` in `LibraryView`                         |
+| Import menu         | PDF or EPUB under the Import button; each opens a picker for that kind (2.7.5.2)       | `importButton`, `#import-pdf`, `#import-epub`           |
 | Book card           | One book: cover, title, progress, ⋯ button (in Shelf the cover alone)                  | `BookCard`, `ShelfBook`, `BookRow` in `LibraryView`     |
 | Book options button | ⋯ under a book card; opens the delete dialog                                           | `onMenu` button in `BookCard`                           |
 | Delete dialog       | "Delete this book?" after ⋯ or a long press                                            | `ConfirmDelete` in `LibraryView`                        |

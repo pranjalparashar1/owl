@@ -59,18 +59,18 @@ const pinchClosed = async (page: Page) => {
   await cdp.detach();
 };
 
-test('the wall is a deep room, one flat colour', { tag: '@smoke' }, async ({ page }) => {
+test('the wall is one flat colour', { tag: '@smoke' }, async ({ page }) => {
   await openInSpread(page, path.join(FIX, 'lantern.epub'));
   await pinchClosed(page);
   const wall = page.locator(OPEN_WALL);
   await expect(wall).toBeVisible();
-  // Light's walnut wall, its words the warm white, and no gradient on it or its head
+  // 2.7.5.3: Light's plaster wall, its words Light's ink, and no gradient on it or its head
   const look = await wall.evaluate((el) => {
     const cs = getComputedStyle(el);
     const head = getComputedStyle(el.querySelector('.gallery-head')!);
     return { bg: cs.backgroundColor, image: cs.backgroundImage, headImage: head.backgroundImage, ink: cs.color };
   });
-  expect(look).toEqual({ bg: 'rgb(42, 32, 23)', image: 'none', headImage: 'none', ink: 'rgb(243, 237, 227)' });
+  expect(look).toEqual({ bg: 'rgb(235, 229, 220)', image: 'none', headImage: 'none', ink: 'rgb(28, 25, 23)' });
   await expect(wall.locator('.gallery-rail')).toHaveCount(0);
   // once the page has landed in its frame, Escape goes back
   await expect(wall.locator('.gallery-mini', { hasText: /\w{3,}/ }).first()).toBeVisible();

@@ -173,7 +173,7 @@
   --accent: #e39552; /* 2.1.3.1 (pranjal's pick): tawny, the eagle-owl's amber eye */
 }
 /* 2.7.5 (pranjal: the gallery's wall felt dated): the gallery is a deep room in every theme, a dark
-   tone of the theme's owl, so the pages hang on it like lit pictures (docs/Design.md). Its words
+   tone of the theme's owl, one flat colour (2.7.5.1, pranjal: no gradients), so the pages hang on it like lit pictures (docs/Design.md). Its words
    are the warm white of the dark themes, its accent the dark themes' owl eye (the Light and Sepia
    owl colours are too dark to read on it). */
 :root {
@@ -1618,20 +1618,13 @@ html.owl-scanning * {
    the page, so paper reads as hung on it in every theme. */
 .gallery {
   --wall: var(--gallery-wall);
-  /* 2.7.5: light falls on the wall from above, the owl colour in it (the head carries the same
-     light, so it never shows as a band) */
-  --wall-light: radial-gradient(
-    130vw 62vh at 50vw -14vh,
-    color-mix(in srgb, var(--gallery-accent) 16%, transparent),
-    transparent 78%
-  );
   position: fixed;
   inset: 0;
   z-index: 45;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  background: var(--wall-light), var(--wall);
+  background: var(--wall);
   color: var(--gallery-ink);
   outline: none;
   /* 2.7.1: one layer, faded (and, under two fingers, scaled) by the GPU */
@@ -1656,7 +1649,7 @@ html.owl-scanning * {
   gap: 8px;
   padding: calc(env(safe-area-inset-top) * 1.45 + 6px) max(12px, env(safe-area-inset-right)) 6px
     max(20px, env(safe-area-inset-left));
-  background: var(--wall-light), var(--wall);
+  background: var(--wall);
 }
 .gallery-x {
   background: color-mix(in srgb, var(--gallery-ink) 12%, transparent);
@@ -1783,127 +1776,6 @@ html.owl-scanning * {
    wall, so the page shrinks into the room it's about to hang in */
 .sp-view[data-pinch] {
   background: var(--gallery-wall);
-}
-/* 2.7.5 Chapter scrub (Gallery `Rail`): down the right edge under the head, shown while the wall
-   scrolls (`data-on`); out of reach otherwise, so it never takes a tap meant for a frame */
-.gallery-rail {
-  --knob: 36px;
-  position: absolute;
-  top: 100%;
-  right: 0;
-  width: 40px;
-  height: calc(100dvh - 100% - env(safe-area-inset-bottom) - 12px);
-  opacity: 0;
-  pointer-events: none;
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-  transition: opacity 0.3s var(--ease-ios);
-}
-.gallery-rail[data-on] {
-  opacity: 1;
-  pointer-events: auto;
-}
-.gallery-rail .hx {
-  touch-action: none;
-}
-.gallery-rail-line {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: max(9px, env(safe-area-inset-right));
-  width: 3px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--gallery-ink) 14%, transparent);
-}
-/* where a chapter starts */
-.gallery-rail-mark {
-  position: absolute;
-  left: -2px;
-  top: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--at));
-  width: 7px;
-  height: 2px;
-  margin-top: -1px;
-  border-radius: 1px;
-  background: color-mix(in srgb, var(--gallery-ink) 55%, transparent);
-}
-/* the thumb follows the wall's scroll on the compositor (Rail writes it where there's no timeline) */
-.gallery-rail-track {
-  position: absolute;
-  top: 0;
-  bottom: var(--knob);
-  right: max(6px, calc(env(safe-area-inset-right) - 3px));
-  width: 9px;
-  pointer-events: none;
-}
-@supports (animation-timeline: scroll()) {
-  .gallery-rail-track {
-    animation: gallery-rail-thumb linear both;
-    animation-timeline: scroll(nearest block);
-  }
-}
-@keyframes gallery-rail-thumb {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(100%);
-  }
-}
-.gallery-rail-knob {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 9px;
-  height: var(--knob);
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--gallery-ink) 70%, transparent);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
-  transition: background-color 0.18s var(--ease-ios);
-}
-.gallery-rail[data-held] .gallery-rail-knob {
-  background: var(--gallery-accent);
-}
-/* the chapter and page under the thumb, beside the finger (Rail moves it, one write a frame) */
-.gallery-card {
-  position: absolute;
-  top: 0;
-  right: calc(100% + 6px);
-  max-width: min(260px, calc(100vw - 80px));
-  margin-top: -26px;
-  padding: 7px 14px 8px;
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--fg);
-  box-shadow: var(--shadow-float);
-  outline: 1px solid var(--line);
-  pointer-events: none;
-  white-space: nowrap;
-  opacity: 0;
-  scale: 0.94;
-  transform-origin: 100% 50%;
-  transition:
-    opacity 0.16s var(--ease-ios),
-    scale 0.24s var(--ease-ios);
-}
-.gallery-rail[data-held] .gallery-card {
-  opacity: 1;
-  scale: 1;
-}
-.gallery-card-t {
-  font-family: var(--font-book);
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.gallery-card-n {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .sp-view[data-pinch] .sp-book {
   box-shadow: 0 12px 32px -6px rgb(0 0 0 / 0.35);

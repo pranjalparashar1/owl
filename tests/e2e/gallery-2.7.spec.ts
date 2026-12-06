@@ -3,6 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ATLAS, CHRONICLE } from './helpers';
 
+/** 2.7.4: a wall hung at rest (out of sight, not painted) is still in the page; this is the one in use */
+const OPEN_WALL = ".gallery:not([data-standby='rest'])";
+
 /** 2.7: Storage back, library views, and Spread's gallery (pinch the page closed). */
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
@@ -58,7 +61,7 @@ test('pinching the page closed hangs the book on a wall; a tap goes to that page
   // a small, slow pinch springs back
   await pinch(page, 240, 210, 20);
   await page.waitForTimeout(500);
-  await expect(page.locator('.gallery')).toHaveCount(0);
+  await expect(page.locator(OPEN_WALL)).toHaveCount(0);
   await expect(page.locator('.sp-view[data-pinch]')).toHaveCount(0);
   expect(await page.locator('.sp-book').evaluate((el) => el.style.transform)).toBe('');
 
@@ -76,7 +79,7 @@ test('pinching the page closed hangs the book on a wall; a tap goes to that page
 
   const target = Math.min(total, before.folio + 8);
   await gallery.locator(`.gallery-piece[data-page="${target}"]`).click();
-  await expect(page.locator('.gallery')).toHaveCount(0);
+  await expect(page.locator(OPEN_WALL)).toHaveCount(0);
   await expect.poll(async () => (await folio(page)).folio).toBeGreaterThanOrEqual(target);
   // a jump, like a riffle's: the back chip returns
   await page.getByRole('button', { name: `Back to page ${before.folio}` }).click();
@@ -89,7 +92,7 @@ test('pinching the page closed hangs the book on a wall; a tap goes to that page
     .getByRole('button', { name: `Back to page ${before.folio}` })
     .first()
     .click();
-  await expect(page.locator('.gallery')).toHaveCount(0);
+  await expect(page.locator(OPEN_WALL)).toHaveCount(0);
   expect((await folio(page)).folio).toBe(before.folio);
 });
 
@@ -101,7 +104,7 @@ test('an EPUB hangs its pages as text, under its chapters', async ({ page }) => 
   await expect(gallery.locator('.gallery-room-title').first()).toBeVisible();
   await expect(gallery.locator('.gallery-mini', { hasText: /\w{3,}/ }).first()).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.gallery')).toHaveCount(0);
+  await expect(page.locator(OPEN_WALL)).toHaveCount(0);
 });
 
 test('the library view is chosen in Settings and kept; Storage shows the books by size', async ({ page }) => {

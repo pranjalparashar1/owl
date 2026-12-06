@@ -44,6 +44,11 @@ export interface GalleryProps {
    * sight and out of reach, so the page can fly straight into its frame when the fingers let go.
    */
   shown: boolean;
+  /**
+   * 2.7.4: hung ahead, while the reader rests on a page (not painted at all), so a pinch finds the
+   * wall laid out and its pictures decoded: nothing is built while the fingers move.
+   */
+  rest?: boolean;
   /** pictures are drawn for the pages near the screen (watched once the page has landed) */
   live: boolean;
   /** 2.7.2: the pages the wall opens on: their pictures (or text) are wanted while it's hung */
@@ -76,11 +81,13 @@ type Room = { title: string | null; pages: number[] };
 // memo: Spread re-renders while it lays a picked page out under the wall; the wall needn't
 const Gallery = memo(
   forwardRef<GalleryHandle, GalleryProps>(function Gallery(props, ref) {
-    const { numPages, current, rooms: starts, aspect, thumb, blocks, shown, live, onReady, onPick, onCentre } = props;
+    const { numPages, current, rooms: starts, aspect, thumb, blocks, shown, rest, live, onReady, onPick, onCentre } = props;
     const rootRef = useRef<HTMLDivElement>(null);
     const [near, setNear] = useState<ReadonlySet<number>>(() => new Set());
-    // the pages it opens on, until the watch below has said which are near
-    const [warm, setWarm] = useState(props.warm);
+    // the pages it opens on, until the watch below has said which are near. 2.7.4: read from the
+    // props each render, as a wall hung at rest is re-aimed when a pinch begins on another page
+    const [nearKnown, setNearKnown] = useState(false);
+    const warm = nearKnown ? NONE : props.warm;
     useFocusTrap(rootRef, shown);
 
     const frameOf = (n: number) =>
@@ -157,7 +164,7 @@ const Gallery = memo(
               return next;
             });
             // 2.7.2: near takes over from the opening pages in the same render (theirs stay put)
-            setWarm(NONE);
+            setNearKnown(true);
             const x = root.clientWidth / 2;
             const y = root.clientHeight / 2;
             const mid = document.elementFromPoint(x, y)?.closest<HTMLElement>('.gallery-piece') ?? nearestPiece(root, x, y);
@@ -190,15 +197,15 @@ const Gallery = memo(
       return () => window.removeEventListener('resize', fit);
     }, [aspect]);
 
-    // ---- hung: the page you were on in the middle of the screen, where the page will land
+    // ---- hung: the page you were on in the middle of the screen, where the page will land.
+    // 2.7.4: again whenever a wall hung at rest is taken up by a pinch (or the page has changed)
     useLayoutEffect(() => {
       const root = rootRef.current;
       const piece = root?.querySelector<HTMLElement>(`.gallery-piece[data-page="${current}"]`);
       if (root && piece) root.scrollTop = Math.max(0, piece.offsetTop - (root.clientHeight - piece.offsetHeight) / 2);
       onReady();
-      // once, when hung
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [current, rest]);
 
     // Escape goes back to the page you were on
     useEffect(() => {
@@ -270,7 +277,7 @@ const Gallery = memo(
         role="dialog"
         aria-modal="true"
         aria-label={`Gallery, ${props.title}`}
-        data-standby={shown ? undefined : ''}
+        data-standby={shown ? undefined : rest ? 'rest' : ''}
         inert={!shown}
         aria-hidden={shown ? undefined : true}
         style={{ '--frame-aspect': aspect } as React.CSSProperties}

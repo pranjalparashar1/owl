@@ -703,6 +703,15 @@ const SpreadReader = memo(
     // ---- position
     /** 2.7: the book is drawn back under a pinch (scaled): its lines' rects can't be read (rule 39) */
     const pinched = useRef(false);
+    /** 2.7.4: two fingers are down in a pinch; main-thread picture work waits for them to lift */
+    const pinchHold = useRef<{ p: Promise<void>; free: () => void } | null>(null);
+    const pinchSlots = useRef(Promise.resolve());
+    const pinchSlot = () => {
+      if (!pinchHold.current) return Promise.resolve();
+      const turn = pinchSlots.current.then(() => new Promise<void>((r) => requestAnimationFrame(() => window.setTimeout(r, 0))));
+      pinchSlots.current = turn;
+      return turn;
+    };
     const reportLater = useRef<boolean | null>(null);
     const report = useCallback(
       (turned: boolean) => {
@@ -953,8 +962,12 @@ const SpreadReader = memo(
       aspect: number;
       shown: boolean;
       live: boolean;
+      /** 2.7.4: hung ahead while reading, not painted */
+      rest: boolean;
       warm: ReadonlySet<number>;
     } | null>(null);
+    const galleryNow = useRef(gallery);
+    galleryNow.current = gallery;
     const galleryRef = useRef<GalleryHandle>(null);
     /** the gallery is open, or a page is flying into or out of it: Spread takes no touches or keys */
     const galleryOn = useRef(false);
@@ -979,13 +992,28 @@ const SpreadReader = memo(
       const f = flowsDone.current.get(posRef.current?.page ?? 1);
       return f?.width && f?.height && !epubRef.current ? f.width / f.height : 2 / 3;
     };
-    /** The wall hung out of sight, under a pinch that may yet open it. */
-    const hangGallery = () => {
+    /**
+     * The wall hung out of sight, under a pinch that may yet open it. 2.7.4 (pranjal: the pinch
+     * still wasn't smooth): building 600 frames and laying them out mid-pinch held the main
+     * thread, which drives every step of the pinch, so the page froze and jumped. The wall is now
+     * hung `atRest` (after the reader has rested on a page and its pictures are drawn), and a pinch
+     * only re-aims it at the page on show.
+     */
+    const hangGallery = (atRest = false) => {
+      const aspect = wallAspect();
+      const at = folioNow();
+      if (atRest) {
+        const g = galleryNow.current;
+        if (g && (!g.rest || (g.current === at && g.aspect === aspect))) return;
+        const warm = openingPages(at, numPages, aspect, window.innerWidth, window.innerHeight);
+        const next = { current: at, aspect, shown: false, live: false, rest: true, warm: new Set(warm) };
+        startTransition(() => setGallery(next));
+        return;
+      }
       let resolve!: () => void;
       const done = new Promise<void>((r) => (resolve = r));
       hung.current = { done, resolve };
-      const aspect = wallAspect();
-      galleryAt.current = folioNow();
+      galleryAt.current = at;
       // 2.7.2: the pages the wall opens on are drawn from now, while the fingers close and the page
       // flies (in the worker, nearest first: rule 1 holds pdf.js on the main thread only), so they're
       // in their frames when the wall comes up; kept ones come straight from storage
@@ -997,7 +1025,7 @@ const SpreadReader = memo(
       warming.current?.abort();
       const ac = (warming.current = new AbortController());
       if (!epubRef.current) for (const n of warm) void previewUrl(n, ac.signal);
-      const next = { current: galleryAt.current, aspect, shown: false, live: false, warm: new Set(warm) };
+      const next = { current: galleryAt.current, aspect, shown: false, live: false, rest: false, warm: new Set(warm) };
       // laid out in slices between the pinch's frames, never one long task
       startTransition(() => setGallery(next));
     };
@@ -1014,17 +1042,21 @@ const SpreadReader = memo(
     };
     const onRest = () => {
       restless();
-      if (epubRef.current || !pool || pool.broken) return;
       rest.current.timer = window.setTimeout(async () => {
         if (pinched.current || galleryOn.current) return;
         const ac = (rest.current.ac = new AbortController());
-        const store = keptForRef.current(themeRef.current);
-        await store.ready;
-        for (const n of openingPages(folioNow(), numPages, wallAspect(), window.innerWidth, window.innerHeight)) {
-          if (ac.signal.aborted) return;
-          if (store.blobs.has(n) || previews.current.has(n)) continue;
-          await previewUrl(n, ac.signal, REST_BIAS);
+        if (!epubRef.current && pool && !pool.broken) {
+          const store = keptForRef.current(themeRef.current);
+          await store.ready;
+          for (const n of openingPages(folioNow(), numPages, wallAspect(), window.innerWidth, window.innerHeight)) {
+            if (ac.signal.aborted) return;
+            if (store.blobs.has(n) || previews.current.has(n)) continue;
+            await previewUrl(n, ac.signal, REST_BIAS);
+          }
         }
+        // 2.7.4: then the wall itself, out of sight, with those pictures in their frames
+        if (ac.signal.aborted || pinched.current || galleryOn.current) return;
+        hangRef.current(true);
       }, REST_MS);
     };
     const restRef = useRef(onRest);
@@ -1039,9 +1071,10 @@ const SpreadReader = memo(
       },
       [pool],
     );
-    const dropGallery = () => {
+    /** `keep` (2.7.4): a pinch that sprang back leaves the wall hung, out of sight, for the next one */
+    const dropGallery = (keep = false) => {
       hung.current = null;
-      setGallery(null);
+      setGallery((x) => (keep && x && !x.live ? { ...x, shown: false, rest: true } : null));
       warming.current?.abort();
       warming.current = null;
       // (refs only: leaveGallery holds the first render's dropGallery)
@@ -1434,6 +1467,8 @@ const SpreadReader = memo(
         open: boolean;
       } | null = null;
       let pinchRaf = 0;
+      /** 2.7.4: set with the pinch's switch below */
+      let quietPinchHx = () => {};
       const span = () => {
         const [a, b] = [...pts.values()];
         return Math.hypot(a.x - b.x, a.y - b.y);
@@ -1451,8 +1486,16 @@ const SpreadReader = memo(
         if (!epubRef.current) void keptForRef.current(themeRef.current).ready; // 2.7.2: the kept pictures, too
         const [a, b] = [...pts.values()];
         const r = view.getBoundingClientRect();
-        // a layer now, while nothing moves yet, so the first step has nothing to paint
+        // a layer now, while nothing moves yet, so the first step has nothing to paint. 2.7.4: the
+        // table, the page's shadow and the wall (re-aimed, or hung if no rest has hung it yet) too:
+        // at full size the page hides them all, so their paint lands before anything moves rather
+        // than on the first moving frame
         bookEl.style.willChange = 'transform';
+        liftBook(false);
+        hangRef.current();
+        let free!: () => void;
+        const held = new Promise<void>((r) => (free = r));
+        pinchHold.current = { p: held, free };
         pinch = {
           d0: Math.max(40, span()),
           ox: (a.x + b.x) / 2 - r.left,
@@ -1469,8 +1512,6 @@ const SpreadReader = memo(
         if (!pinch.on) {
           pinch.on = true;
           clearTextSelection();
-          liftBook(false);
-          hangRef.current();
         }
         bookMover.current?.step(scaledAbout(pinch.ox, pinch.oy, pinch.k), t);
       };
@@ -1499,21 +1540,30 @@ const SpreadReader = memo(
         pinch = null;
         cancelAnimationFrame(pinchRaf);
         pinchRaf = 0;
+        pinchHold.current?.free();
+        pinchHold.current = null;
+        const opens =
+          !!p && (p.open || p.k < PINCH_OPEN || (p.k < PINCH_FLICK && pinchSpeed(p, performance.now()) < PINCH_FLICK_V));
+        // 2.7.4: a pinch that won't open keeps its switch from ticking as the finger lifts
+        if (!opens) quietPinchHx();
         if (!p?.on || !bookEl) {
-          if (bookEl && !pinched.current) bookEl.style.willChange = '';
+          // two fingers that never closed: the table and the wall go as they came (the wall stays hung)
+          if (p && !galleryOn.current) {
+            dropGallery(true);
+            unpinchRef.current();
+          }
           return;
         }
         // the last step drawn is where the page is: one queued behind the lift is dropped above
         bookMover.current?.step(scaledAbout(p.ox, p.oy, p.k), performance.now());
-        const v = pinchSpeed(p, performance.now());
-        if (p.open || p.k < PINCH_OPEN || (p.k < PINCH_FLICK && v < PINCH_FLICK_V)) {
+        if (opens) {
           void flyInRef.current();
           return;
         }
         const back = bookMover.current?.to(HOME, prefersReducedMotion() ? 0 : 280);
         void back?.then(() => {
           if (galleryOn.current || pinch) return;
-          dropGallery();
+          dropGallery(true);
           unpinchRef.current();
         });
       };
@@ -1777,10 +1827,24 @@ const SpreadReader = memo(
       const pinchBox = pinchHxRef.current;
       const phx = pinchBox?.querySelector<HTMLInputElement>('.hx') ?? null;
       let phxOn = false;
+      // 2.7.4 (pranjal: the pinch's haptic doesn't fire). Three things WebKit does
+      // (`CheckboxSwitch.cpp`): it follows a finger on a switch only from 200 ms after it lands
+      // (`switchHeldDelay`), starting from the switch's `checked`; and when the finger lifts with
+      // the switch not back where it began, or before those 200 ms, it clicks it (checked flips,
+      // and a tick plays). 2.7.3 steered by `pinch.open` alone, as if the switch were always off:
+      // after one pinch that opened the gallery it was on, so later pinches ticked at random or
+      // not at all. Now the side is taken from `checked` (`phxBase`), and a pinch that won't open
+      // disables the switch before its finger lifts, so only an opening pinch ticks: as it crosses
+      // the line once 200 ms have passed, or as the fingers let go if they were quicker.
+      let phxBase = false;
       const armPinchHx = () => {
         if (!pinchBox || !phx || propsRef.current.clipping || !secAt(screen.current)?.wrap) return;
-        phxOn = phx.checked;
+        phx.disabled = false;
+        phxBase = phxOn = phx.checked;
         pinchBox.dataset.armed = '';
+      };
+      quietPinchHx = () => {
+        if (phx && pinchBox && 'armed' in pinchBox.dataset) phx.disabled = true;
       };
       const disarmPinchHx = () => {
         if (!pinchBox || !('armed' in pinchBox.dataset)) return;
@@ -1790,7 +1854,7 @@ const SpreadReader = memo(
       const pinchHxMove = (e: TouchEvent) => {
         const t = e.targetTouches[0];
         if (!t || !pinchBox || !phx) return;
-        if (pinch) phxOn = pinch.open;
+        if (pinch) phxOn = phxBase !== pinch.open;
         const g = pinchBox.getBoundingClientRect();
         const left = t.clientX - g.left + (phxOn ? -FAR - HX_W : FAR);
         const top = t.clientY - g.top - HX_H / 2;
@@ -1820,6 +1884,8 @@ const SpreadReader = memo(
         cancelHold();
         sh = null;
         cancelAnimationFrame(pinchRaf);
+        pinchHold.current?.free();
+        pinchHold.current = null;
         if (pinched.current && !galleryOn.current) unpinchRef.current();
         grip?.removeEventListener('touchstart', gripDown);
         phx?.removeEventListener('touchmove', pinchHxMove);
@@ -1892,6 +1958,8 @@ const SpreadReader = memo(
       prepared.current.clear();
       for (const s of chain.current) if (s.wrap) void drawSec(s, theme);
     }, [theme, drawSec]);
+    // 2.7.4: a wall hung at rest holds the old theme's pictures
+    useEffect(() => setGallery((x) => (x?.rest ? null : x)), [theme]);
 
     // ---- page previews for the scrub card and (2.7) the gallery
     const previews = useRef(new Map<number, string>());
@@ -1961,6 +2029,9 @@ const SpreadReader = memo(
             let canvas: HTMLCanvasElement | null = null;
             if (handle) {
               const b = await handle.promise;
+              // 2.7.4: copying and JPEG-encoding a picture runs on the main thread, which drives a
+              // pinch's every step: under the fingers, one picture a frame, just after its step
+              await pinchSlot();
               if (b) canvas = bitmapCanvas(b);
             } else {
               const pg = await doc.getPage(n);
@@ -2170,6 +2241,7 @@ const SpreadReader = memo(
               thumb={isEpub ? undefined : galleryThumb}
               blocks={isEpub ? galleryBlocks : undefined}
               shown={gallery.shown}
+              rest={gallery.rest}
               live={gallery.live}
               warm={gallery.warm}
               onCentre={onGalleryCentre}

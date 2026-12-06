@@ -2,6 +2,9 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** 2.7.4: a wall hung at rest (out of sight, not painted) is still in the page; this is the one in use */
+const OPEN_WALL = ".gallery:not([data-standby='rest'])";
+
 /**
  * 2.7.1 (pranjal: the pinch into the gallery stuttered; use the phone's graphics engine). The page
  * moves by Web Animations only (no style transform is ever written), the wall is hung before the
@@ -97,7 +100,7 @@ test('the page flies into its frame and out of it on the GPU', async ({ page }) 
   const current = Number(await gallery.locator('.gallery-piece[aria-current]').getAttribute('data-page'));
   const target = current + 5;
   await gallery.locator(`.gallery-piece[data-page="${target}"]`).click();
-  await expect(page.locator('.gallery')).toHaveCount(0);
+  await expect(page.locator(OPEN_WALL)).toHaveCount(0);
   const s = await spy();
   expect(s.lifts).toHaveLength(2);
   expect(s.lifts[1].gallery).toBe(true);

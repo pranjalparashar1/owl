@@ -490,6 +490,24 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     again; that state latches (`pinch.open`, off only past `PINCH_FLICK`) so it never buzzes at the
     line, and letting go after the tick always opens. Two fingers landing in the same instant both
     miss the switch (no tick). Unverified on the iPhone.
+58. **A pinch is driven from the main thread, so nothing else may run there while it moves; and a
+    switch ticks only 200 ms into a touch** (2.7.4, Bond, pranjal: the pinch into the gallery still
+    stuttered and its haptic didn't fire). Each pinch step is a new Web Animation made in a pointer
+    handler: the GPU fills in between steps, but a busy main thread holds the page and then it jumps.
+    2.7.3 built the 600-frame wall, laid it out (`offsetTop` in its layout effect), forced a layout on
+    every finger move (the switch's steering) and JPEG-encoded pictures, all mid-pinch. The wall is now
+    hung while the reader rests on a page (`rest`, `visibility: hidden`, after the rest's pictures are
+    drawn) and a pinch only re-aims it; the table, shadow and wall are put up when two fingers land
+    (the full-size page hides them) instead of on the first moving frame; picture encoding under the
+    fingers is one per frame, after its step (`pinchSlot`). Haptic: WebKit (`CheckboxSwitch.cpp`)
+    follows a finger on a switch only from 200 ms after it lands (`switchHeldDelay`), starting from
+    the switch's `checked`, and clicks it (checked flips, a tick plays) when the finger lifts with it
+    not back where it began. 2.7.3 steered by `pinch.open` alone, so after one opening pinch the switch
+    was on and later pinches ticked at random or not at all. Now the side is relative to `checked`
+    (`phxBase`), and a pinch that won't open disables the switch before its finger lifts. An opening
+    pinch ticks as it crosses the line if 200 ms have passed, else as the fingers let go. Two fingers
+    landing in the same instant still miss the switch. Test: `gallery-2.7.4.spec.ts`; feel and tick
+    are iPhone-only.
 
 ## 1. Scrolling, paging and zoom stutters
 

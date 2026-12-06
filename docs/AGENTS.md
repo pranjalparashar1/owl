@@ -38,6 +38,7 @@ the files you expect to touch, and the branch you work on.
 | Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
 | ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
 | Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
+| Bond   | Look up frozen in Spread (lookup sheet over Spread, pinch switch)                          | `SpreadReader.tsx`, `LookupDrawer.tsx` | `claude/project-thread-hufnbb` | 2026-12-06 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -130,7 +131,8 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.5    | Bond   | Gallery: Chapter scrub (rail, card, a tick per chapter), deep owl-tone wall    | live     |
 | 2.7.5.1  | Bond   | Gallery wall one flat colour; Chapter scrub removed (pranjal)                  | live     |
 | 2.7.5.2  | Bond   | EPUB compatibility (ZIP64, zipped folders, encodings, lists, RTL); Import menu | live     |
-| 2.7.5.3  | Bond   | Gallery in each theme's own colours (Light, Sepia light; Dark, Black dark)     | PR       |
+| 2.7.5.3  | Bond   | Gallery in each theme's own colours (Light, Sepia light; Dark, Black dark)     | live     |
+| 2.7.5.4  | Bond   | Look up no longer frozen in Spread                                             | reserved |
 
 ## Messages
 

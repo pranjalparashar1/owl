@@ -332,7 +332,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
-| Bond   | Spread selection drag: pinch switch away on selection or a resting finger         | 2.7.5.5  | 2026-12-06 |
+| Bond   | Spread selection drag: pinch switch away on selection or a resting finger          | 2.7.5.5  | 2026-12-06 |
 | Bond   | Look up in Spread: pinch switch leaves the finger's spot (`armPinchHx`)            | 2.7.5.4  | 2026-12-06 |
 | Bond   | Gallery colours per theme (`--gallery-*` in `src/index.css`)                       | 2.7.5.3  | 2026-12-06 |
 | Bond   | EPUB opening and reading (`zip.ts`, `inflate.ts`, `epub.ts`), Import menu          | 2.7.5.2  | 2026-12-06 |

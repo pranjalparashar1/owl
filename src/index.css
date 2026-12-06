@@ -172,25 +172,29 @@
   --reader-ink: #f7f3ec;
   --accent: #e39552; /* 2.1.3.1 (pranjal's pick): tawny, the eagle-owl's amber eye */
 }
-/* 2.7.5 (pranjal: the gallery's wall felt dated): the gallery is a deep room in every theme, a dark
-   tone of the theme's owl, one flat colour (2.7.5.1, pranjal: no gradients), so the pages hang on it like lit pictures (docs/Design.md). Its words
-   are the warm white of the dark themes, its accent the dark themes' owl eye (the Light and Sepia
-   owl colours are too dark to read on it). */
+/* 2.7.5.3 (pranjal: every theme's gallery looked the same dark brown): the gallery is the theme's own
+   room, one flat colour (2.7.5.1: no gradients). Light and Sepia hang their pages on a wall a shade
+   under the paper; Dark on a warm grey a step above its pages; Black on black, the frames' hairline
+   showing the pages. Words and the current page's ring are the theme's own ink and owl colour. */
 :root {
-  --gallery-wall: #2a2017; /* walnut, from the barn owl's gold */
-  --gallery-ink: #f3ede3;
-  --gallery-accent: #e8b64a;
+  --gallery-wall: #ebe5dc; /* warm plaster, under Spread's #fefcf9 paper */
+  --gallery-ink: var(--fg);
+  --gallery-accent: var(--accent);
+  --gallery-ring: color-mix(in srgb, var(--reader-ink) 12%, transparent);
+  --gallery-shadow: rgb(60 42 24 / 0.16);
 }
 :root[data-theme='sepia'] {
-  --gallery-wall: #301b12; /* oxblood, from the tawny owl's rufous */
-  --gallery-accent: #e39552;
+  --gallery-wall: #e2d4b6; /* deeper parchment, under #f4ecd8 pages */
+  --gallery-shadow: rgb(70 45 20 / 0.2);
 }
 :root[data-theme='dark'] {
-  --gallery-wall: #231d16; /* a lit umber room around Dark's #121212 pages */
+  --gallery-wall: #222020; /* warm grey, a step above Dark's #121212 pages */
+  --gallery-shadow: rgb(0 0 0 / 0.55);
 }
 :root[data-theme='black'] {
-  --gallery-wall: #0d0906; /* all but black (OLED), warmed by the amber eye */
-  --gallery-accent: #e39552;
+  --gallery-wall: #000000; /* OLED black, like the rest of Black */
+  --gallery-ring: color-mix(in srgb, var(--reader-ink) 20%, transparent);
+  --gallery-shadow: rgb(0 0 0 / 0);
 }
 
 html,
@@ -1705,9 +1709,9 @@ html.owl-scanning * {
   background: var(--reader-bg);
   /* hung: a hairline edge and a soft shadow cast down the wall */
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--reader-ink) 12%, transparent),
-    0 2px 3px rgb(0 0 0 / 0.3),
-    0 14px 24px -10px rgb(0 0 0 / 0.6);
+    0 0 0 1px var(--gallery-ring),
+    0 1px 2px var(--gallery-shadow),
+    0 12px 22px -10px var(--gallery-shadow);
   transition: transform 0.18s var(--ease-ios);
 }
 .gallery-piece:active .gallery-frame {
@@ -1732,7 +1736,7 @@ html.owl-scanning * {
 .gallery-piece[aria-current] .gallery-frame {
   box-shadow:
     0 0 0 2px var(--gallery-accent),
-    0 14px 24px -10px rgb(0 0 0 / 0.6);
+    0 12px 22px -10px var(--gallery-shadow);
 }
 .gallery-plaque {
   font-family: var(--font-sans);
@@ -1785,5 +1789,5 @@ html.owl-scanning * {
   background: var(--gallery-wall);
 }
 .sp-view[data-pinch] .sp-book {
-  box-shadow: 0 12px 32px -6px rgb(0 0 0 / 0.35);
+  box-shadow: 0 12px 32px -6px var(--gallery-shadow);
 }

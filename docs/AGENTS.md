@@ -129,7 +129,8 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.4    | Bond   | Gallery pinch: wall hung at rest, tick relative to the switch, no stray tick   | live     |
 | 2.7.5    | Bond   | Gallery: Chapter scrub (rail, card, a tick per chapter), deep owl-tone wall    | live     |
 | 2.7.5.1  | Bond   | Gallery wall one flat colour; Chapter scrub removed (pranjal)                  | live     |
-| 2.7.5.2  | Bond   | EPUB compatibility (ZIP64, zipped folders, encodings, lists, RTL); Import menu | PR       |
+| 2.7.5.2  | Bond   | EPUB compatibility (ZIP64, zipped folders, encodings, lists, RTL); Import menu | live     |
+| 2.7.5.3  | Bond   | Gallery in each theme's own colours (Light, Sepia light; Dark, Black dark)     | PR       |
 
 ## Messages
 
@@ -320,6 +321,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Gallery colours per theme (`--gallery-*` in `src/index.css`)                       | 2.7.5.3  | 2026-12-06 |
 | Bond   | EPUB opening and reading (`zip.ts`, `inflate.ts`, `epub.ts`), Import menu          | 2.7.5.2  | 2026-12-06 |
 | Bond   | Gallery Chapter scrub (`Rail`), deep wall (`--gallery-wall`, `--gallery-accent`)   | 2.7.5    | 2026-12-06 |
 | Bond   | Gallery pinch: wall hung at rest, switch relative to `checked` (`phxBase`)         | 2.7.4    | 2026-12-06 |

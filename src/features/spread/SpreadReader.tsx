@@ -1625,7 +1625,7 @@ const SpreadReader = memo(
         if (grip && e.target instanceof Node && grip.contains(e.target) && !hasSelection()) {
           mode = 'hold';
           holdTimer = window.setTimeout(beginShuttle, HOLD_MS);
-        } else if (e.pointerType === 'touch') armPinchHx();
+        } else if (e.pointerType === 'touch') armPinchHx(e.clientX, e.clientY);
       };
       const move = (e: PointerEvent) => {
         if (!pts.has(e.pointerId)) return;
@@ -1839,8 +1839,18 @@ const SpreadReader = memo(
       // disables the switch before its finger lifts, so only an opening pinch ticks: as it crosses
       // the line once 200 ms have passed, or as the fingers let go if they were quicker.
       let phxBase = false;
-      const armPinchHx = () => {
+      // 2.7.5.4 (pranjal: "Lookup has been frozen in Spread"). Armed, the switch lay over the whole
+      // page, under the first finger too, and iOS's long press asks what is under that finger: a
+      // switch, not words, so nothing was selected and there was no Look up. The armed switch now
+      // has a hole where the first finger is (`HOLE` px each way), so a press there finds the words;
+      // a pinch's second finger lands further off than that and still gets the switch.
+      const HOLE = 64;
+      const armPinchHx = (x: number, y: number) => {
         if (!pinchBox || !phx || propsRef.current.clipping || !secAt(screen.current)?.wrap) return;
+        const g = pinchBox.getBoundingClientRect();
+        const [l, t, r, b] = [x - g.left - HOLE, y - g.top - HOLE, x - g.left + HOLE, y - g.top + HOLE];
+        // the page, then the hole inside it (evenodd leaves the hole out)
+        pinchBox.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l}px ${t}px, ${r}px ${t}px, ${r}px ${b}px, ${l}px ${b}px, ${l}px ${t}px)`;
         phx.disabled = false;
         phxBase = phxOn = phx.checked;
         pinchBox.dataset.armed = '';
@@ -1851,6 +1861,7 @@ const SpreadReader = memo(
       const disarmPinchHx = () => {
         if (!pinchBox || !('armed' in pinchBox.dataset)) return;
         delete pinchBox.dataset.armed;
+        pinchBox.style.clipPath = '';
         phx?.removeAttribute('style');
       };
       const pinchHxMove = (e: TouchEvent) => {

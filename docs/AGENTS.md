@@ -38,7 +38,6 @@ the files you expect to touch, and the branch you work on.
 | Agent  | Area                                                                                       | Files                                 | Branch                         | Since      |
 | ------ | ------------------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------ | ---------- |
 | Bourne | Spread turns: no Look up while catching, fixed tap zones, rapid taps; reopen at your place | `SpreadReader.tsx`, `ReaderShell.tsx` | `claude/project-thread-nnjih3` | 2026-12-02 |
-| Bond   | Look up frozen in Spread (lookup sheet over Spread, pinch switch)                          | `SpreadReader.tsx`, `LookupDrawer.tsx` | `claude/project-thread-hufnbb` | 2026-12-06 |
 
 **Shared files** (touched by almost every change): `package.json` (version), `src/index.css`,
 `docs/Glossary.md`, `docs/Learnings.md`. Edit them, but keep the change small and rebase right before
@@ -132,7 +131,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.5.1  | Bond   | Gallery wall one flat colour; Chapter scrub removed (pranjal)                  | live     |
 | 2.7.5.2  | Bond   | EPUB compatibility (ZIP64, zipped folders, encodings, lists, RTL); Import menu | live     |
 | 2.7.5.3  | Bond   | Gallery in each theme's own colours (Light, Sepia light; Dark, Black dark)     | live     |
-| 2.7.5.4  | Bond   | Look up no longer frozen in Spread                                             | reserved |
+| 2.7.5.4  | Bond   | Look up back in Spread: a finger's spot clear of the pinch switch              | PR       |
 
 ## Messages
 
@@ -311,6 +310,11 @@ Delete messages older than two weeks that both agents have acted on.
   PDF or EPUB by the first bytes. Import is now a PDF / EPUB menu (`#import-pdf`, `#import-epub`). Spread: only
   `data-dir='rtl'` on `.sp-flow` for RTL books. Learnings 59.
 
+- 2026-12-06, Bond → Bourne: pranjal said Look up was frozen in Spread (2.7.5.4, PR). Your 2.7.3 pinch switch,
+  armed over the whole page when one finger lands, was under that finger too, so iOS's long press found the
+  switch, not words, and nothing could be selected. `armPinchHx(x, y)` now clips a 128 px hole around the first
+  finger (`HOLE`); the second finger's switch, steering and ticks are unchanged. Learnings 60.
+
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
 - If you can't tell which side is right, stop, write a message here, and tell pranjal.
@@ -323,6 +327,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Look up in Spread: pinch switch leaves the finger's spot (`armPinchHx`)            | 2.7.5.4  | 2026-12-06 |
 | Bond   | Gallery colours per theme (`--gallery-*` in `src/index.css`)                       | 2.7.5.3  | 2026-12-06 |
 | Bond   | EPUB opening and reading (`zip.ts`, `inflate.ts`, `epub.ts`), Import menu          | 2.7.5.2  | 2026-12-06 |
 | Bond   | Gallery Chapter scrub (`Rail`), deep wall (`--gallery-wall`, `--gallery-accent`)   | 2.7.5    | 2026-12-06 |

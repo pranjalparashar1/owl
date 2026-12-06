@@ -527,6 +527,16 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     show only that kind. Corpus: IDPF's 23 epub3-samples parse the same or better. Tests:
     `epub-2.7.5.2.spec.ts`, fixtures from `make-quirks-epub.py`.
 
+60. **Nothing invisible may sit under a finger that could be pressing to select** (2.7.5.4, Bond,
+    pranjal: "Lookup has been frozen in Spread"). 2.7.3 armed the pinch's haptic switch over the
+    whole page as soon as one finger landed, so a second finger would land on it. That put it under
+    the first finger too, and iOS's long press asks what lies under the finger: an input, not words,
+    so nothing was selected and the Look up pill never came. The armed switch now has a hole
+    (`HOLE` 64 px each way, a `polygon(evenodd, …)` clip on `.sp-pinch-hx`) around the first
+    finger; the second finger of a pinch lands further off and still finds it. Chromium can't
+    long-press-select from a touch, so the test checks what is under each finger
+    (`lookup-2.7.5.4.spec.ts`); only the iPhone shows the selection coming back.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

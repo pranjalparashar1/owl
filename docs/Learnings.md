@@ -509,6 +509,16 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     landing in the same instant still miss the switch. Test: `gallery-2.7.4.spec.ts`; feel and tick
     are iPhone-only.
 
+59. **A scrubber measures when the finger lands and draws when it rests** (2.7.5, Bond, pranjal:
+    chapter scrub in the gallery). The rail's thumb follows the wall's scroll on the compositor
+    (`animation-timeline: scroll()`, Safari 26; script writes it one a frame where there's no
+    timeline). A drag measures the rooms once on touchstart (the wall is still), then only writes
+    `scrollTop` once a frame and reads the chapter and page from that table and `wallGrid`. Pictures
+    are held while the finger moves (`scrubbing`) and come in once it rests 140 ms or lets go
+    (`flushNear`). Each chapter passed ticks through the grip's steered switch; a drag's lift would
+    click the switch (a stray tick), so it's disabled for that lift, while a tap's click is the
+    jump's tick. Test: `gallery-2.7.5.spec.ts`; ticks and feel are iPhone-only.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

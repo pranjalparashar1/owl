@@ -6,7 +6,7 @@
  */
 const MIN_COL = 92;
 const COL_GAP = 18;
-const ROW_GAP = 20;
+export const ROW_GAP = 20;
 const UNDER = 7 + 14;
 /** the wall's side padding (index.css `.gallery-wall`, without a safe area) */
 const SIDE = 20;

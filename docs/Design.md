@@ -60,8 +60,7 @@ the theme's owl (Light walnut `#2a2017`, Sepia oxblood `#301b12`, Dark umber `#2
 `#0d0906`), one flat colour (2.7.5.1, pranjal: no gradients). Its words are `--gallery-ink`
 (`#f3ede3`, 60% plaques, 72% wall text) and what's selected is `--gallery-accent`, the dark themes'
 owl eye (`#e8b64a` on Light and Dark, `#e39552` on Sepia and Black), since Light's and Sepia's own
-accents are too dark to read on it. The pinch's table is the same wall. The Chapter scrub's card is
-chrome (`--surface`, `--fg`, `--muted`).
+accents are too dark to read on it. The pinch's table is the same wall.
 
 ## Controls
 

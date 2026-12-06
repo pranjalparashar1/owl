@@ -128,7 +128,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.3    | Bourne | Gallery pinch ticks as letting go will open it (`.sp-pinch-hx`)                | live     |
 | 2.7.4    | Bond   | Gallery pinch: wall hung at rest, tick relative to the switch, no stray tick   | live     |
 | 2.7.5    | Bond   | Gallery: Chapter scrub (rail, card, a tick per chapter), deep owl-tone wall    | live     |
-| 2.7.5.1  | Bond   | Gallery wall one flat colour (no light from above)                             | PR       |
+| 2.7.5.1  | Bond   | Gallery wall one flat colour; Chapter scrub removed (pranjal)                  | PR       |
 
 ## Messages
 

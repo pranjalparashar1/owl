@@ -55,6 +55,14 @@ is the page with 9% of its ink (the riffle's table is 12%), frames are the page 
 of ink and a shadow down the wall, plaques and the chapter's wall text are ink at 60% and 72%, and the
 page you were on is ringed in the accent.
 
+2.7.5 (pranjal: the wall felt dated) gives the gallery its own room: `--gallery-wall`, a deep tone of
+the theme's owl (Light walnut `#2a2017`, Sepia oxblood `#301b12`, Dark umber `#231d16`, Black
+`#0d0906`), lit from above by the accent at 16% (`--wall-light`). Its words are `--gallery-ink`
+(`#f3ede3`, 60% plaques, 72% wall text) and what's selected is `--gallery-accent`, the dark themes'
+owl eye (`#e8b64a` on Light and Dark, `#e39552` on Sepia and Black), since Light's and Sepia's own
+accents are too dark to read on it. The pinch's table is the same wall. The Chapter scrub's card is
+chrome (`--surface`, `--fg`, `--muted`).
+
 ## Controls
 
 | Control             | Look                                                                                   |

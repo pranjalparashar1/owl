@@ -172,6 +172,26 @@
   --reader-ink: #f7f3ec;
   --accent: #e39552; /* 2.1.3.1 (pranjal's pick): tawny, the eagle-owl's amber eye */
 }
+/* 2.7.5 (pranjal: the gallery's wall felt dated): the gallery is a deep room in every theme, a dark
+   tone of the theme's owl, so the pages hang on it like lit pictures (docs/Design.md). Its words
+   are the warm white of the dark themes, its accent the dark themes' owl eye (the Light and Sepia
+   owl colours are too dark to read on it). */
+:root {
+  --gallery-wall: #2a2017; /* walnut, from the barn owl's gold */
+  --gallery-ink: #f3ede3;
+  --gallery-accent: #e8b64a;
+}
+:root[data-theme='sepia'] {
+  --gallery-wall: #301b12; /* oxblood, from the tawny owl's rufous */
+  --gallery-accent: #e39552;
+}
+:root[data-theme='dark'] {
+  --gallery-wall: #231d16; /* a lit umber room around Dark's #121212 pages */
+}
+:root[data-theme='black'] {
+  --gallery-wall: #0d0906; /* all but black (OLED), warmed by the amber eye */
+  --gallery-accent: #e39552;
+}
 
 html,
 body,
@@ -1597,15 +1617,22 @@ html.owl-scanning * {
    plaque; a chapter's pages under its title. The wall is the riffle's table colour, a shade off
    the page, so paper reads as hung on it in every theme. */
 .gallery {
-  --wall: color-mix(in srgb, var(--reader-ink) 9%, var(--reader-bg));
+  --wall: var(--gallery-wall);
+  /* 2.7.5: light falls on the wall from above, the owl colour in it (the head carries the same
+     light, so it never shows as a band) */
+  --wall-light: radial-gradient(
+    130vw 62vh at 50vw -14vh,
+    color-mix(in srgb, var(--gallery-accent) 16%, transparent),
+    transparent 78%
+  );
   position: fixed;
   inset: 0;
   z-index: 45;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  background: var(--wall);
-  color: var(--reader-ink);
+  background: var(--wall-light), var(--wall);
+  color: var(--gallery-ink);
   outline: none;
   /* 2.7.1: one layer, faded (and, under two fingers, scaled) by the GPU */
   will-change: opacity, transform;
@@ -1629,7 +1656,10 @@ html.owl-scanning * {
   gap: 8px;
   padding: calc(env(safe-area-inset-top) * 1.45 + 6px) max(12px, env(safe-area-inset-right)) 6px
     max(20px, env(safe-area-inset-left));
-  background: var(--wall);
+  background: var(--wall-light), var(--wall);
+}
+.gallery-x {
+  background: color-mix(in srgb, var(--gallery-ink) 12%, transparent);
 }
 .gallery-wall {
   padding: 4px max(20px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 40px) max(20px, env(safe-area-inset-left));
@@ -1645,7 +1675,7 @@ html.owl-scanning * {
   line-height: 20px;
   font-style: italic;
   font-weight: 400;
-  color: color-mix(in srgb, var(--reader-ink) 72%, transparent);
+  color: color-mix(in srgb, var(--gallery-ink) 72%, transparent);
 }
 .gallery-hang {
   display: grid;
@@ -1676,8 +1706,8 @@ html.owl-scanning * {
   /* hung: a hairline edge and a soft shadow cast down the wall */
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--reader-ink) 12%, transparent),
-    0 2px 3px rgb(0 0 0 / 0.12),
-    0 10px 18px -8px rgb(0 0 0 / 0.35);
+    0 2px 3px rgb(0 0 0 / 0.3),
+    0 14px 24px -10px rgb(0 0 0 / 0.6);
   transition: transform 0.18s var(--ease-ios);
 }
 .gallery-piece:active .gallery-frame {
@@ -1701,18 +1731,18 @@ html.owl-scanning * {
 /* the page you were on: the owl colour round its frame and on its plaque */
 .gallery-piece[aria-current] .gallery-frame {
   box-shadow:
-    0 0 0 2px var(--accent),
-    0 10px 18px -8px rgb(0 0 0 / 0.35);
+    0 0 0 2px var(--gallery-accent),
+    0 14px 24px -10px rgb(0 0 0 / 0.6);
 }
 .gallery-plaque {
   font-family: var(--font-sans);
   font-size: 11px;
   line-height: 14px;
   font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--reader-ink) 60%, transparent);
+  color: color-mix(in srgb, var(--gallery-ink) 60%, transparent);
 }
 .gallery-piece[aria-current] .gallery-plaque {
-  color: var(--accent);
+  color: var(--gallery-accent);
   font-weight: 600;
 }
 .gallery-mini {
@@ -1749,9 +1779,131 @@ html.owl-scanning * {
   height: 140px;
   background: color-mix(in srgb, var(--reader-ink) 12%, transparent);
 }
-/* 2.7: the page drawn back onto the table under two fingers (the table is the riffle's) */
+/* 2.7: the page drawn back onto the table under two fingers. 2.7.5: the table is the gallery's
+   wall, so the page shrinks into the room it's about to hang in */
 .sp-view[data-pinch] {
-  background: var(--sp-table);
+  background: var(--gallery-wall);
+}
+/* 2.7.5 Chapter scrub (Gallery `Rail`): down the right edge under the head, shown while the wall
+   scrolls (`data-on`); out of reach otherwise, so it never takes a tap meant for a frame */
+.gallery-rail {
+  --knob: 36px;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 40px;
+  height: calc(100dvh - 100% - env(safe-area-inset-bottom) - 12px);
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: opacity 0.3s var(--ease-ios);
+}
+.gallery-rail[data-on] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.gallery-rail .hx {
+  touch-action: none;
+}
+.gallery-rail-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: max(9px, env(safe-area-inset-right));
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--gallery-ink) 14%, transparent);
+}
+/* where a chapter starts */
+.gallery-rail-mark {
+  position: absolute;
+  left: -2px;
+  top: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--at));
+  width: 7px;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--gallery-ink) 55%, transparent);
+}
+/* the thumb follows the wall's scroll on the compositor (Rail writes it where there's no timeline) */
+.gallery-rail-track {
+  position: absolute;
+  top: 0;
+  bottom: var(--knob);
+  right: max(6px, calc(env(safe-area-inset-right) - 3px));
+  width: 9px;
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  .gallery-rail-track {
+    animation: gallery-rail-thumb linear both;
+    animation-timeline: scroll(nearest block);
+  }
+}
+@keyframes gallery-rail-thumb {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+.gallery-rail-knob {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 9px;
+  height: var(--knob);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--gallery-ink) 70%, transparent);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+  transition: background-color 0.18s var(--ease-ios);
+}
+.gallery-rail[data-held] .gallery-rail-knob {
+  background: var(--gallery-accent);
+}
+/* the chapter and page under the thumb, beside the finger (Rail moves it, one write a frame) */
+.gallery-card {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 6px);
+  max-width: min(260px, calc(100vw - 80px));
+  margin-top: -26px;
+  padding: 7px 14px 8px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-float);
+  outline: 1px solid var(--line);
+  pointer-events: none;
+  white-space: nowrap;
+  opacity: 0;
+  scale: 0.94;
+  transform-origin: 100% 50%;
+  transition:
+    opacity 0.16s var(--ease-ios),
+    scale 0.24s var(--ease-ios);
+}
+.gallery-rail[data-held] .gallery-card {
+  opacity: 1;
+  scale: 1;
+}
+.gallery-card-t {
+  font-family: var(--font-book);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gallery-card-n {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .sp-view[data-pinch] .sp-book {
   box-shadow: 0 12px 32px -6px rgb(0 0 0 / 0.35);

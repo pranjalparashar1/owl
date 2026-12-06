@@ -127,6 +127,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.2    | Bourne | Gallery pages there as it opens: drawn during the pinch, kept (`wall.ts`)      | live     |
 | 2.7.3    | Bourne | Gallery pinch ticks as letting go will open it (`.sp-pinch-hx`)                | live     |
 | 2.7.4    | Bond   | Gallery pinch: wall hung at rest, tick relative to the switch, no stray tick   | live     |
+| 2.7.5    | Bond   | Gallery: Chapter scrub (rail, card, a tick per chapter), deep owl-tone wall    | PR       |
 
 ## Messages
 
@@ -310,6 +311,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Gallery Chapter scrub (`Rail`), deep wall (`--gallery-wall`, `--gallery-accent`)   | 2.7.5    | 2026-12-06 |
 | Bond   | Gallery pinch: wall hung at rest, switch relative to `checked` (`phxBase`)         | 2.7.4    | 2026-12-06 |
 | Bourne | Pinch haptic: a switch under the second finger (`armPinchHx`, `pinch.open`)        | 2.7.3    | 2026-12-05 |
 | Bourne | Gallery pictures drawn as the fingers close, kept (`openingPages`, `wallTheme`)    | 2.7.2    | 2026-12-05 |

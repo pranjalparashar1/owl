@@ -6,6 +6,10 @@
 import { useState } from 'react';
 import type { EntityKind, PageEntity } from '../../types';
 import type { RecapBeat } from './recap';
+import { ChevronDown } from '../../components/icons';
+
+/** 2.7.6.31: moments shown before the dropdown */
+const SHOWN = 2;
 
 const SECTIONS: Array<{ kind: EntityKind; title: string; dot: string }> = [
   { kind: 'person', title: 'People', dot: 'bg-kind-person' },
@@ -109,25 +113,51 @@ export default function PerchList({
  * of its own sentences in order on a thread, each with its page. A tap goes back to that page.
  */
 function SoFar({ beats, onJump }: { beats: RecapBeat[]; onJump: (page: number) => void }) {
+  // 2.7.6.31 (pranjal): the first moments show, the rest of the thread folds into a dropdown
+  const [open, setOpen] = useState(false);
+  const shown = beats.slice(0, SHOWN);
+  const rest = beats.slice(SHOWN);
+  const beat = (b: RecapBeat, i: number) => (
+    <li key={`${b.page}:${i}`} style={{ '--i': i } as React.CSSProperties}>
+      <button
+        type="button"
+        data-part="So far"
+        onClick={() => onJump(b.page)}
+        aria-label={`${b.text} Page ${b.page}`}
+        className="so-far-beat group flex w-full items-baseline gap-3 rounded-xl py-2 pr-1 pl-6 text-left active:bg-fill"
+      >
+        <span className="so-far-text min-w-0 flex-1">{b.text}</span>
+        <span className="shrink-0 text-[13px] text-muted tabular-nums">{b.page}</span>
+      </button>
+    </li>
+  );
   return (
     <section aria-label="So far" className="pt-2 pb-1">
       <h3 className="px-1 text-[12px] font-medium tracking-wider text-muted uppercase">So far</h3>
       <ol className="so-far mt-1">
-        {beats.map((b, i) => (
-          <li key={`${b.page}:${i}`} style={{ '--i': i } as React.CSSProperties}>
-            <button
-              type="button"
-              data-part="So far"
-              onClick={() => onJump(b.page)}
-              aria-label={`${b.text} Page ${b.page}`}
-              className="so-far-beat group flex w-full items-baseline gap-3 rounded-xl py-2 pr-1 pl-6 text-left active:bg-fill"
-            >
-              <span className="so-far-text min-w-0 flex-1">{b.text}</span>
-              <span className="shrink-0 text-[13px] text-muted tabular-nums">{b.page}</span>
-            </button>
+        {shown.map(beat)}
+        {rest.length > 0 && (
+          <li className="so-far-rest" data-open={open} aria-hidden={!open}>
+            <ol inert={!open}>{rest.map((b, i) => beat(b, i + SHOWN))}</ol>
           </li>
-        ))}
+        )}
       </ol>
+      {rest.length > 0 && (
+        <button
+          type="button"
+          data-part="So far dropdown"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={open ? 'Fewer moments' : `${rest.length} more moments`}
+          className="flex h-11 items-center gap-1.5 rounded-full pr-3 pl-6 text-[15px] text-muted active:opacity-50"
+        >
+          {!open && <span className="tabular-nums">+{rest.length}</span>}
+          <ChevronDown
+            size={13}
+            style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 300ms var(--ease-ios)' }}
+          />
+        </button>
+      )}
     </section>
   );
 }

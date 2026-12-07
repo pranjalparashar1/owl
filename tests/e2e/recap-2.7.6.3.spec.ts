@@ -33,10 +33,20 @@ test('So far tells the chapter up to this page, in order, and goes back to a mom
   const drawer = await openPerch(page);
   const soFar = drawer.getByRole('region', { name: 'So far' });
   await expect(soFar).toBeVisible();
-  const beats = soFar.getByRole('button');
+  // 2.7.6.31 (pranjal): two moments show, the rest fold into a dropdown
+  const beats = soFar.locator('button[data-part="So far"]');
+  const more = soFar.getByRole('button', { name: /more moments$/ });
+  const rest = soFar.locator('.so-far-rest');
+  await expect(soFar.locator('.so-far > li:not(.so-far-rest)')).toHaveCount(2);
+  expect((await rest.boundingBox())!.height).toBe(0);
   const n = await beats.count();
   expect(n).toBeGreaterThanOrEqual(3);
   expect(n).toBeLessThanOrEqual(5);
+  await expect(more).toHaveText(`+${n - 2}`);
+  await more.click();
+  await expect(soFar.getByRole('button', { name: 'Fewer moments' })).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(async () => (await rest.boundingBox())!.height).toBeGreaterThan(100);
+  await expect.poll(() => beats.last().evaluate((e) => getComputedStyle(e.closest('li')!).opacity)).toBe('1');
   // in page order, from the chapter's start, nothing from this page or after
   const pages = (await soFar.locator('.tabular-nums').allTextContents()).map(Number);
   expect(pages).toEqual([...pages].sort((a, b) => a - b));

@@ -3,6 +3,7 @@
  * Perch byte is parsed until the first tap on the Owl button.
  */
 import type { ChapterEntity, ExtractedEntity, PerchRequest, PerchResponse } from '../../workers/perchWorker';
+import type { RecapBeat } from './recap';
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -43,9 +44,9 @@ export async function extractChapter(
   book: string,
   pages: Array<{ page: number; text: string }>,
   hints: string[],
-): Promise<ChapterEntity[]> {
+): Promise<{ entities: ChapterEntity[]; recap: RecapBeat[] }> {
   const r = await send({ type: 'chapter', book, pages, hints });
-  return r.type === 'chapter' ? r.entities : [];
+  return r.type === 'chapter' ? { entities: r.entities, recap: r.recap } : { entities: [], recap: [] };
 }
 
 export async function extractPages(book: string, pages: Array<{ page: number; text: string }>) {
@@ -53,4 +54,4 @@ export async function extractPages(book: string, pages: Array<{ page: number; te
   return r.type === 'pages' ? r.pages : [];
 }
 
-export type { ChapterEntity, ExtractedEntity };
+export type { ChapterEntity, ExtractedEntity, RecapBeat };

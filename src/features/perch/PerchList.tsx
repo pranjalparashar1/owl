@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import type { EntityKind, PageEntity } from '../../types';
+import type { RecapBeat } from './recap';
 
 const SECTIONS: Array<{ kind: EntityKind; title: string; dot: string }> = [
   { kind: 'person', title: 'People', dot: 'bg-kind-person' },
@@ -18,11 +19,17 @@ const FIRST = 6;
 
 export default function PerchList({
   entities,
+  recap,
   chapter,
   onPick,
+  onJump,
 }: {
   /** null while the chapter is read */
   entities: PageEntity[] | null;
+  /** 2.7.6.3: the chapter's moments before this page, in order; null while read */
+  recap: RecapBeat[] | null;
+  /** 2.7.6.3: a moment's tap closes the drawer and goes to its page (the back chip returns) */
+  onJump: (page: number) => void;
   /** the chapter's title ('' untitled); null: the book has no chapters here */
   chapter: string | null;
   onPick: (e: PageEntity) => void;
@@ -47,50 +54,80 @@ export default function PerchList({
             </div>
           ))}
         </div>
-      ) : entities.length === 0 ? (
-        <p className="px-1 pt-2 text-[15px] text-muted">No names here yet</p>
       ) : (
-        SECTIONS.map(({ kind, title, dot }) => {
-          const all = entities.filter((e) => e.kind === kind);
-          if (!all.length) return null;
-          const shown = open.has(kind) ? all : all.slice(0, FIRST);
-          return (
-            <section key={kind} aria-label={title} data-kind={kind} className="pt-2">
-              <h3 className="flex items-center gap-1.5 px-1 text-[12px] font-medium tracking-wider text-muted uppercase">
-                <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden />
-                {title}
-              </h3>
-              <div className="flex flex-wrap gap-x-1.5">
-                {shown.map((e) => (
-                  <button
-                    data-part="Perch list"
-                    key={e.label}
-                    type="button"
-                    onClick={() => onPick(e)}
-                    className="group flex h-11 max-w-full items-center"
-                    aria-label={`${e.label}, ${title}`}
-                  >
-                    <span className="h-9 max-w-full truncate rounded-full bg-fill px-3.5 text-[15px] leading-9 group-active:bg-fill-strong">
-                      {e.label}
-                    </span>
-                  </button>
-                ))}
-                {all.length > shown.length && (
-                  <button
-                    data-part="Perch list"
-                    type="button"
-                    onClick={() => setOpen((s) => new Set(s).add(kind))}
-                    className="h-11 rounded-full px-2.5 text-[15px] text-muted active:opacity-50"
-                    aria-label={`${all.length - shown.length} more ${title}`}
-                  >
-                    +{all.length - shown.length}
-                  </button>
-                )}
-              </div>
-            </section>
-          );
-        })
+        <>
+          {!!recap?.length && <SoFar beats={recap} onJump={onJump} />}
+          {entities.length === 0 && !recap?.length ? <p className="px-1 pt-2 text-[15px] text-muted">No names here yet</p> : null}
+          {SECTIONS.map(({ kind, title, dot }) => {
+            const all = entities.filter((e) => e.kind === kind);
+            if (!all.length) return null;
+            const shown = open.has(kind) ? all : all.slice(0, FIRST);
+            return (
+              <section key={kind} aria-label={title} data-kind={kind} className="pt-2">
+                <h3 className="flex items-center gap-1.5 px-1 text-[12px] font-medium tracking-wider text-muted uppercase">
+                  <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden />
+                  {title}
+                </h3>
+                <div className="flex flex-wrap gap-x-1.5">
+                  {shown.map((e) => (
+                    <button
+                      data-part="Perch list"
+                      key={e.label}
+                      type="button"
+                      onClick={() => onPick(e)}
+                      className="group flex h-11 max-w-full items-center"
+                      aria-label={`${e.label}, ${title}`}
+                    >
+                      <span className="h-9 max-w-full truncate rounded-full bg-fill px-3.5 text-[15px] leading-9 group-active:bg-fill-strong">
+                        {e.label}
+                      </span>
+                    </button>
+                  ))}
+                  {all.length > shown.length && (
+                    <button
+                      data-part="Perch list"
+                      type="button"
+                      onClick={() => setOpen((s) => new Set(s).add(kind))}
+                      className="h-11 rounded-full px-2.5 text-[15px] text-muted active:opacity-50"
+                      aria-label={`${all.length - shown.length} more ${title}`}
+                    >
+                      +{all.length - shown.length}
+                    </button>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </>
       )}
     </div>
+  );
+}
+
+/**
+ * 2.7.6.3 (pranjal: readers of dense prose forget how a chapter began): the chapter so far, a few
+ * of its own sentences in order on a thread, each with its page. A tap goes back to that page.
+ */
+function SoFar({ beats, onJump }: { beats: RecapBeat[]; onJump: (page: number) => void }) {
+  return (
+    <section aria-label="So far" className="pt-2 pb-1">
+      <h3 className="px-1 text-[12px] font-medium tracking-wider text-muted uppercase">So far</h3>
+      <ol className="so-far mt-1">
+        {beats.map((b, i) => (
+          <li key={`${b.page}:${i}`} style={{ '--i': i } as React.CSSProperties}>
+            <button
+              type="button"
+              data-part="So far"
+              onClick={() => onJump(b.page)}
+              aria-label={`${b.text} Page ${b.page}`}
+              className="so-far-beat group flex w-full items-baseline gap-3 rounded-xl py-2 pr-1 pl-6 text-left active:bg-fill"
+            >
+              <span className="so-far-text min-w-0 flex-1">{b.text}</span>
+              <span className="shrink-0 text-[13px] text-muted tabular-nums">{b.page}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

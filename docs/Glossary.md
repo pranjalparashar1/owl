@@ -138,15 +138,16 @@ at the end).
 
 Perch is Owl's X-Ray: who and what the book names, without leaving the page. See [Perch.md](Perch.md).
 
-| Plain name   | What it is                                                                                                                                   | In code                                                    |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Perch        | The lookup drawer opened from the Owl button: the chapter's names first, lookups on top                                                      | `perch` request and `PerchState` in `LookupDrawer`         |
-| Perch list   | "In this chapter" (2.6.1; was On this page): the chapter's names so far, in sections (People, Places, Organisations, Events, Terms) of chips | `PerchList` (`features/perch/PerchList.tsx`)               |
-| Kind dot     | The coloured dot before a Perch section: people sky, places emerald, organisations violet, events rose, terms amber                          | `SECTIONS`, `--kind-*` roles                               |
-| In this book | "p. 88 · 6 pages" above a lookup of a name the book mentions; opens the first mention and its pages                                          | `InThisBook` (`features/perch/InThisBook.tsx`)             |
-| Page pill    | One page number under In this book; closes the drawer and goes there (the back chip returns)                                                 | in `InThisBook`                                            |
-| Perch index  | The whole book's names, read in the reader's idle time after the first Owl tap, saved every 10 pages                                         | `startIndexing` (`features/perch/indexer.ts`), IDB `perch` |
-| Perch worker | Finds the names in the reader's text (compromise + capitalised terms), joins a lone surname to its full name, off the main thread; no pdf.js | `workers/perchWorker.ts`, `features/perch/client.ts`       |
+| Plain name   | What it is                                                                                                                                   | In code                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Perch        | The lookup drawer opened from the Owl button: the chapter's names first, lookups on top                                                      | `perch` request and `PerchState` in `LookupDrawer`                            |
+| Perch list   | "In this chapter" (2.6.1; was On this page): the chapter's names so far, in sections (People, Places, Organisations, Events, Terms) of chips | `PerchList` (`features/perch/PerchList.tsx`)                                  |
+| So far       | 2.7.6.3: the top of the Perch list, the chapter's key sentences before this page, in order, each with its page; a tap goes there             | `SoFar` (`features/perch/PerchList.tsx`), `recap` (`features/perch/recap.ts`) |
+| Kind dot     | The coloured dot before a Perch section: people sky, places emerald, organisations violet, events rose, terms amber                          | `SECTIONS`, `--kind-*` roles                                                  |
+| In this book | "p. 88 · 6 pages" above a lookup of a name the book mentions; opens the first mention and its pages                                          | `InThisBook` (`features/perch/InThisBook.tsx`)                                |
+| Page pill    | One page number under In this book; closes the drawer and goes there (the back chip returns)                                                 | in `InThisBook`                                                               |
+| Perch index  | The whole book's names, read in the reader's idle time after the first Owl tap, saved every 10 pages                                         | `startIndexing` (`features/perch/indexer.ts`), IDB `perch`                    |
+| Perch worker | Finds the names in the reader's text (compromise + capitalised terms), joins a lone surname to its full name, off the main thread; no pdf.js | `workers/perchWorker.ts`, `features/perch/client.ts`                          |
 
 ## Clips
 

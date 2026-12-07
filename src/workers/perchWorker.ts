@@ -9,6 +9,7 @@
 import nlp from 'compromise';
 import { capitalisedTerms, isStopWord, proseText, sentences } from '../lib/terms';
 import type { EntityKind } from '../types';
+import { recap, type RecapBeat } from '../features/perch/recap';
 
 export interface ExtractedEntity {
   key: string;
@@ -32,7 +33,8 @@ export interface ChapterEntity {
 }
 
 export type PerchResponse =
-  | { id: number; type: 'chapter'; entities: ChapterEntity[] }
+  /** 2.7.6.3: `recap`, the chapter's moments before the page being read (see recap.ts) */
+  | { id: number; type: 'chapter'; entities: ChapterEntity[]; recap: RecapBeat[] }
   | { id: number; type: 'pages'; pages: Array<{ page: number; entities: ExtractedEntity[] }> }
   | { id: number; type: 'error'; message: string };
 
@@ -249,13 +251,17 @@ export function chapter(book: string, pages: Array<{ page: number; text: string 
 self.onmessage = (e: MessageEvent<PerchRequest>) => {
   const req = e.data;
   try {
-    if (req.type === 'chapter')
-      self.postMessage({
-        id: req.id,
-        type: 'chapter',
-        entities: chapter(req.book, req.pages, req.hints),
-      } satisfies PerchResponse);
-    else {
+    if (req.type === 'chapter') {
+      const entities = chapter(req.book, req.pages, req.hints);
+      // 2.7.6.3: the moments so far, from the pages before this one (the reader is on the last)
+      const here = Math.max(...req.pages.map((p) => p.page));
+      const before = req.pages
+        .filter((p) => p.page < here)
+        .sort((a, b) => a.page - b.page)
+        .map((p) => ({ page: p.page, prose: proseText(p.text) }));
+      const names = entities.filter((e) => e.kind !== 'term' || e.pages > 1).map((e) => e.label);
+      self.postMessage({ id: req.id, type: 'chapter', entities, recap: recap(before, names) } satisfies PerchResponse);
+    } else {
       // the book index, in page order: names learnt on earlier pages count where a sentence starts with them
       knowBook(req.book);
       const each = req.pages.map((p) => ({ p, es: extract(p.text) }));

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Orientation, PageEntity, PerchRecord } from '../types';
+import type { RecapBeat } from '../features/perch/recap';
 import {
   lookup,
   lookupInContext,
@@ -32,6 +33,8 @@ export interface PerchState {
   from: number;
   /** null while the chapter is read */
   entities: PageEntity[] | null;
+  /** 2.7.6.3: the chapter's moments before this page ("So far"), null while read */
+  recap: RecapBeat[] | null;
   record: PerchRecord | null;
   /** the book's title and author: they rank a Perch lookup too */
   book: string[];
@@ -446,7 +449,9 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms,
             <Suspense fallback={null}>
               <PerchList
                 entities={perch.entities}
+                recap={perch.recap}
                 chapter={perch.chapter}
+                onJump={(p) => onJump?.(p)}
                 onPick={(e) => {
                   setInput(e.label);
                   // the chapter's other names and the book's title and author rank the right sense first

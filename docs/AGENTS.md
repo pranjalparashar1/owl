@@ -134,7 +134,8 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.5.4  | Bond   | Look up back in Spread: a finger's spot clear of the pinch switch              | live     |
 | 2.7.5.5  | Bond   | Spread selection drags freely: pinch switch away once words are selected       | live     |
 | 2.7.6    | Bond   | Gallery: one grid (less blank wall), scroll bar, chapter menu in the head      | live     |
-| 2.7.6.1  | Bond   | Gallery: chapters as rooms again, short ones sharing a row                     | PR       |
+| 2.7.6.1  | Bond   | Gallery: chapters as rooms again, short ones sharing a row                     | live     |
+| 2.7.6.2  | Bond   | Shelf: reading progress above each cover, clear of the ledge                   | PR       |
 
 ## Messages
 
@@ -343,6 +344,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Shelf progress above the cover (`ShelfBook`, `.shelf-progress`)                    | 2.7.6.2  | 2026-12-07 |
 | Bond   | Gallery rooms back, short ones share a row (`shelves`, `.gallery-shelf`)           | 2.7.6.1  | 2026-12-07 |
 | Bond   | Gallery in one grid, scroll indicator, chapter menu (`Gallery`, `ChapterMenu`)     | 2.7.6    | 2026-12-07 |
 | Bond   | Spread selection drag: pinch switch away on selection or a resting finger          | 2.7.5.5  | 2026-12-06 |

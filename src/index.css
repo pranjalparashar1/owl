@@ -1617,6 +1617,19 @@ html.owl-scanning * {
     0 1px 1px rgb(0 0 0 / 0.1),
     3px -1px 8px -4px rgb(0 0 0 / 0.3);
 }
+/* 2.7.6.2: in Shelf the reading progress rides above the cover, clear of the ledge */
+.shelf-progress {
+  height: 3px;
+  margin-bottom: 5px;
+  border-radius: 1.5px;
+  overflow: hidden;
+  background: var(--fill-strong);
+}
+.shelf-progress > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
 .shelf-ledge {
   height: 11px;
   border-radius: 2px;

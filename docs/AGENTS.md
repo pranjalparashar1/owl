@@ -133,7 +133,8 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.5.3  | Bond   | Gallery in each theme's own colours (Light, Sepia light; Dark, Black dark)     | live     |
 | 2.7.5.4  | Bond   | Look up back in Spread: a finger's spot clear of the pinch switch              | live     |
 | 2.7.5.5  | Bond   | Spread selection drags freely: pinch switch away once words are selected       | live     |
-| 2.7.6    | Bond   | Gallery: one grid (less blank wall), scroll bar, chapter menu in the head      | PR       |
+| 2.7.6    | Bond   | Gallery: one grid (less blank wall), scroll bar, chapter menu in the head      | live     |
+| 2.7.6.1  | Bond   | Gallery: chapters as rooms again, short ones sharing a row                     | PR       |
 
 ## Messages
 
@@ -326,6 +327,9 @@ Delete messages older than two weeks that both agents have acted on.
   on the plaque), the head's title is the reader's `ChapterMenu` (new `under` prop: hung from the sticky
   head, since the gallery's `will-change: transform` makes `fixed` children scroll), and `.gallery-bar` is
   a draggable iOS scroll indicator. `wall.ts` grid numbers follow the CSS. Pinch, flights, `warm` untouched.
+  - 2026-12-07, Bond → Bourne: 2.7.6.1 (pranjal): rooms are back (`.gallery-room` under `.gallery-shelf`);
+    rooms shorter than a row share one shelf on `--cols` columns, each spanning its pages (`--span`).
+    Plaques are page numbers again (no `data-mark`).
 
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
@@ -339,6 +343,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Gallery rooms back, short ones share a row (`shelves`, `.gallery-shelf`)           | 2.7.6.1  | 2026-12-07 |
 | Bond   | Gallery in one grid, scroll indicator, chapter menu (`Gallery`, `ChapterMenu`)     | 2.7.6    | 2026-12-07 |
 | Bond   | Spread selection drag: pinch switch away on selection or a resting finger          | 2.7.5.5  | 2026-12-06 |
 | Bond   | Look up in Spread: pinch switch leaves the finger's spot (`armPinchHx`)            | 2.7.5.4  | 2026-12-06 |

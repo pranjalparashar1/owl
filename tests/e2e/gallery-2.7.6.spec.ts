@@ -3,9 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * 2.7.6 (pranjal): less blank wall (one grid through the book, a chapter named on its first page's
- * plaque), a scroll indicator that can be dragged, and the chapter menu in the gallery's head: a
- * pick glides the wall there and stays in the gallery.
+ * 2.7.6 (pranjal): less blank wall, a scroll indicator that can be dragged, and the chapter menu in
+ * the gallery's head: a pick glides the wall there and stays in the gallery. 2.7.6.1: chapters are
+ * rooms under their titles again, and rooms shorter than a row share one.
  */
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const OPEN_WALL = ".gallery:not([data-standby='rest'])";
@@ -51,18 +51,36 @@ async function openGallery(page: Page) {
   return { wall, cdp };
 }
 
-test('one grid through the book; the chapter menu glides the wall there and stays', { tag: '@smoke' }, async ({ page }) => {
+test('chapters are rooms under their titles; short ones share a row', async ({ page }) => {
+  await openInSpread(page, path.join(FIX, 'shelves.pdf'));
+  const { wall } = await openGallery(page);
+  const rooms = await wall.locator('.gallery-shelf').evaluateAll((shelves) =>
+    shelves.map((sh) =>
+      [...sh.querySelectorAll('.gallery-room')].map((r) => ({
+        title: r.querySelector('.gallery-room-title')?.textContent,
+        pages: [...r.querySelectorAll<HTMLElement>('.gallery-piece')].map((p) => Number(p.dataset.page)),
+        top: r.querySelector('.gallery-piece')!.getBoundingClientRect().top,
+      })),
+    ),
+  );
+  // Cover, Title Page and Contents (a page each) hang side by side on one row, each under its title
+  expect(rooms.map((sh) => sh.map((r) => r.title))).toEqual([
+    ['Cover', 'Title Page', 'Contents'],
+    ['Chapter One: The Wall'],
+    ['Notes'],
+  ]);
+  expect(new Set(rooms[0].map((r) => Math.round(r.top))).size).toBe(1);
+  expect(rooms[1][0].pages).toEqual([4, 5, 6, 7, 8, 9]);
+  // the chapter starts its own row under its title, below the shared one
+  expect(rooms[1][0].top).toBeGreaterThan(rooms[0][0].top + 40);
+  // page numbers on every plaque
+  await expect(wall.locator('.gallery-plaque').first()).toHaveText('1');
+});
+
+test('the chapter menu glides the wall there and stays', { tag: '@smoke' }, async ({ page }) => {
   await openInSpread(page, path.join(FIX, 'chronicle.pdf'));
   const { wall } = await openGallery(page);
-  // no room breaks: every page in one grid, a chapter's first page named on its plaque
-  await expect(wall.locator('.gallery-hang')).toHaveCount(1);
-  await expect(wall.locator('.gallery-piece')).toHaveCount(12);
-  await expect(wall.locator('.gallery-piece[data-mark] .gallery-plaque').first()).toHaveText(/^Chapter \w+$/);
-  // rows pack: the second piece sits beside the first, not under a title on its own row
-  const [a, b] = await wall
-    .locator('.gallery-piece')
-    .evaluateAll((els) => els.slice(0, 2).map((e) => e.getBoundingClientRect().top));
-  expect(Math.abs(a - b)).toBeLessThan(1);
+  await expect(wall.locator('.gallery-room-title')).toHaveCount(4);
 
   const head = wall.locator('[data-part="Gallery title"]');
   await expect(head).toHaveText(/Chapter One/);
@@ -81,7 +99,8 @@ test('one grid through the book; the chapter menu glides the wall there and stay
         const piece = el.querySelector<HTMLElement>(`.gallery-piece[data-page="${n}"]`)!;
         const head = el.querySelector('.gallery-head')!.getBoundingClientRect().bottom;
         const max = el.scrollHeight - el.clientHeight;
-        const top = piece.getBoundingClientRect().top;
+        // the chapter's title (its shelf) comes to the top
+        const top = piece.closest('.gallery-shelf')!.getBoundingClientRect().top;
         return el.scrollTop >= max - 1 || Math.abs(top - head) < 30;
       }, want),
     )

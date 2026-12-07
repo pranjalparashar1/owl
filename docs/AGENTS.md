@@ -344,7 +344,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
-| Bond   | Shelf progress above the cover (`ShelfBook`, `.shelf-progress`)                   | 2.7.6.2  | 2026-12-07 |
+| Bond   | Shelf progress above the cover (`ShelfBook`, `.shelf-progress`)                    | 2.7.6.2  | 2026-12-07 |
 | Bond   | Gallery rooms back, short ones share a row (`shelves`, `.gallery-shelf`)           | 2.7.6.1  | 2026-12-07 |
 | Bond   | Gallery in one grid, scroll indicator, chapter menu (`Gallery`, `ChapterMenu`)     | 2.7.6    | 2026-12-07 |
 | Bond   | Spread selection drag: pinch switch away on selection or a resting finger          | 2.7.5.5  | 2026-12-06 |

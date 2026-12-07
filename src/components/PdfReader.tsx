@@ -11,6 +11,7 @@ import { type OutlineItem, type ReaderHandle, type ReaderProps } from './readerT
 import { prefersReducedMotion } from '../hooks/useFocusTrap';
 import { RenderPool, bitmapCanvas } from '../lib/renderPool';
 import { readOutline } from '../lib/outline';
+import { alignLayer } from '../lib/alignText';
 
 /** Zoom is a multiplier of fit-width. The default zoom (fit text) is also the furthest out. */
 const MAX_ZOOM = 4;
@@ -194,6 +195,8 @@ type Task = () => Promise<void>;
  * text layers go after the canvases of the pages around it, so a landing paints them first. */
 const BIAS_CANVAS = 0;
 const BIAS_TEXT = 1.5;
+/** 2.7.6.32: words lined up with the print, after the text layers near the page. */
+const BIAS_ALIGN = 2;
 /** Real page sizes for the live range: before any canvas, since a page only goes live once its size is known. */
 const BIAS_SIZE = -0.5;
 /** Work that answers a tap (a lookup's page text, a theme switch, the scrubber's preview): next in line. */
@@ -2061,6 +2064,7 @@ const PdfPage = memo(function PdfPage({
     if (!tl) return;
     if (!active) {
       tl.replaceChildren();
+      delete tl.dataset.aligned;
       textDone.current = false;
       return;
     }
@@ -2070,6 +2074,7 @@ const PdfPage = memo(function PdfPage({
     // TextLayer measures every span (measureText + DOM writes), so it goes through the
     // scheduler too: it never runs mid-scroll and never alongside a canvas render.
     const key = `t${num}`;
+    let unalign = () => {};
     scheduler.request(key, num, BIAS_TEXT, async () => {
       if (cancelled) return;
       const p = await doc.getPage(num);
@@ -2082,10 +2087,37 @@ const PdfPage = memo(function PdfPage({
       end.className = 'endOfContent';
       tl.append(end);
       textDone.current = true;
+      // 2.7.6.32: then each word over its printed letters (see alignText), after the pages
+      // around have their text; never under a selection being made
+      const divs = layer.textDivs;
+      const items = (content.items as Array<{ str?: string }>).filter((it) => it.str !== undefined);
+      // not awaited: the operator list comes from the PDF worker, and the queue moves on meanwhile
+      void p
+        .getOperatorList()
+        .then((ops) => {
+          if (cancelled) return;
+          scheduler.request(`a${num}`, num, BIAS_ALIGN, async () => {
+            if (cancelled) return;
+            const apply = () => {
+              const s = document.getSelection();
+              if (s && !s.isCollapsed && s.containsNode(tl, true)) return false;
+              alignLayer(items, divs, ops);
+              tl.dataset.aligned = '';
+              return true;
+            };
+            if (apply()) return;
+            const later = () => !cancelled && apply() && document.removeEventListener('selectionchange', later);
+            document.addEventListener('selectionchange', later);
+            unalign = () => document.removeEventListener('selectionchange', later);
+          });
+        })
+        .catch(() => (tl.dataset.aligned = ''));
     });
     return () => {
       cancelled = true;
       scheduler.cancel(key);
+      scheduler.cancel(`a${num}`);
+      unalign();
       layer?.cancel();
     };
   }, [active, num, doc, scheduler]);

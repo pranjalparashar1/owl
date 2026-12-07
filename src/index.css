@@ -387,6 +387,14 @@ button {
 .textLayer .markedContent {
   display: contents;
 }
+/* 2.7.6.32: a word inside a text layer span, spaced to sit over its printed letters (alignText.ts):
+   in the line, at the span's size, not a span of its own */
+.textLayer span.tw.tw {
+  position: static;
+  font-size: inherit;
+  transform: none;
+  z-index: auto;
+}
 .textLayer span[role='img'] {
   user-select: none;
   cursor: default;

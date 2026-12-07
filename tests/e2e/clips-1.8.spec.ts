@@ -14,12 +14,25 @@ async function bytes(d: Download) {
 async function selectSpan(page: Page, n: number, from: string, to: string) {
   await page.evaluate(
     ([n, from, to]) => {
-      const spans = [...document.querySelectorAll(`.pdf-page[data-page="${n}"] .textLayer span`)];
+      // 2.7.6.32: a span's words may sit in spans of their own (alignText), so offsets go by text node
+      const spans = [...document.querySelectorAll(`.pdf-page[data-page="${n}"] .textLayer span:not(.tw)`)];
       const a = spans.find((s) => s.textContent?.includes(from as string))!;
       const b = spans.find((s) => s.textContent?.includes(to as string))!;
+      const textAt = (el: Element, off: number): [Node, number] => {
+        const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let t: Node | null;
+        let last: Node = el;
+        while ((t = tw.nextNode())) {
+          const len = t.textContent!.length;
+          if (off <= len) return [t, off];
+          off -= len;
+          last = t;
+        }
+        return [last, last.textContent?.length ?? 0];
+      };
       const r = document.createRange();
-      r.setStart(a.firstChild!, a.textContent!.indexOf(from as string));
-      r.setEnd(b.firstChild!, b.textContent!.indexOf(to as string) + (to as string).length);
+      r.setStart(...textAt(a, a.textContent!.indexOf(from as string)));
+      r.setEnd(...textAt(b, b.textContent!.indexOf(to as string) + (to as string).length));
       getSelection()!.removeAllRanges();
       getSelection()!.addRange(r);
       document.dispatchEvent(new Event('selectionchange'));

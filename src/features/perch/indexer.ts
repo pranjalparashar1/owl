@@ -9,7 +9,8 @@ import type { BookEntity, PerchRecord } from '../../types';
 import { extractPages, type ExtractedEntity } from './client';
 
 /** 2.6.1: events are their own kind and known names count at a sentence's start; read again */
-const PERCH_V = 2;
+/** 2.7.6.32: read again with the lost ligature letters back ("Shro" was a name of its own) */
+const PERCH_V = 3;
 const BATCH = 10;
 /** Past this, terms seen on only one page are dropped (keeps a long book's record small). */
 const MAX_ENTITIES = 6000;

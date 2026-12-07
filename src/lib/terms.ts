@@ -21,14 +21,24 @@ const MONTHS_DAYS =
 
 export const isStopWord = (w: string) => STOP.has(w.toLowerCase()) || MONTHS_DAYS.test(w);
 
-/** pdf.js text items → one string. Line-end hyphens are joined ("pack- aging" → "packaging"). */
-export function pageTextFromItems(items: ReadonlyArray<{ str?: string; hasEOL?: boolean }>): string {
+/** pdf.js text items → one string. Line-end hyphens are joined ("pack- aging" → "packaging").
+ * `join[i]`: item i carries on the word the item before it ends (see repairText). */
+export function pageTextFromItems(items: ReadonlyArray<{ str?: string; hasEOL?: boolean }>, join: boolean[] = []): string {
   let out = '';
-  for (const it of items) {
+  let added = false; // the space after the last item is ours, not the book's
+  for (const [i, it] of items.entries()) {
     if (typeof it.str !== 'string') continue;
+    if (join[i] && added) {
+      out = out.slice(0, -1);
+      added = false;
+    }
+    if (it.str || it.hasEOL) added = false;
     out += it.str;
     if (it.hasEOL) out += '\n';
-    else if (it.str && !/\s$/.test(it.str)) out += ' ';
+    else if (it.str && !/\s$/.test(it.str)) {
+      out += ' ';
+      added = true;
+    }
   }
   return out
     .replace(/(\p{Ll})-\n(\p{Ll})/gu, '$1$2')

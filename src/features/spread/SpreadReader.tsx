@@ -32,7 +32,7 @@ import { tintCanvas } from '../../lib/tint';
 import { WORDS_CACHE, getThumbs, putThumbs, wallTheme, wordsKey, type ThumbRecord } from '../../db/libraryDb';
 import { pageImageMatrices, toCanvasSpace } from '../../lib/pageImages';
 import { readOutline } from '../../lib/outline';
-import { pageTextFromItems } from '../../lib/terms';
+import { readPageText } from '../../lib/pageText';
 import { prefersReducedMotion } from '../../hooks/useFocusTrap';
 import { clearTextSelection } from '../../hooks/useTextSelection';
 import { haptic } from '../../lib/haptics';
@@ -2138,7 +2138,7 @@ const SpreadReader = memo(
         if ((opts?.idle || opts?.plain) && doc) {
           if (n < 1 || n > doc.numPages) throw new Error('No such page');
           const page = await doc.getPage(n);
-          const text = pageTextFromItems((await page.getTextContent()).items as Array<{ str?: string; hasEOL?: boolean }>);
+          const text = await readPageText(page);
           page.cleanup();
           return text;
         }

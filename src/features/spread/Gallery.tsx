@@ -9,10 +9,11 @@
  * draws them); an EPUB's are its text set small. Only the pages near the screen are drawn, and
  * a page that scrolls far away lets its picture go, so a long book costs what a screen of it does.
  *
- * 2.7.6 (pranjal: less blank wall, a scroll bar, chapters in place of the title): the pages hang
- * in one grid, edge to edge through the book, so a one-page chapter (Cover, Contents) no longer
- * leaves a row of empty wall and a title line; a chapter's first page says which chapter on its
- * plaque. The head's title is the chapter on screen, and tapping it drops the reader's chapter
+ * 2.7.6 (pranjal: less blank wall, a scroll bar, chapters in place of the title): tighter gaps
+ * and wider frames. 2.7.6.1 (pranjal: one grid through the book made chapters hard to tell
+ * apart): each chapter is a room under its title again, but rooms shorter than a row share one
+ * (`shelves`), each under its own title, so Cover, Contents and Dedication don't each leave a row
+ * of empty wall. The head's title is the chapter on screen, and tapping it drops the reader's chapter
  * menu: a pick glides the wall to that chapter and stays in the gallery. A slim iOS scroll
  * indicator shows while the wall moves, and can be held and dragged through the book.
  *
@@ -35,6 +36,8 @@ import { chapterLabel, chapterLevel } from '../../lib/chapters';
 import type { Block } from './extract';
 import { Mover, HOME, scaledAbout } from './flight';
 import { wallGrid } from './wall';
+
+type Room = { title: string | null; pages: number[] };
 
 export interface GalleryProps {
   title: string;
@@ -135,16 +138,42 @@ const Gallery = memo(
       [thumb],
     );
 
-    const pages = useMemo(() => Array.from({ length: numPages }, (_, i) => i + 1), [numPages]);
-    // a chapter's first page names its chapter on its plaque ("Chapter 3", "Contents"), as the
-    // reader's bar does
-    const marks = useMemo(() => {
-      const out = new Map<number, string>();
-      for (const c of chapterLevel(chapters))
-        if (c.page >= 1 && c.page <= numPages && !out.has(c.page))
-          out.set(c.page, chapterLabel(chapters, c.page) ?? (c.title.trim() || String(c.page)));
-      return out;
+    // the wall's columns (wall.ts, as the CSS lays them: `--cols`)
+    const [cols, setCols] = useState(3);
+    const rooms = useMemo<Room[]>(() => {
+      const starts = chapterLevel(chapters);
+      const at = [...new Map(starts.filter((r) => r.page >= 1 && r.page <= numPages).map((r) => [r.page, r])).values()].sort(
+        (a, b) => a.page - b.page,
+      );
+      const out: Room[] = [];
+      const from = (n: number, to: number) => Array.from({ length: Math.max(0, to - n + 1) }, (_, i) => n + i);
+      if (!at.length || at[0].page > 1) out.push({ title: null, pages: from(1, (at[0]?.page ?? numPages + 1) - 1) });
+      at.forEach((r, i) =>
+        out.push({ title: r.title.trim() || null, pages: from(r.page, (at[i + 1]?.page ?? numPages + 1) - 1) }),
+      );
+      return out.filter((r) => r.pages.length);
     }, [chapters, numPages]);
+    // 2.7.6.1: rooms shorter than a row hang side by side while they fit in one, each under its own
+    // title; a room of a row or more has the wall's width to itself
+    const shelves = useMemo(() => {
+      const out: Room[][] = [];
+      let row: Room[] = [];
+      let used = 0;
+      for (const r of rooms) {
+        const n = r.pages.length;
+        if (n < cols && used + n <= cols) {
+          row.push(r);
+          used += n;
+          continue;
+        }
+        if (row.length) out.push(row);
+        row = n < cols ? [r] : [];
+        used = n < cols ? n : 0;
+        if (n >= cols) out.push([r]);
+      }
+      if (row.length) out.push(row);
+      return out;
+    }, [rooms, cols]);
 
     // an EPUB page's text is set at the page's own size and shrunk to the frame's width
     useEffect(() => {
@@ -196,7 +225,7 @@ const Gallery = memo(
         io.disconnect();
         cancelAnimationFrame(raf);
       };
-    }, [pages, live, onCentre]);
+    }, [shelves, live, onCentre]);
 
     // 2.7.1: a piece off screen isn't laid out or drawn (content-visibility in index.css), so it needs
     // its height: the grid's own sums (wall.ts)
@@ -207,7 +236,10 @@ const Gallery = memo(
       const fit = () => {
         const cs = getComputedStyle(wall);
         const w = window.innerWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-        root.style.setProperty('--piece-h', `${wallGrid(w, aspect).pieceH.toFixed(2)}px`);
+        const g = wallGrid(w, aspect);
+        root.style.setProperty('--piece-h', `${g.pieceH.toFixed(2)}px`);
+        root.style.setProperty('--cols', String(g.cols));
+        setCols(g.cols);
       };
       fit();
       window.addEventListener('resize', fit);
@@ -348,12 +380,16 @@ const Gallery = memo(
       setMenu(false);
       const root = rootRef.current;
       const piece = root?.querySelector<HTMLElement>(`.gallery-piece[data-page="${page}"]`);
-      const first = root?.querySelector<HTMLElement>('.gallery-piece');
+      const first = root?.querySelector<HTMLElement>('.gallery-shelf');
       if (!root || !piece || !first) return;
       picked.current = true;
       setAt(page);
+      // a chapter's first page: its room's title comes to the top (its whole shelf, if it shares one)
+      const room = piece.closest<HTMLElement>('.gallery-room');
+      const el = room && Number(room.dataset.first) === page ? room.closest<HTMLElement>('.gallery-shelf')! : piece;
       const max = root.scrollHeight - root.clientHeight;
-      const to = Math.min(max, Math.max(0, piece.offsetTop - first.offsetTop));
+      const y = el.getBoundingClientRect().top - first.getBoundingClientRect().top;
+      const to = Math.min(max, Math.max(0, y));
       const gap = to - root.scrollTop;
       const far = root.clientHeight * 1.5;
       if (Math.abs(gap) > far) root.scrollTop = to - Math.sign(gap) * root.clientHeight * 0.75;
@@ -476,22 +512,38 @@ const Gallery = memo(
           )}
         </header>
         <div className="gallery-wall">
-          <div className="gallery-hang">
-            {pages.map((n) => (
-              <Piece
-                key={n}
-                n={n}
-                mark={marks.get(n)}
-                // the pages it opens on from the start; once the page has landed, near the screen
-                // (and the page you were on wherever it is)
-                want={warm.has(n) || (live && (n === current || near.has(n)))}
-                current={n === current}
-                thumb={thumb}
-                blocks={blocks}
-                onPick={onPick}
-              />
-            ))}
-          </div>
+          {shelves.map((shelf) => (
+            <div key={shelf[0].pages[0]} className="gallery-shelf" data-shared={shelf.length > 1 ? '' : undefined}>
+              {shelf.map((room) => (
+                <section
+                  key={room.pages[0]}
+                  className="gallery-room"
+                  data-first={room.pages[0]}
+                  aria-label={room.title ?? undefined}
+                  style={shelf.length > 1 ? ({ '--span': room.pages.length } as React.CSSProperties) : undefined}
+                >
+                  {/* a title-less room (pages before the first chapter) keeps the line when it
+                      shares a row, so its pages sit level with a titled neighbour's */}
+                  {(room.title || shelf.length > 1) && <h3 className="gallery-room-title">{room.title ?? ' '}</h3>}
+                  <div className="gallery-hang">
+                    {room.pages.map((n) => (
+                      <Piece
+                        key={n}
+                        n={n}
+                        // the pages it opens on from the start; once the page has landed, near the
+                        // screen (and the page you were on wherever it is)
+                        want={warm.has(n) || (live && (n === current || near.has(n)))}
+                        current={n === current}
+                        thumb={thumb}
+                        blocks={blocks}
+                        onPick={onPick}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
     );
@@ -514,15 +566,13 @@ function nearestPiece(root: HTMLElement, x: number, y: number) {
 /** One framed page and its plaque. */
 const Piece = memo(function Piece(props: {
   n: number;
-  /** 2.7.6: a chapter's first page: its chapter, on the plaque in place of the number */
-  mark?: string;
   want: boolean;
   current: boolean;
   thumb?: GalleryProps['thumb'];
   blocks?: GalleryProps['blocks'];
   onPick: (n: number) => void;
 }) {
-  const { n, mark, want, current, thumb, blocks, onPick } = props;
+  const { n, want, current, thumb, blocks, onPick } = props;
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     if (!want || !thumb) return;
@@ -538,8 +588,7 @@ const Piece = memo(function Piece(props: {
       data-page={n}
       className="gallery-piece no-callout"
       aria-current={current ? 'page' : undefined}
-      aria-label={mark ? `Page ${n}, ${mark}` : `Page ${n}`}
-      data-mark={mark ? '' : undefined}
+      aria-label={`Page ${n}`}
       onClick={() => onPick(n)}
     >
       <span className="gallery-frame">
@@ -562,7 +611,7 @@ const Piece = memo(function Piece(props: {
         )}
         {want && blocks && <Mini blocks={blocks(n)} />}
       </span>
-      <span className="gallery-plaque">{mark ?? n}</span>
+      <span className="gallery-plaque">{n}</span>
     </button>
   );
 });

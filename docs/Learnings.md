@@ -552,7 +552,10 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     containing block), so the menu and the scroll indicator hang from the sticky head instead.
     A long jump crosses all but the last screen at once, then glides, so the pictures between are
     never asked for. The indicator is drawn by Owl (WebKit's own one can't be held) and only takes
-    touches while it shows.
+    touches while it shows. 2.7.6.1 (pranjal: one grid "can be confusing", chapters should be
+    separate): rooms came back, so the fix moved to packing: rooms shorter than a row share one
+    (`shelves`), each under its own title on the wall's own columns (`--cols` from `wallGrid`).
+    Separation is worth a part row per chapter; it isn't worth a row per one-page chapter.
 
 ## 1. Scrolling, paging and zoom stutters
 

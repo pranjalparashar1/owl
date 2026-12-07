@@ -193,9 +193,13 @@ function ShelfBook({ book, onOpen, onMenu }: BookProps) {
       {...press}
       aria-label={`Open ${book.title}. ${statusLine(book, pct)}`}
     >
+      {pct > 0 && (
+        <div className="shelf-progress" aria-hidden>
+          <i style={{ width: `${pct}%` }} />
+        </div>
+      )}
       <div className="shelf-book relative aspect-[2/3] overflow-hidden rounded-[3px] bg-fill ring-1 ring-line transition-transform group-active:scale-[0.97]">
         <Cover book={book} small />
-        <CoverProgress pct={pct} thin />
       </div>
     </button>
   );

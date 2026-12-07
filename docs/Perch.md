@@ -74,6 +74,8 @@ true })`: Spread doesn't lay pages out). The chapter is the outline's chapter le
   a near-duplicate gives way to the stretch's next best. Long moments are cut at a clause with "…".
 - Book face at Spread's weight 340 (device Sans at 400 with Settings > Font Sans), on a hairline thread
   with accent dots, rising in one after another.
+- **2.7.6.31 (pranjal):** a dropdown. The first two moments show; the rest fold under "+N" and a
+  chevron (`So far dropdown`) and unfold to their height on the iOS curve, rising in one by one.
 - ~75 ms for a 38-page chapter in Node; iPhone untested. Test `tests/e2e/recap-2.7.6.3.spec.ts`,
   fixture `fixtures/make-recap.py`.
 

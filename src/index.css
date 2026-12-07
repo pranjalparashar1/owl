@@ -1927,3 +1927,29 @@ html.owl-scanning * {
   font-family: var(--font-sans);
   font-weight: 400;
 }
+/* 2.7.6.31 (pranjal): the rest of So far folds away; it unfolds to its height on the iOS curve */
+.so-far-rest {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 420ms var(--ease-ios);
+}
+.so-far-rest > ol {
+  min-height: 0;
+  overflow: hidden;
+}
+.so-far-rest[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+.so-far-rest li {
+  animation: none;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 300ms ease-out,
+    transform 420ms var(--ease-ios);
+  transition-delay: calc((var(--i) - 2) * 40ms);
+}
+.so-far-rest[data-open='true'] li {
+  opacity: 1;
+  transform: none;
+}

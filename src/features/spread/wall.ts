@@ -1,15 +1,15 @@
 /**
- * 2.7.2: the gallery wall's grid, as index.css lays it out (`.gallery-hang`: columns at least 92 px
- * wide and 18 px apart, rows 20 px apart; a piece is its frame, then 7 px and a 14 px plaque). Spread
+ * 2.7.2: the gallery wall's grid, as index.css lays it out (`.gallery-hang`: columns at least 96 px
+ * wide and 12 px apart, rows 14 px apart; a piece is its frame, then 5 px and a 13 px plaque; 2.7.6). Spread
  * reads it before the wall exists to know which pages it opens on, so their pictures are drawn while
  * the fingers are still closing.
  */
-const MIN_COL = 92;
-const COL_GAP = 18;
-const ROW_GAP = 20;
-const UNDER = 7 + 14;
+const MIN_COL = 96;
+const COL_GAP = 12;
+const ROW_GAP = 14;
+const UNDER = 5 + 13;
 /** the wall's side padding (index.css `.gallery-wall`, without a safe area) */
-const SIDE = 20;
+const SIDE = 14;
 
 /** Columns, their width and a piece's height on a wall `w` px wide (inside its padding). */
 export function wallGrid(w: number, aspect: number) {

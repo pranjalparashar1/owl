@@ -9,6 +9,13 @@
  * draws them); an EPUB's are its text set small. Only the pages near the screen are drawn, and
  * a page that scrolls far away lets its picture go, so a long book costs what a screen of it does.
  *
+ * 2.7.6 (pranjal: less blank wall, a scroll bar, chapters in place of the title): the pages hang
+ * in one grid, edge to edge through the book, so a one-page chapter (Cover, Contents) no longer
+ * leaves a row of empty wall and a title line; a chapter's first page says which chapter on its
+ * plaque. The head's title is the chapter on screen, and tapping it drops the reader's chapter
+ * menu: a pick glides the wall to that chapter and stays in the gallery. A slim iOS scroll
+ * indicator shows while the wall moves, and can be held and dragged through the book.
+ *
  * 2.7.1: the wall itself never moves in or out. Spread hangs it out of sight while the fingers
  * close (`shown` false), flies its own page into the frame and out of it, and fades the wall;
  * the wall only says where the frames are (`GalleryHandle`) and draws its pictures once the page
@@ -20,8 +27,11 @@
  * draws (IndexedDB), so a book's wall opens from storage the next time.
  */
 import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
-import { CloseIcon } from '../../components/icons';
+import { prefersReducedMotion, useFocusTrap } from '../../hooks/useFocusTrap';
+import { CloseIcon, ChevronDown } from '../../components/icons';
+import ChapterMenu from '../../components/ChapterMenu';
+import type { OutlineItem } from '../../components/readerTypes';
+import { chapterLabel, chapterLevel } from '../../lib/chapters';
 import type { Block } from './extract';
 import { Mover, HOME, scaledAbout } from './flight';
 import { wallGrid } from './wall';
@@ -31,8 +41,8 @@ export interface GalleryProps {
   numPages: number;
   /** the page on show in Spread (its folio) */
   current: number;
-  /** chapter starts (the outline's chapter level), each a room on the wall */
-  rooms: Array<{ title: string; page: number }>;
+  /** 2.7.6: the book's outline, as the reader's chapter menu lists it */
+  chapters: OutlineItem[];
   /** a frame's width / height */
   aspect: number;
   /** PDF: a page's picture (blob URL), drawn on demand; aborted when the page scrolls away */
@@ -76,13 +86,22 @@ const ENTER_RATIO = 1.25;
 const MINI_W = 360;
 const NONE: ReadonlySet<number> = new Set();
 
-type Room = { title: string | null; pages: number[] };
+/** 2.7.6: the scroll indicator: how long it stays after the wall stops, and its shortest thumb */
+const BAR_LINGER = 1200;
+const BAR_MIN = 40;
 
 // memo: Spread re-renders while it lays a picked page out under the wall; the wall needn't
 const Gallery = memo(
   forwardRef<GalleryHandle, GalleryProps>(function Gallery(props, ref) {
-    const { numPages, current, rooms: starts, aspect, thumb, blocks, shown, rest, live, onReady, onPick, onCentre } = props;
+    const { numPages, current, chapters, aspect, thumb, blocks, shown, rest, live, onReady, onPick, onCentre } = props;
     const rootRef = useRef<HTMLDivElement>(null);
+    const headRef = useRef<HTMLElement>(null);
+    const barRef = useRef<HTMLDivElement>(null);
+    // 2.7.6: the page on screen (the last of the top row), for the head's chapter; the menu
+    const [at, setAt] = useState(current);
+    const [menu, setMenu] = useState(false);
+    // after a pick, the head names the picked chapter until a finger moves the wall
+    const picked = useRef(false);
     const [near, setNear] = useState<ReadonlySet<number>>(() => new Set());
     // the pages it opens on, until the watch below has said which are near. 2.7.4: read from the
     // props each render, as a wall hung at rest is re-aimed when a pinch begins on another page
@@ -116,18 +135,16 @@ const Gallery = memo(
       [thumb],
     );
 
-    const rooms = useMemo<Room[]>(() => {
-      const at = [...new Map(starts.filter((r) => r.page >= 1 && r.page <= numPages).map((r) => [r.page, r])).values()].sort(
-        (a, b) => a.page - b.page,
-      );
-      const out: Room[] = [];
-      const from = (n: number, to: number) => Array.from({ length: Math.max(0, to - n + 1) }, (_, i) => n + i);
-      if (!at.length || at[0].page > 1) out.push({ title: null, pages: from(1, (at[0]?.page ?? numPages + 1) - 1) });
-      at.forEach((r, i) =>
-        out.push({ title: r.title.trim() || null, pages: from(r.page, (at[i + 1]?.page ?? numPages + 1) - 1) }),
-      );
-      return out.filter((r) => r.pages.length);
-    }, [starts, numPages]);
+    const pages = useMemo(() => Array.from({ length: numPages }, (_, i) => i + 1), [numPages]);
+    // a chapter's first page names its chapter on its plaque ("Chapter 3", "Contents"), as the
+    // reader's bar does
+    const marks = useMemo(() => {
+      const out = new Map<number, string>();
+      for (const c of chapterLevel(chapters))
+        if (c.page >= 1 && c.page <= numPages && !out.has(c.page))
+          out.set(c.page, chapterLabel(chapters, c.page) ?? (c.title.trim() || String(c.page)));
+      return out;
+    }, [chapters, numPages]);
 
     // an EPUB page's text is set at the page's own size and shrunk to the frame's width
     useEffect(() => {
@@ -179,7 +196,7 @@ const Gallery = memo(
         io.disconnect();
         cancelAnimationFrame(raf);
       };
-    }, [rooms, live, onCentre]);
+    }, [pages, live, onCentre]);
 
     // 2.7.1: a piece off screen isn't laid out or drawn (content-visibility in index.css), so it needs
     // its height: the grid's own sums (wall.ts)
@@ -210,10 +227,139 @@ const Gallery = memo(
     // Escape goes back to the page you were on
     useEffect(() => {
       if (!shown) return;
-      const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onPick(current);
+      // with the chapter menu down, Escape closes the menu (its own key), not the gallery
+      const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !menu && onPick(current);
       window.addEventListener('keydown', onKey);
       return () => window.removeEventListener('keydown', onKey);
-    }, [shown, onPick, current]);
+    }, [shown, onPick, current, menu]);
+
+    // ---- 2.7.6: the head's chapter and the scroll indicator follow the wall (one read a frame)
+    useEffect(() => {
+      const root = rootRef.current;
+      const head = headRef.current;
+      const bar = barRef.current;
+      if (!root || !head || !bar || !shown) return;
+      const thumbEl = bar.firstElementChild as HTMLElement;
+      let raf = 0;
+      let hide = 0;
+      let trackH = 0;
+      let thumbH = BAR_MIN;
+      const size = () => {
+        trackH = bar.clientHeight;
+        const k = root.clientHeight / Math.max(1, root.scrollHeight);
+        thumbH = Math.min(trackH, Math.max(BAR_MIN, trackH * k));
+        thumbEl.style.height = `${thumbH}px`;
+      };
+      const place = () => {
+        const max = root.scrollHeight - root.clientHeight;
+        const f = max > 0 ? Math.min(1, Math.max(0, root.scrollTop / max)) : 0;
+        thumbEl.style.transform = `translate3d(0, ${(f * (trackH - thumbH)).toFixed(1)}px, 0)`;
+        if (picked.current) return;
+        // the top row's last page: a chapter that starts in that row is the one on screen
+        const y = head.getBoundingClientRect().bottom + 24;
+        const r = root.getBoundingClientRect();
+        let n = 0;
+        for (const x of [r.right - 40, r.right - 70, r.left + r.width / 2]) {
+          const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('.gallery-piece');
+          if (el) {
+            n = Number(el.dataset.page);
+            break;
+          }
+        }
+        if (n) setAt(n);
+      };
+      const show = (ms = BAR_LINGER) => {
+        bar.dataset.on = '';
+        window.clearTimeout(hide);
+        hide = window.setTimeout(() => {
+          if (bar.dataset.held === undefined) delete bar.dataset.on;
+        }, ms);
+      };
+      const onScroll = () => {
+        if (!bar.dataset.held) show();
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          place();
+        });
+      };
+      // a finger on the wall hands the head back to what's on screen
+      const onTouch = (e: TouchEvent) => {
+        if (!(e.target as HTMLElement).closest?.('.chapter-menu')) picked.current = false;
+      };
+      size();
+      place();
+      // shown as the wall opens, so it's found, then it fades like iOS's
+      show(BAR_LINGER + 600);
+      const ro = new ResizeObserver(() => {
+        size();
+        place();
+      });
+      ro.observe(root);
+      ro.observe(root.querySelector('.gallery-wall')!);
+      root.addEventListener('scroll', onScroll, { passive: true });
+      root.addEventListener('touchstart', onTouch, { passive: true });
+      return () => {
+        ro.disconnect();
+        root.removeEventListener('scroll', onScroll);
+        root.removeEventListener('touchstart', onTouch);
+        cancelAnimationFrame(raf);
+        window.clearTimeout(hide);
+        delete bar.dataset.on;
+      };
+    }, [shown]);
+
+    // held, the indicator drags the wall through the book (top of its track = the first page)
+    const grabBar = (e: React.PointerEvent<HTMLDivElement>) => {
+      const root = rootRef.current;
+      const bar = barRef.current;
+      if (!root || !bar || bar.dataset.on === undefined) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const el = e.currentTarget;
+      el.setPointerCapture(e.pointerId);
+      picked.current = false;
+      bar.dataset.held = '';
+      const thumbEl = bar.firstElementChild as HTMLElement;
+      const track = bar.getBoundingClientRect();
+      const thumbH = thumbEl.offsetHeight;
+      const t0 = thumbEl.getBoundingClientRect().top;
+      const grip = Math.min(thumbH, Math.max(0, e.clientY - t0));
+      const move = (ev: PointerEvent) => {
+        const f = (ev.clientY - grip - track.top) / Math.max(1, track.height - thumbH);
+        root.scrollTop = Math.min(1, Math.max(0, f)) * (root.scrollHeight - root.clientHeight);
+      };
+      const up = () => {
+        el.removeEventListener('pointermove', move);
+        el.removeEventListener('pointerup', up);
+        el.removeEventListener('pointercancel', up);
+        delete bar.dataset.held;
+        // let it fade as after a scroll
+        root.dispatchEvent(new Event('scroll'));
+      };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    };
+
+    // a chapter picked from the menu: the wall glides there (a long way is crossed at once, then the
+    // last screen glides, so the pictures between are never asked for)
+    const goTo = (page: number) => {
+      setMenu(false);
+      const root = rootRef.current;
+      const piece = root?.querySelector<HTMLElement>(`.gallery-piece[data-page="${page}"]`);
+      const first = root?.querySelector<HTMLElement>('.gallery-piece');
+      if (!root || !piece || !first) return;
+      picked.current = true;
+      setAt(page);
+      const max = root.scrollHeight - root.clientHeight;
+      const to = Math.min(max, Math.max(0, piece.offsetTop - first.offsetTop));
+      const gap = to - root.scrollTop;
+      const far = root.clientHeight * 1.5;
+      if (Math.abs(gap) > far) root.scrollTop = to - Math.sign(gap) * root.clientHeight * 0.75;
+      root.scrollTo({ top: to, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    };
+    const label = chapterLabel(chapters, at) ?? props.title;
 
     // ---- two fingers spread over a page take you into it; the wall follows them until then (on the
     // GPU: the gallery is one layer, scaled about the fingers)
@@ -282,8 +428,27 @@ const Gallery = memo(
         aria-hidden={shown ? undefined : true}
         style={{ '--frame-aspect': aspect } as React.CSSProperties}
       >
-        <header className="gallery-head">
-          <h2 className="min-w-0 flex-1 truncate font-serif text-[19px] font-semibold tracking-tight">{props.title}</h2>
+        <header ref={headRef} className="gallery-head">
+          {chapters.length ? (
+            <button
+              data-part="Gallery title"
+              onClick={() => setMenu((o) => !o)}
+              aria-haspopup="menu"
+              aria-expanded={menu}
+              aria-label={`${label}. Chapters`}
+              className="-ml-1 flex min-w-0 items-center gap-1.5 rounded-full py-1.5 pl-1 pr-2 active:opacity-50"
+            >
+              <h2 className="min-w-0 truncate font-serif text-[19px] font-semibold tracking-tight">{label}</h2>
+              <ChevronDown
+                size={14}
+                className="shrink-0 opacity-50"
+                style={{ transform: menu ? 'rotate(180deg)' : 'none', transition: 'transform 300ms var(--ease-ios)' }}
+              />
+            </button>
+          ) : (
+            <h2 className="min-w-0 truncate font-serif text-[19px] font-semibold tracking-tight">{props.title}</h2>
+          )}
+          <span className="flex-1" />
           <button
             data-part="Gallery close"
             onClick={() => onPick(current)}
@@ -294,28 +459,39 @@ const Gallery = memo(
               <CloseIcon size={16} />
             </span>
           </button>
+          {/* 2.7.6: iOS's scroll indicator, on the right edge below the head; hold it to drag */}
+          <div ref={barRef} className="gallery-bar" aria-hidden>
+            <div data-part="Gallery bar" className="gallery-bar-thumb" onPointerDown={grabBar}>
+              <i />
+            </div>
+          </div>
+          {menu && (
+            <ChapterMenu
+              items={chapters}
+              page={at}
+              under={{ top: headRef.current?.offsetHeight ?? 56 }}
+              onClose={() => setMenu(false)}
+              onPick={goTo}
+            />
+          )}
         </header>
         <div className="gallery-wall">
-          {rooms.map((room) => (
-            <section key={room.pages[0]} className="gallery-room" aria-label={room.title ?? undefined}>
-              {room.title && <h3 className="gallery-room-title">{room.title}</h3>}
-              <div className="gallery-hang">
-                {room.pages.map((n) => (
-                  <Piece
-                    key={n}
-                    n={n}
-                    // the pages it opens on from the start; once the page has landed, near the screen
-                    // (and the page you were on wherever it is)
-                    want={warm.has(n) || (live && (n === current || near.has(n)))}
-                    current={n === current}
-                    thumb={thumb}
-                    blocks={blocks}
-                    onPick={onPick}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
+          <div className="gallery-hang">
+            {pages.map((n) => (
+              <Piece
+                key={n}
+                n={n}
+                mark={marks.get(n)}
+                // the pages it opens on from the start; once the page has landed, near the screen
+                // (and the page you were on wherever it is)
+                want={warm.has(n) || (live && (n === current || near.has(n)))}
+                current={n === current}
+                thumb={thumb}
+                blocks={blocks}
+                onPick={onPick}
+              />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -338,13 +514,15 @@ function nearestPiece(root: HTMLElement, x: number, y: number) {
 /** One framed page and its plaque. */
 const Piece = memo(function Piece(props: {
   n: number;
+  /** 2.7.6: a chapter's first page: its chapter, on the plaque in place of the number */
+  mark?: string;
   want: boolean;
   current: boolean;
   thumb?: GalleryProps['thumb'];
   blocks?: GalleryProps['blocks'];
   onPick: (n: number) => void;
 }) {
-  const { n, want, current, thumb, blocks, onPick } = props;
+  const { n, mark, want, current, thumb, blocks, onPick } = props;
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     if (!want || !thumb) return;
@@ -360,7 +538,8 @@ const Piece = memo(function Piece(props: {
       data-page={n}
       className="gallery-piece no-callout"
       aria-current={current ? 'page' : undefined}
-      aria-label={`Page ${n}`}
+      aria-label={mark ? `Page ${n}, ${mark}` : `Page ${n}`}
+      data-mark={mark ? '' : undefined}
       onClick={() => onPick(n)}
     >
       <span className="gallery-frame">
@@ -383,7 +562,7 @@ const Piece = memo(function Piece(props: {
         )}
         {want && blocks && <Mini blocks={blocks(n)} />}
       </span>
-      <span className="gallery-plaque">{n}</span>
+      <span className="gallery-plaque">{mark ?? n}</span>
     </button>
   );
 });

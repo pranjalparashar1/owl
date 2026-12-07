@@ -1665,37 +1665,75 @@ html.owl-scanning * {
 .gallery-x {
   background: color-mix(in srgb, var(--gallery-ink) 12%, transparent);
 }
+.chapter-menu-under {
+  transform-origin: 24px 0;
+}
+/* 2.7.6: iOS's scroll indicator: a 3 px pill at the right edge, under the head, seen while the
+   wall moves; held, it widens and drags the wall (its touch area is wider than it looks) */
+.gallery-bar {
+  position: absolute;
+  top: 100%;
+  right: max(1px, env(safe-area-inset-right));
+  height: calc(100dvh - 100% - env(safe-area-inset-bottom) - 8px);
+  width: 28px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s var(--ease-ios);
+}
+.gallery-bar[data-on] {
+  opacity: 1;
+  transition-duration: 0.12s;
+}
+.gallery-bar-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 28px;
+  min-height: 40px;
+  touch-action: none;
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+}
+.gallery-bar[data-on] .gallery-bar-thumb {
+  pointer-events: auto;
+}
+.gallery-bar-thumb > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 3px;
+  width: 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--gallery-ink) 38%, transparent);
+  transition:
+    width 0.2s var(--ease-ios),
+    background-color 0.2s var(--ease-ios);
+}
+.gallery-bar[data-held] .gallery-bar-thumb > i {
+  width: 7px;
+  background: color-mix(in srgb, var(--gallery-ink) 55%, transparent);
+}
 .gallery-wall {
-  padding: 4px max(20px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 40px) max(20px, env(safe-area-inset-left));
+  padding: 6px max(14px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 28px) max(14px, env(safe-area-inset-left));
 }
-.gallery-room + .gallery-room {
-  margin-top: 34px;
-}
-/* wall text: the chapter's title, as a room's title is set beside its pictures */
-.gallery-room-title {
-  margin: 0 0 14px;
-  font-family: var(--font-book);
-  font-size: 15px;
-  line-height: 20px;
-  font-style: italic;
-  font-weight: 400;
-  color: color-mix(in srgb, var(--gallery-ink) 72%, transparent);
-}
+/* 2.7.6 (pranjal: less blank wall): one grid through the whole book, no room breaks or title
+   lines (a chapter's first page names it on its plaque), tighter gaps and wider frames.
+   wall.ts keeps the same numbers. */
 .gallery-hang {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 20px 18px;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 14px 12px;
 }
 .gallery-piece {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   /* 2.7.1: off screen, a piece is a box of its height (Gallery's --piece-h), not laid out, styled or
      drawn: hanging 600 pages costs what a screen of them does. The padding keeps the frame's ring and
      shadow inside the piece's own paint (which content-visibility clips); the margin takes it back. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 92px auto var(--piece-h, 170px);
+  contain-intrinsic-size: auto 96px auto var(--piece-h, 170px);
   padding: 10px;
   margin: -10px;
   -webkit-tap-highlight-color: transparent;
@@ -1739,11 +1777,20 @@ html.owl-scanning * {
     0 12px 22px -10px var(--gallery-shadow);
 }
 .gallery-plaque {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-family: var(--font-sans);
   font-size: 11px;
-  line-height: 14px;
+  line-height: 13px;
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--gallery-ink) 60%, transparent);
+}
+/* 2.7.6: a chapter's first page: its chapter in the wall's ink */
+.gallery-piece[data-mark] .gallery-plaque {
+  color: var(--gallery-ink);
+  font-weight: 600;
 }
 .gallery-piece[aria-current] .gallery-plaque {
   color: var(--gallery-accent);

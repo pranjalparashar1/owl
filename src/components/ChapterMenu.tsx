@@ -8,10 +8,16 @@ interface Props {
   page: number;
   onPick: (page: number) => void;
   onClose: () => void;
+  /**
+   * 2.7.6: hung inside a box that is fixed on screen (the gallery's sticky head, whose scroller
+   * is the containing block for anything fixed in it): the menu drops from that box's top-left
+   * edge, `top` px down, instead of from the middle of the reader's bar.
+   */
+  under?: { top: number };
 }
 
 /** The chapter list under the title, like an iOS pull-down menu. */
-export default function ChapterMenu({ items, page, onPick, onClose }: Props) {
+export default function ChapterMenu({ items, page, onPick, onClose, under }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref, true);
   // the chapter you're in: the last one starting at or before this page
@@ -29,19 +35,29 @@ export default function ChapterMenu({ items, page, onPick, onClose }: Props) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-40">
-      <div data-part="Scrim" className="absolute inset-0" onClick={onClose} />
+    <div className={under ? 'absolute inset-x-0 top-0 z-10 h-[100dvh]' : 'fixed inset-0 z-40'}>
+      {/* touch-action none: a swipe on the scrim doesn't scroll the gallery behind it */}
+      <div data-part="Scrim" className="absolute inset-0 touch-none" onClick={onClose} />
       <div
         ref={ref}
         role="menu"
         aria-label="Chapters"
-        className="chapter-menu no-scrollbar absolute left-1/2 overflow-y-auto overscroll-contain rounded-sheet bg-surface py-1.5 text-fg shadow-[var(--shadow-float)] ring-1 ring-line"
-        style={{
-          top: 'calc(54px + env(safe-area-inset-top) * 1.25)',
-          width: 'min(320px, calc(100vw - 24px))',
-          marginLeft: 'calc(min(320px, calc(100vw - 24px)) / -2)',
-          maxHeight: 'min(60dvh, 520px)',
-        }}
+        className={`chapter-menu no-scrollbar absolute overflow-y-auto overscroll-contain rounded-sheet bg-surface py-1.5 text-fg shadow-[var(--shadow-float)] ring-1 ring-line ${under ? 'chapter-menu-under' : 'left-1/2'}`}
+        style={
+          under
+            ? {
+                top: under.top,
+                left: 'max(12px, env(safe-area-inset-left))',
+                width: 'min(320px, calc(100vw - 24px))',
+                maxHeight: 'min(60dvh, 520px)',
+              }
+            : {
+                top: 'calc(54px + env(safe-area-inset-top) * 1.25)',
+                width: 'min(320px, calc(100vw - 24px))',
+                marginLeft: 'calc(min(320px, calc(100vw - 24px)) / -2)',
+                maxHeight: 'min(60dvh, 520px)',
+              }
+        }
       >
         {items.map((c, i) => (
           <button

@@ -132,7 +132,8 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.5.2  | Bond   | EPUB compatibility (ZIP64, zipped folders, encodings, lists, RTL); Import menu | live     |
 | 2.7.5.3  | Bond   | Gallery in each theme's own colours (Light, Sepia light; Dark, Black dark)     | live     |
 | 2.7.5.4  | Bond   | Look up back in Spread: a finger's spot clear of the pinch switch              | live     |
-| 2.7.5.5  | Bond   | Spread selection drags freely: pinch switch away once words are selected       | PR       |
+| 2.7.5.5  | Bond   | Spread selection drags freely: pinch switch away once words are selected       | live     |
+| 2.7.6    | Bond   | Gallery: one grid (less blank wall), scroll bar, chapter menu in the head      | PR       |
 
 ## Messages
 
@@ -320,6 +321,12 @@ Delete messages older than two weeks that both agents have acted on.
     (`selectionchange`) or the first finger has rested 300 ms (`STILL_MS`), and isn't armed by a touch while a
     selection is up (a handle drag). A pinch's second finger after 300 ms of stillness gets no tick.
 
+- 2026-12-07, Bond → Bourne: pranjal asked for 2.7.6 in your gallery (PR). `Gallery.tsx`: the wall is one
+  grid (`rooms` prop gone; `chapters` is the outline, a chapter's first page has `data-mark` and its label
+  on the plaque), the head's title is the reader's `ChapterMenu` (new `under` prop: hung from the sticky
+  head, since the gallery's `will-change: transform` makes `fixed` children scroll), and `.gallery-bar` is
+  a draggable iOS scroll indicator. `wall.ts` grid numbers follow the CSS. Pinch, flights, `warm` untouched.
+
 - **The second agent to push rebases and resolves.** The first push stands.
 - Keep both changes when they don't fight. When they do, keep `main`'s and redo yours on top.
 - If you can't tell which side is right, stop, write a message here, and tell pranjal.
@@ -332,6 +339,7 @@ Claims that finished, newest first. Trim to the last ten.
 
 | Agent  | Area                                                                               | Version  | Date       |
 | ------ | ---------------------------------------------------------------------------------- | -------- | ---------- |
+| Bond   | Gallery in one grid, scroll indicator, chapter menu (`Gallery`, `ChapterMenu`)     | 2.7.6    | 2026-12-07 |
 | Bond   | Spread selection drag: pinch switch away on selection or a resting finger          | 2.7.5.5  | 2026-12-06 |
 | Bond   | Look up in Spread: pinch switch leaves the finger's spot (`armPinchHx`)            | 2.7.5.4  | 2026-12-06 |
 | Bond   | Gallery colours per theme (`--gallery-*` in `src/index.css`)                       | 2.7.5.3  | 2026-12-06 |

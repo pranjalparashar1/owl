@@ -102,6 +102,7 @@ async function readWords(d: PDFDocumentProxy, alive: () => boolean): Promise<Boo
 
 /** 2.7: loaded on the first pinch */
 const Gallery = lazy(() => import('./Gallery'));
+const NO_CHAPTERS: OutlineItem[] = [];
 
 /** PDF pages per section (fewer at a chapter's end). Small, so a book opens fast. */
 const CHUNK = 6;
@@ -2265,7 +2266,7 @@ const SpreadReader = memo(
               title={props.book.title}
               numPages={numPages}
               current={gallery.current}
-              rooms={levelRef.current}
+              chapters={outline ?? NO_CHAPTERS}
               aspect={gallery.aspect}
               thumb={isEpub ? undefined : galleryThumb}
               blocks={isEpub ? galleryBlocks : undefined}

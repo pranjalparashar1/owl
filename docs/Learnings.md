@@ -541,6 +541,19 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     and met the switch. The switch now goes once words are selected (`selectionchange`) or the
     finger has rested `STILL_MS` (300 ms), and a touch with a selection up (a handle) never arms it.
 
+61. **Blank wall comes from structure, not spacing** (2.7.6, Bond, pranjal: "reduce the blank space
+    in gallery"). On a phone the wall is three columns, so every chapter room ended on a part row
+    and began under a title line: front matter (Cover, Contents, Dedication, one page each) cost a
+    title and two empty frames per page. One grid through the book, a chapter named on its first
+    page's plaque, removes those rows; tighter gaps (12/14 px, 14 px sides) make each frame 8% wider
+    at the same pages a screen. The head now names
+    the chapter on screen and drops the reader's own `ChapterMenu` (`under`): inside the gallery a
+    `position: fixed` child is fixed to the scroller (its `will-change: transform` makes it the
+    containing block), so the menu and the scroll indicator hang from the sticky head instead.
+    A long jump crosses all but the last screen at once, then glides, so the pictures between are
+    never asked for. The indicator is drawn by Owl (WebKit's own one can't be held) and only takes
+    touches while it shows.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

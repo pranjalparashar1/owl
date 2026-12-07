@@ -96,12 +96,12 @@ test('pinching the page closed hangs the book on a wall; a tap goes to that page
   expect((await folio(page)).folio).toBe(before.folio);
 });
 
-test('an EPUB hangs its pages as text, under its chapters', async ({ page }) => {
+test('an EPUB hangs its pages as text, its chapters named', async ({ page }) => {
   await openInSpread(page, path.join(FIX, 'lantern.epub'));
   await pinch(page, 240, 90);
   const gallery = page.getByRole('dialog', { name: /^Gallery/ });
   await expect(gallery).toBeVisible();
-  await expect(gallery.locator('.gallery-room-title').first()).toBeVisible();
+  await expect(gallery.locator('.gallery-piece[data-mark]').first()).toBeVisible();
   await expect(gallery.locator('.gallery-mini', { hasText: /\w{3,}/ }).first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator(OPEN_WALL)).toHaveCount(0);

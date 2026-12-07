@@ -557,6 +557,19 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     (`shelves`), each under its own title on the wall's own columns (`--cols` from `wallGrid`).
     Separation is worth a part row per chapter; it isn't worth a row per one-page chapter.
 
+62. **pdf.js's text layer only fits whole runs; the words inside drift off the print** (2.7.6.32,
+    Bond, pranjal: "letters at the end of words are being dropped", the f of "Shroff"). The
+    selection was the whole word; only its highlight was short. TextLayer sets each run in a
+    stand-in font (Times, Helvetica) and stretches the run (`--scale-x`) to the printed width, so
+    the ends line up and everything between drifts with the two fonts' differences. A book's ff
+    is one glyph, narrower than two stand-in f's, so a word ending in a ligature lost about a
+    letter of highlight. Classic now reads the page's operator list once its text layer is up
+    (`alignText.ts`) and gives each word a `span.tw` whose letter-spacing (in em, so pdf.js can
+    still rescale) makes it start and end where its glyphs do; the run's total width is kept.
+    It runs only while no selection touches the page, since rebuilding the spans breaks a Range
+    held over the old text nodes (tests wait for `.textLayer[data-aligned]`). Spread was never
+    affected: its words are real text in Literata.
+
 ## 1. Scrolling, paging and zoom stutters
 
 | #   | Symptom                                                                                              | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Version     |

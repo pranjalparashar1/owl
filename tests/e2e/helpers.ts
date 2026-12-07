@@ -162,18 +162,34 @@ export async function closeSettings(page: Page) {
 
 /** Programmatic text selection on the PDF text layer (what a long-press does on iOS). */
 export async function selectWord(page: Page, word: string, pageNum?: number) {
+  // 2.7.6.32: after the words are lined up with the print (alignText rebuilds the spans)
+  await expect(
+    page.locator(`${pageNum ? `.pdf-page[data-page="${pageNum}"] ` : ''}.textLayer[data-aligned]`).first(),
+  ).toBeAttached();
   await page.evaluate(
     ([w, n]) => {
-      const scope = n ? `.pdf-page[data-page="${n}"] .textLayer span` : '.textLayer span';
+      // 2.7.6.32: a span's words may sit in spans of their own (alignText), so offsets go by text node
+      const scope = n ? `.pdf-page[data-page="${n}"] .textLayer span:not(.tw)` : '.textLayer span:not(.tw)';
       const span = [...document.querySelectorAll(scope)].find((s) => s.textContent?.includes(w as string))!;
-      const node = span.firstChild!;
-      const i = node.textContent!.indexOf(w as string);
+      const i = span.textContent!.indexOf(w as string);
       const r = document.createRange();
-      r.setStart(node, i);
-      r.setEnd(node, i + (w as string).length);
+      r.setStart(...textAt(span, i));
+      r.setEnd(...textAt(span, i + (w as string).length));
       getSelection()!.removeAllRanges();
       getSelection()!.addRange(r);
       document.dispatchEvent(new Event('selectionchange'));
+      function textAt(el: Element, off: number): [Node, number] {
+        const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let t: Node | null;
+        let last: Node = el;
+        while ((t = tw.nextNode())) {
+          const len = t.textContent!.length;
+          if (off <= len) return [t, off];
+          off -= len;
+          last = t;
+        }
+        return [last, last.textContent?.length ?? 0];
+      }
     },
     [word, pageNum ?? 0],
   );
@@ -257,6 +273,8 @@ export async function goToPage(page: Page, n: number) {
   await scrubTo(page, n);
   await expect.poll(() => currentPage(page)).toBe(n);
   await expect(page.locator(`.pdf-page[data-page="${n}"] .textLayer span`).first()).toBeAttached();
+  // 2.7.6.32: and its words lined up with the print (alignText), which rebuilds the spans
+  await expect(page.locator(`.pdf-page[data-page="${n}"] .textLayer[data-aligned]`)).toBeAttached();
 }
 
 /** 2.0.3: the top bar's Clip button clips what's selected (the Clip pill is gone). */

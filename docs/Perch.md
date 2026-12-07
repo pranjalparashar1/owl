@@ -57,6 +57,26 @@ true })`: Spread doesn't lay pages out). The chapter is the outline's chapter le
 - **In this book** counts a full name's lone surname and first name pages too. The index is read
   again (`PERCH_V` 2); the store's shape is unchanged (no IDB version change).
 
+## 0.2 2.7.6.3 "So far" (pranjal: readers of dense prose forget how a chapter began)
+
+- **So far**, at the top of the Perch list: the chapter's key sentences from its first page to the
+  page _before_ the one being read, in order, each with its page number; a tap closes the drawer and
+  goes there (the back chip returns). Nothing on or after the current page is read into it, so no
+  spoilers; on a chapter's first page there is no So far.
+- **On device, extractive** (pranjal chose it over a Claude-written recap, 2026-12-07): the author's own
+  sentences, never invented; offline, private, no key. `features/perch/recap.ts`, run in the Perch
+  worker with the chapter's names in the same `chapter` request (one round trip). Sentences across a
+  page break belong to the page they start on; dialogue, half-quotations, questions, captions and
+  fragments drop out. Score = TextRank over TF-IDF overlap + the chapter's recurring names (a full
+  name also as its surname) + a name's first appearance + introductions ("The engineer was Tomas
+  Reyne") + happening verbs; a sentence that leans on the one before ("This meant…", "The cost he
+  gave…") scores lower. One moment per equal stretch of the chapter so far (one per page read, 2–9),
+  a near-duplicate gives way to the stretch's next best. Long moments are cut at a clause with "…".
+- Book face at Spread's weight 340 (device Sans at 400 with Settings > Font Sans), on a hairline thread
+  with accent dots, rising in one after another.
+- ~75 ms for a 38-page chapter in Node; iPhone untested. Test `tests/e2e/recap-2.7.6.3.spec.ts`,
+  fixture `fixtures/make-recap.py`.
+
 ## 1. What stays in Owl 1.x (the lookup part)
 
 Only the part of X-Ray that made **lookups** better is kept, and it needs no index, worker or setting:

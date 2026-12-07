@@ -312,7 +312,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
     const bookTerms = [book.title, book.author ?? ''].filter(Boolean);
     clearTextSelection();
     setPageTerms([]);
-    setPerch((p) => ({ chapter, from, entities: null, record: p?.record ?? null, book: bookTerms }));
+    setPerch((p) => ({ chapter, from, entities: null, recap: null, record: p?.record ?? null, book: bookTerms }));
     setLookupReq((r) => ({ query: '', id: (r?.id ?? 0) + 1, perch: true }));
     const reader = readerRef.current;
     try {
@@ -322,10 +322,10 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
       // text only: Spread reads it without laying the pages out (the chapter can be 40 pages)
       for (let n = page; n >= from; n--)
         pages.push({ page: n, text: await reader.getPageText(n, { plain: true }).catch(() => '') });
-      const entities = await (await client).extractChapter(book.id, pages, bookTerms);
-      if (seq === perchSeq.current) setPerch((p) => (p ? { ...p, entities } : p));
+      const { entities, recap } = await (await client).extractChapter(book.id, pages, bookTerms);
+      if (seq === perchSeq.current) setPerch((p) => (p ? { ...p, entities, recap } : p));
     } catch {
-      if (seq === perchSeq.current) setPerch((p) => (p ? { ...p, entities: [] } : p));
+      if (seq === perchSeq.current) setPerch((p) => (p ? { ...p, entities: [], recap: [] } : p));
     }
     if (stopIndex.current || !total) return;
     const { startIndexing } = await import('../features/perch/indexer');
@@ -487,7 +487,11 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   const barBase = 'no-callout fixed inset-x-0 z-30 border-line bg-reader-bar will-change-transform';
 
   return (
-    <div className="reader-shell fixed inset-0 overflow-hidden" style={{ background: 'var(--reader-bg)' }}>
+    <div
+      className="reader-shell fixed inset-0 overflow-hidden"
+      data-face={settings.typeface}
+      style={{ background: 'var(--reader-bg)' }}
+    >
       {/* 2.5.5.1 (pranjal): while Settings is open the page behind it takes no touch, selection or focus */}
       <div className="absolute inset-0" inert={settingsOpen}>
         <Suspense fallback={null}>

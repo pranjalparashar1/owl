@@ -1874,3 +1874,56 @@ html.owl-scanning * {
 .sp-view[data-pinch] .sp-book {
   box-shadow: 0 12px 32px -6px var(--gallery-shadow);
 }
+
+/* 2.7.6.3 Perch "So far": the chapter's moments on a hairline thread, in the book's face at
+   Spread's weight (340), rising in one after another as the list arrives */
+.so-far {
+  position: relative;
+}
+.so-far::before {
+  content: '';
+  position: absolute;
+  left: 9.5px;
+  top: 18px;
+  bottom: 18px;
+  width: 1px;
+  background: var(--hairline, color-mix(in srgb, var(--fg) 14%, transparent));
+}
+.so-far li {
+  animation: so-far-in 460ms var(--ease-ios) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+.so-far-beat {
+  position: relative;
+}
+.so-far-beat::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 15.9px; /* the first line's middle: 8 px padding + 21.7 / 2 - 3 */
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.so-far-text {
+  font-family: var(--book-face, var(--font-book));
+  font-weight: 340;
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+@keyframes so-far-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Settings > Font: Sans reads the moments in the device's face, at the weight that matches */
+.reader-shell[data-face='sans'] .so-far-text {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}

@@ -1,7 +1,7 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { pdfjs, type PDFDocumentProxy } from '../lib/pdfjs';
-import { pageTextFromItems } from '../lib/terms';
+import { readPageText } from '../lib/pageText';
 import type { ReaderTheme } from '../types';
 import { PAGE_BG, tintCanvas } from '../lib/tint';
 import { pageImageMatrices, toCanvasSpace } from '../lib/pageImages';
@@ -1523,8 +1523,7 @@ const PdfReader = memo(
     const getPageText = useCallback(
       async (n: number, opts?: { idle?: boolean; plain?: boolean }): Promise<string> => {
         if (!doc || n < 1 || n > doc.numPages) throw new Error('No such page');
-        const read = async () =>
-          pageTextFromItems((await (await doc.getPage(n)).getTextContent()).items as Array<{ str?: string }>);
+        const read = async () => readPageText(await doc.getPage(n));
         // 2.6 Perch's book index: the idle slot, after every render and only once the reader is still
         if (opts?.idle)
           return new Promise<string>((resolve, reject) =>

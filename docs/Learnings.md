@@ -569,6 +569,11 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     It runs only while no selection touches the page, since rebuilding the spans breaks a Range
     held over the old text nodes (tests wait for `.textLayer[data-aligned]`). Spread was never
     affected: its words are real text in Literata.
+    2.7.6.33: the dropped letters pranjal meant were in Perch's So far ("Musk ew to New York"):
+    Perch and Look up read a page's raw pdf.js text, which never had Spread's ligature repair.
+    `readPageText` (lib/pageText.ts) runs repairText when a page has a hole, and joins items that
+    touch on their line ("Street" "fi" "ght"). PERCH_V 3 rebuilds saved book indexes ("Shro" had
+    become a name). Rule: every reader of PDF text goes through readPageText or Spread's flows.
 
 ## 1. Scrolling, paging and zoom stutters
 

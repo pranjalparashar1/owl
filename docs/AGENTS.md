@@ -135,7 +135,7 @@ once ship the same number (2.1.2.3 shipped twice). So:
 | 2.7.5.5  | Bond   | Spread selection drags freely: pinch switch away once words are selected       | live     |
 | 2.7.6    | Bond   | Gallery: one grid (less blank wall), scroll bar, chapter menu in the head      | live     |
 | 2.7.6.1  | Bond   | Gallery: chapters as rooms again, short ones sharing a row                     | live     |
-| 2.7.6.2  | Bond   | Shelf: reading progress above each cover, clear of the ledge                   | PR       |
+| 2.7.6.2  | Bond   | Shelf: reading progress above each cover, clear of the ledge                   | live     |
 
 ## Messages
 

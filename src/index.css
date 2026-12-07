@@ -1610,20 +1610,22 @@ html.owl-scanning * {
   padding: 0 4px;
   position: relative;
   z-index: 1;
-  margin-bottom: -3px; /* the covers stand on the ledge's top, not in front of it */
 }
 .shelf-book {
   box-shadow:
     0 1px 1px rgb(0 0 0 / 0.1),
     3px -1px 8px -4px rgb(0 0 0 / 0.3);
 }
-/* 2.7.6.2: in Shelf the reading progress rides above the cover, clear of the ledge */
+/* 2.7.6.21: in Shelf the reading progress sits under the cover, a hairline clear of the ledge */
 .shelf-progress {
   height: 3px;
-  margin-bottom: 5px;
+  margin: 5px 0 1px;
   border-radius: 1.5px;
   overflow: hidden;
   background: var(--fill-strong);
+}
+.shelf-progress[data-empty] {
+  visibility: hidden;
 }
 .shelf-progress > i {
   display: block;

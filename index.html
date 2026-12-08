@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Owl" />
+    <meta name="theme-color" content="#1c1917" />
+    <meta name="description" content="Read PDF books with tap-to-lookup photos, summaries and maps." />
+    <link rel="icon" type="image/svg+xml" href="/owl/favicon.svg" />
+    <link rel="apple-touch-icon" href="/owl/apple-touch-icon.png" />
+    <title>Owl</title>
+    <script>
+      // 2.0.3.7: the theme before the first paint. React set it after, so every launch and every
+      // update's reload painted one frame without the theme's colours (a white flash in Black).
+      try {
+        var t = JSON.parse(localStorage.getItem('owl.settings.v1') || '{}').theme;
+        document.documentElement.dataset.theme = ['light', 'sepia', 'dark', 'black'].indexOf(t) < 0 ? 'light' : t;
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
+    <script type="module" crossorigin src="/owl/assets/index-D-7xhrv2.js"></script>
+    <link rel="stylesheet" crossorigin href="/owl/assets/index-L4lFhzTa.css">
+  <link rel="manifest" href="/owl/manifest.webmanifest"></head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

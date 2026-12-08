@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { currentPage, goToPage, importAtlas, openAtlas, showReaderBars } from './helpers';
 
-/** 2.5.1: fixes from docs/audits/2.5-audit.md (H2, H3, the EPUB sanitising check, M3, M13). */
+/** 2.5.1: fixes from the 2.5 audit (H2, H3, the EPUB sanitising check, M3, M13; in git history). */
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 /** Runs `fn` on Owl's database in the page: (db, done) => call done(result). */

@@ -6,7 +6,7 @@ import type { BookRecord, ReaderTheme } from '../types';
 import type { Settings } from '../lib/settings';
 import { deleteBook, listBooks, pruneOldThumbs } from '../db/libraryDb';
 import { importBook } from '../services/importBook';
-import { prefersReducedMotion, useFocusTrap } from '../hooks/useFocusTrap';
+import { prefersReducedMotion, useFocusTrap, useEscape } from '../hooks/useFocusTrap';
 import SettingsPanel from './SettingsPanel';
 import { GearIcon, MoreIcon, OwlMark, PlusIcon, TrashIcon } from './icons';
 
@@ -238,11 +238,7 @@ function BookRow({ book, onOpen, onMenu }: BookProps) {
 }
 
 function ConfirmDelete({ book, onCancel, onConfirm }: { book: BookRecord; onCancel: () => void; onConfirm: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
+  useEscape(onCancel);
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref, true);
   return (

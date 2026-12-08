@@ -1,44 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { ATLAS, CHRONICLE } from './helpers';
-
-/** 2.7.4: a wall hung at rest (out of sight, not painted) is still in the page; this is the one in use */
-const OPEN_WALL = ".gallery:not([data-standby='rest'])";
+import { ATLAS, CHRONICLE, FIX, OPEN_WALL, openInSpread, pinch } from './helpers';
 
 /** 2.7: Storage back, library views, and Spread's gallery (pinch the page closed). */
-const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
-
-async function openInSpread(page: Page, file: string) {
-  await page.addInitScript(() => {
-    if (!localStorage.getItem('owl.settings.v1'))
-      localStorage.setItem('owl.settings.v1', JSON.stringify({ theme: 'light', readingMode: 'spread', textSize: 2 }));
-  });
-  await page.goto('/');
-  await page.locator('input[type=file]').first().setInputFiles(file);
-  await page
-    .getByRole('button', { name: /^Open / })
-    .first()
-    .click();
-  await expect(page.locator('.sp-flow > *').first()).toBeAttached();
-  await page.waitForFunction(() => !document.querySelector('.sp-view[data-busy]'));
-}
-
-/** Two fingers from `from` px apart to `to`, centred, in `steps` moves (Chromium's touch input). */
-async function pinch(page: Page, from: number, to: number, steps = 12) {
-  const cdp = await page.context().newCDPSession(page);
-  const at = (d: number) => [
-    { x: 196 - d / 2, y: 420, id: 0 },
-    { x: 196 + d / 2, y: 420, id: 1 },
-  ];
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
-  for (let i = 1; i <= steps; i++) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from + ((to - from) * i) / steps) });
-    await page.waitForTimeout(20);
-  }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await cdp.detach();
-}
 
 const folio = (page: Page) =>
   page.evaluate(() => {

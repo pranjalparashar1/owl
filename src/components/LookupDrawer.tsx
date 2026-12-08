@@ -11,7 +11,7 @@ import {
   type LookupResponse,
 } from '../services/wikipedia';
 import LookupCard, { WebSearch } from './LookupCard';
-import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useFocusTrap, useEscape } from '../hooks/useFocusTrap';
 import { BackIcon, CloseIcon, PlusIcon, SearchIcon } from './icons';
 
 // 2.6 Perch: its views load with the first Owl button tap, never with a plain lookup
@@ -168,12 +168,7 @@ export default function LookupDrawer({ request, orientation, onClose, pageTerms,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request?.id]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  useEscape(onClose, open);
 
   // ---- drag: portrait = up to full screen / down to half / down to close; landscape = swipe right to close
   useEffect(() => {

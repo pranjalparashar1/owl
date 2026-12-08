@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getBookFile } from '../../db/libraryDb';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useFocusTrap, useEscape } from '../../hooks/useFocusTrap';
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import type { BookRecord, ClipRange, ReaderTheme } from '../../types';
 import { CloseIcon } from '../../components/icons';
@@ -110,11 +110,7 @@ export default function ExportSheet({ book, range, doc, passage, theme, onClose,
   const label = spanLabel(range);
   const cite: Citation = useMemo(() => ({ title: book.title, author: book.author, range }), [book, range]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   // ---- image: the content is built once per style, theme and width (the slow part: rendering
   // pages or setting type), then framed again for every highlight change.

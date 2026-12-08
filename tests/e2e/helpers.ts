@@ -1,16 +1,17 @@
-import { expect, type Page, type Route } from '@playwright/test';
+import { expect, type CDPSession, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ATLAS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'atlas.pdf');
+export const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+export const ATLAS = path.join(FIX, 'atlas.pdf');
 export const ATLAS_PAGES = 300;
 
 /** "Owl 2.0.3.9" from package.json's "2.0.3-9", so a version bump needs no test edits. */
 const PKG = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
 export const OWL_VERSION = `Owl ${PKG.version.replace('-', '.')}`;
 /** 12 pages of prose with names, coined terms, running headers and a paragraph across pages 5→6. */
-export const CHRONICLE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'chronicle.pdf');
+export const CHRONICLE = path.join(FIX, 'chronicle.pdf');
 
 /** Mutable Wikipedia mock: tests flip `mode` / `version` between steps. */
 export interface WikiMock {
@@ -308,4 +309,52 @@ export async function withPortraitInsets(page: Page) {
       .replace(/env\(safe-area-inset-(left|right)\)/g, '0px');
     await route.fulfill({ response: res, body: css });
   });
+}
+
+/** A gallery wall hung at rest (out of sight, not painted) is still in the page; this is the one in use. */
+export const OPEN_WALL = ".gallery:not([data-standby='rest'])";
+
+/** Waits for Spread's first page to be laid out. */
+export async function spreadReady(page: Page) {
+  await expect(page.locator('.sp-flow > *').first()).toBeAttached();
+  await page.waitForFunction(() => !document.querySelector('.sp-view[data-busy]'));
+}
+
+/** Opens `file` (a fixture's name or a path) in Spread, in `theme` unless settings are already saved. */
+export async function openInSpread(page: Page, file: string, theme = 'light') {
+  await page.addInitScript((t) => {
+    if (!localStorage.getItem('owl.settings.v1'))
+      localStorage.setItem('owl.settings.v1', JSON.stringify({ theme: t, readingMode: 'spread', textSize: 2 }));
+  }, theme);
+  await page.goto('/');
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(path.isAbsolute(file) ? file : path.join(FIX, file));
+  await page
+    .getByRole('button', { name: /^Open / })
+    .first()
+    .click();
+  await spreadReady(page);
+}
+
+/** Two fingers `d` px apart, centred on the screen at y 420. */
+export const fingers = (d: number) => [
+  { x: 196 - d / 2, y: 420, id: 0 },
+  { x: 196 + d / 2, y: 420, id: 1 },
+];
+/** Moves two fingers that are down from `from` to `to` px apart in `steps` (Chromium's touch input). */
+export async function closeFingers(cdp: CDPSession, page: Page, from: number, to: number, steps: number, wait = 20) {
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(from + ((to - from) * i) / steps) });
+    await page.waitForTimeout(wait);
+  }
+}
+/** A whole two-finger pinch from `from` to `to` px apart. */
+export async function pinch(page: Page, from: number, to: number, steps = 12, wait = 20) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(from) });
+  await closeFingers(cdp, page, from, to, steps, wait);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
 }

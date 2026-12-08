@@ -1,47 +1,16 @@
-import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-/** 2.7.4: a wall hung at rest (out of sight, not painted) is still in the page; this is the one in use */
-const OPEN_WALL = ".gallery:not([data-standby='rest'])";
+import { expect, test } from '@playwright/test';
+import { closeFingers, fingers, OPEN_WALL, openInSpread } from './helpers';
 
 /**
  * 2.7.1 (pranjal: the pinch into the gallery stuttered; use the phone's graphics engine). The page
  * moves by Web Animations only (no style transform is ever written), the wall is hung before the
  * fingers let go, and a page picked on the wall is laid out before it flies out.
  */
-const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 type Spy = { writes: string[]; lifts: Array<{ folio: number; gallery: boolean }> };
 
-async function openInSpread(page: Page) {
-  await page.addInitScript(() => {
-    if (!localStorage.getItem('owl.settings.v1'))
-      localStorage.setItem('owl.settings.v1', JSON.stringify({ theme: 'light', readingMode: 'spread', textSize: 2 }));
-  });
-  await page.goto('/');
-  await page.locator('input[type=file]').first().setInputFiles(path.join(FIX, 'novel.pdf'));
-  await page
-    .getByRole('button', { name: /^Open / })
-    .first()
-    .click();
-  await expect(page.locator('.sp-flow > *').first()).toBeAttached();
-  await page.waitForFunction(() => !document.querySelector('.sp-view[data-busy]'));
-}
-
-const at = (d: number) => [
-  { x: 196 - d / 2, y: 420, id: 0 },
-  { x: 196 + d / 2, y: 420, id: 1 },
-];
-async function close(cdp: CDPSession, page: Page, from: number, to: number, steps: number) {
-  for (let i = 1; i <= steps; i++) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from + ((to - from) * i) / steps) });
-    await page.waitForTimeout(20);
-  }
-}
-
 test('the page flies into its frame and out of it on the GPU', async ({ page }) => {
-  await openInSpread(page);
+  await openInSpread(page, 'novel.pdf');
   for (let i = 0; i < 3; i++) {
     await page.mouse.click(360, 420);
     await page.waitForTimeout(420);
@@ -72,8 +41,8 @@ test('the page flies into its frame and out of it on the GPU', async ({ page }) 
   const spy = () => page.evaluate(() => (window as unknown as { __spy: Spy }).__spy);
 
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(240) });
-  await close(cdp, page, 240, 150, 8);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(240) });
+  await closeFingers(cdp, page, 240, 150, 8);
   // mid-pinch: the wall is already hung, out of sight and out of reach; the page is a layer moved by
   // animations, its style transform untouched
   const hung = page.locator('.gallery[data-standby]');
@@ -86,7 +55,7 @@ test('the page flies into its frame and out of it on the GPU', async ({ page }) 
     moving: el.getAnimations().some((a) => (a.effect as KeyframeEffect).getKeyframes().some((k) => 'transform' in k)),
   }));
   expect(mid).toEqual({ transform: '', willChange: 'transform', moving: true });
-  await close(cdp, page, 150, 90, 4);
+  await closeFingers(cdp, page, 150, 90, 4);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
   const gallery = page.getByRole('dialog', { name: /^Gallery/ });

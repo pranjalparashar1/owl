@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { clearLookups, clearPagePictures, storageReport, type StorageReport } from '../db/libraryDb';
-import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useFocusTrap, useEscape } from '../hooks/useFocusTrap';
 import { CloseIcon } from './icons';
 
 export function formatBytes(bytes: number) {
@@ -41,11 +41,7 @@ export default function StorageSheet({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     void load();
   }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   const clear = async () => {
     if (!confirm) return;

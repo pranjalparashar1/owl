@@ -1,24 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { openInSpread } from './helpers';
 
 /** 2.1.2.4 (pranjal): after the Look up pill showed in Spread, nothing but selecting text worked;
  * and the pill covered words selected near the foot of the screen. */
-const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
-async function openNovelInSpread(page: Page) {
-  await page.addInitScript(() =>
-    localStorage.setItem('owl.settings.v1', JSON.stringify({ theme: 'light', readingMode: 'spread', textSize: 2 })),
-  );
-  await page.goto('/');
-  await page.locator('input[type=file]').first().setInputFiles(path.join(FIX, 'novel.pdf'));
-  await page
-    .getByRole('button', { name: /^Open / })
-    .first()
-    .click();
-  await expect(page.locator('.sp-flow > *').first()).toBeAttached();
-  await page.waitForFunction(() => !document.querySelector('.sp-view[data-busy]'));
-}
+const openNovelInSpread = (page: Page) => openInSpread(page, 'novel.pdf');
 const screenNo = (page: Page) =>
   page.evaluate(() => (window as unknown as { __owlSpread: { screen: { current: number } } }).__owlSpread.screen.current);
 

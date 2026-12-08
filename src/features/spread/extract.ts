@@ -11,6 +11,7 @@ import type { PDFPageProxy } from '../../lib/pdfjs';
 import type { ScanInfo } from './scan';
 import { repairText } from './ligatures';
 import { bookBody, bookKeepsHyphen, isRepeat, isUrl } from './vocab';
+import { OPS, mul, type Matrix, type OpList } from '../../lib/ops';
 
 export interface Run {
   t: string;
@@ -123,15 +124,7 @@ export interface Rect {
 
 // ---------------------------------------------------------------- gathering (pdf.js side)
 
-type M = [number, number, number, number, number, number];
-const mul = (m: M, n: ArrayLike<number>): M => [
-  m[0] * n[0] + m[2] * n[1],
-  m[1] * n[0] + m[3] * n[1],
-  m[0] * n[2] + m[2] * n[3],
-  m[1] * n[2] + m[3] * n[3],
-  m[0] * n[4] + m[2] * n[5] + m[4],
-  m[1] * n[4] + m[3] * n[5] + m[5],
-];
+type M = Matrix;
 const apply = (m: M, x: number, y: number) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 function boxOf(m: M, x0: number, y0: number, x1: number, y1: number): Rect {
   const pts = [apply(m, x0, y0), apply(m, x1, y0), apply(m, x0, y1), apply(m, x1, y1)];
@@ -140,31 +133,10 @@ function boxOf(m: M, x0: number, y0: number, x1: number, y1: number): Rect {
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }
 
-// pdf.js OPS codes (stable in 4.x–5.x)
-const SAVE = 10,
-  RESTORE = 11,
-  TRANSFORM = 12,
-  FILL_RGB = 59,
-  FORM_BEGIN = 74,
-  FORM_END = 75,
-  GROUP_BEGIN = 76,
-  GROUP_END = 77,
-  ANNOT_BEGIN = 80,
-  ANNOT_END = 81,
-  IMAGE = 85,
-  INLINE_IMAGE = 86,
-  IMAGE_REPEAT = 88,
-  PATH = 91,
-  CLIP = 29,
-  EO_CLIP = 30,
-  SHADING = 62;
+const { SAVE, RESTORE, TRANSFORM, FILL_RGB, FORM_BEGIN, FORM_END, GROUP_BEGIN, GROUP_END, ANNOT_BEGIN, ANNOT_END } = OPS;
+const { IMAGE, INLINE_IMAGE, IMAGE_REPEAT, PATH, CLIP, EO_CLIP, SHADING } = OPS;
 const PAINT = new Set([20, 21, 22, 23, 24, 25, 26, 27]);
 const FILL_ONLY = new Set([22, 23]);
-
-interface OpList {
-  fnArray: ArrayLike<number>;
-  argsArray: unknown[];
-}
 
 /** Images and drawn paths, in viewport space. White fills (paper, boxes behind text) don't count. */
 export function marksFrom(ops: OpList, vt: M, pageArea: number): { marks: Rect[]; imageCover: number } {

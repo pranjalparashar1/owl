@@ -1,24 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { openInSpread } from './helpers';
 
 /** 2.1 Spread mode: the text set as book pages, turned sideways. */
-const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
-
-async function openInSpread(page: Page, file: string) {
-  await page.addInitScript(() => {
-    if (!localStorage.getItem('owl.settings.v1'))
-      localStorage.setItem('owl.settings.v1', JSON.stringify({ theme: 'light', readingMode: 'spread', textSize: 2 }));
-  });
-  await page.goto('/');
-  await page.locator('input[type=file]').first().setInputFiles(path.join(FIX, file));
-  await page
-    .getByRole('button', { name: /^Open / })
-    .first()
-    .click();
-  await expect(page.locator('.sp-flow > *').first()).toBeAttached();
-  await page.waitForFunction(() => !document.querySelector('.sp-view[data-busy]'));
-}
 
 /** The words on the book page on screen (laid out inside its section's kept pages). */
 const words = (page: Page) =>

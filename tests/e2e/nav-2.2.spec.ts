@@ -1,24 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { importAtlas, openAtlas, openSettings, showReaderBars } from './helpers';
+import { importAtlas, openAtlas, openInSpread, openSettings, showReaderBars } from './helpers';
 
 /** 2.2 navigation: Spread's page shuttle on the folio; Classic's scrubber switch and Open in browser. */
-const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
-async function openInSpread(page: Page, file: string) {
-  await page.addInitScript(() => {
-    if (!localStorage.getItem('owl.settings.v1'))
-      localStorage.setItem('owl.settings.v1', JSON.stringify({ theme: 'light', readingMode: 'spread', textSize: 2 }));
-  });
-  await page.goto('/');
-  await page.locator('input[type=file]').first().setInputFiles(path.join(FIX, file));
-  await page
-    .getByRole('button', { name: /^Open / })
-    .first()
-    .click();
-  await expect(page.locator('.sp-flow > *').first()).toBeAttached();
-  await page.waitForFunction(() => !document.querySelector('.sp-view[data-busy]'));
+async function openHidden(page: Page, file: string) {
+  await openInSpread(page, file);
   // the reader bars open with the book and cover the folio: a tap in the middle hides them
   await page.mouse.click(195, 420);
   await page.waitForTimeout(500);
@@ -30,7 +16,7 @@ test(
   'holding the folio opens the book; pages are tied to the finger; the back chip returns',
   { tag: '@smoke' },
   async ({ page }) => {
-    await openInSpread(page, 'novel.pdf');
+    await openHidden(page, 'novel.pdf');
     const grip = await page.locator('.sp-grip').boundingBox();
     expect(grip!.width).toBeGreaterThanOrEqual(44);
     expect(grip!.height).toBeGreaterThanOrEqual(44);
@@ -74,7 +60,7 @@ test(
 );
 
 test('a quick tap on the folio still turns the page forward', async ({ page }) => {
-  await openInSpread(page, 'novel.pdf');
+  await openHidden(page, 'novel.pdf');
   const grip = (await page.locator('.sp-grip').boundingBox())!;
   await page.mouse.click(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.waitForTimeout(450);
@@ -98,7 +84,7 @@ test('Classic: the scrubber switch hides the scrubber and shows the native scrol
 });
 
 test('Spread: its own scrubber switch hides the scrubber, and Classic keeps its choice (2.2.9.13)', async ({ page }) => {
-  await openInSpread(page, 'novel.pdf');
+  await openHidden(page, 'novel.pdf');
   await page.mouse.click(195, 420); // the reader bars back
   await page.waitForTimeout(500);
   await expect(page.locator('[data-part="Scrubber"]')).toHaveCount(1);
@@ -115,7 +101,7 @@ test('Spread: its own scrubber switch hides the scrubber, and Classic keeps its 
 });
 
 test('dragging left riffles forward, right goes back (2.2.4: left and right only)', async ({ page }) => {
-  await openInSpread(page, 'novel.pdf');
+  await openHidden(page, 'novel.pdf');
   // start a few pages in, so there is room to go back
   for (let i = 0; i < 6; i++) {
     await page.mouse.click(360, 420);
@@ -137,7 +123,7 @@ test('dragging left riffles forward, right goes back (2.2.4: left and right only
 });
 
 test('pages laid out during a riffle are measured at full size (2.2.7)', async ({ page }) => {
-  await openInSpread(page, 'novel.pdf');
+  await openHidden(page, 'novel.pdf');
   const g = (await page.locator('.sp-grip').boundingBox())!;
   const x = g.x + g.width / 2;
   const y = g.y + g.height / 2;

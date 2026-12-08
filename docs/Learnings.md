@@ -574,6 +574,15 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     `readPageText` (lib/pageText.ts) runs repairText when a page has a hole, and joins items that
     touch on their line ("Street" "fi" "ght"). PERCH_V 3 rebuilds saved book indexes ("Shro" had
     become a name). Rule: every reader of PDF text goes through readPageText or Spread's flows.
+63. **There's no dead code to cut; size comes from features** (2.7.7, Bond, pranjal asked to halve the
+    code without breaking anything). The audit found no unused files, exports or CSS classes and 0.3%
+    duplicated source; trimming comments saved ~1% (they're short and mostly iOS reasons). pranjal
+    chose to keep every feature. What did go: stale docs (the 1.8.4 function audit, the 2.5 audit, 2.0.3
+    screenshots; all in git history), the four copies of pdf.js operator codes (`lib/ops.ts`: `OPS`,
+    `mul`, `numArgs`, `resync`), seven copies of the Escape-key effect (`useEscape`), and the tests'
+    copies of Spread's opening and the two-finger pinch (`openInSpread`, `pinch`, `fingers` in
+    `tests/e2e/helpers.ts`). Rule: reach for those helpers before writing a new one. 2.7.6.33 is kept
+    on the `backup/2.7.6.33` branch.
 
 ## 1. Scrolling, paging and zoom stutters
 

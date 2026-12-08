@@ -142,7 +142,7 @@ export interface Geometry {
   font: number;
 }
 
-function sliceRuns(runs: Run[], c0: number, c1: number): Run[] {
+export function sliceRuns(runs: Run[], c0: number, c1: number): Run[] {
   const out: Run[] = [];
   let at = 0;
   for (const r of runs) {

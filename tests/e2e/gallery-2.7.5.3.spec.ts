@@ -1,63 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { FIX, OPEN_WALL, openInSpread, pinch } from './helpers';
 
 /** 2.7.5.3: each theme's gallery is its own room: Light and Sepia light, Dark and Black dark. */
-const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
-const OPEN_WALL = ".gallery:not([data-standby='rest'])";
 
-async function openInSpread(page: Page, file: string, theme: string) {
-  await page.addInitScript((t) => {
-    if (!localStorage.getItem('owl.settings.v1'))
-      localStorage.setItem('owl.settings.v1', JSON.stringify({ theme: t, readingMode: 'spread', textSize: 2 }));
-  }, theme);
-  await page.goto('/');
-  await page.locator('input[type=file]').first().setInputFiles(file);
-  await page
-    .getByRole('button', { name: /^Open / })
-    .first()
-    .click();
-  await expect(page.locator('.sp-flow > *').first()).toBeAttached();
-  await page.waitForFunction(() => !document.querySelector('.sp-view[data-busy]'));
-}
-
-type Cdp = Awaited<ReturnType<ReturnType<Page['context']>['newCDPSession']>>;
-
-async function touches(
-  page: Page,
-  cdp: Cdp,
-  steps: Array<{ type: 'touchStart' | 'touchMove' | 'touchEnd'; pts: Array<{ x: number; y: number }> }>,
-) {
-  for (const s of steps) {
-    await cdp.send('Input.dispatchTouchEvent', { type: s.type, touchPoints: s.pts.map((p, id) => ({ ...p, id })) });
-    await page.waitForTimeout(24);
-  }
-}
-
-const pinchClosed = async (page: Page) => {
-  const cdp = await page.context().newCDPSession(page);
-  await touches(page, cdp, [
-    {
-      type: 'touchStart',
-      pts: [
-        { x: 76, y: 420 },
-        { x: 316, y: 420 },
-      ],
-    },
-    ...Array.from({ length: 12 }, (_, i) => {
-      const d = 240 - (150 * (i + 1)) / 12;
-      return {
-        type: 'touchMove' as const,
-        pts: [
-          { x: 196 - d / 2, y: 420 },
-          { x: 196 + d / 2, y: 420 },
-        ],
-      };
-    }),
-    { type: 'touchEnd', pts: [] },
-  ]);
-  await cdp.detach();
-};
+const pinchClosed = (page: Page) => pinch(page, 240, 90, 12, 24);
 
 const WALLS = {
   light: { bg: 'rgb(235, 229, 220)', ink: 'rgb(28, 25, 23)' },

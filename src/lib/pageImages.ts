@@ -1,33 +1,10 @@
 import type { PDFPageProxy } from './pdfjs';
 import { photoFromPixels, type ImageSource } from './tint';
+import { OPS, mul, type Matrix } from './ops';
 
-/** Affine matrix [a, b, c, d, e, f], the same layout as canvas `setTransform` and pdf.js. */
-export type Matrix = [number, number, number, number, number, number];
-
-// pdf.js OPS codes (stable across 2.x–5.x; see `OPS` in pdfjs-dist). Inlined so this module
-// doesn't pull the pdf.js runtime into the main chunk.
-const SAVE = 10;
-const RESTORE = 11;
-const TRANSFORM = 12;
-const FORM_BEGIN = 74;
-const FORM_END = 75;
-const GROUP_BEGIN = 76;
-const GROUP_END = 77;
-const ANNOT_BEGIN = 80;
-const ANNOT_END = 81;
-const IMAGE = 85;
-const INLINE_IMAGE = 86;
-const INLINE_IMAGE_GROUP = 87;
-const IMAGE_REPEAT = 88;
-
-const mul = (m: Matrix, n: ArrayLike<number>): Matrix => [
-  m[0] * n[0] + m[2] * n[1],
-  m[1] * n[0] + m[3] * n[1],
-  m[0] * n[2] + m[2] * n[3],
-  m[1] * n[2] + m[3] * n[3],
-  m[0] * n[4] + m[2] * n[5] + m[4],
-  m[1] * n[4] + m[3] * n[5] + m[5],
-];
+export type { Matrix };
+const { SAVE, RESTORE, TRANSFORM, FORM_BEGIN, FORM_END, GROUP_BEGIN, GROUP_END, ANNOT_BEGIN, ANNOT_END } = OPS;
+const { IMAGE, INLINE_IMAGE, INLINE_IMAGE_GROUP, IMAGE_REPEAT } = OPS;
 
 /**
  * A raster image the page paints: where (`m`, unit square to user space, or to canvas pixels

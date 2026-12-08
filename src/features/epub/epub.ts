@@ -34,7 +34,7 @@ export interface EpubBook extends EpubMeta {
   outline: OutlineItem[];
   /** the first page of each spine document: a new document starts a new page of the book */
   starts: number[];
-  /** 2.5.1: a fingerprint of how this book is cut into pages (H3 in docs/audits/2.5-audit.md).
+  /** 2.5.1: a fingerprint of how this book is cut into pages.
    * Pages are derived (PAGE_CHARS, the parser), so a saved page or clip is only good while this
    * matches the one it was saved with. */
   flow: string;

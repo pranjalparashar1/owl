@@ -54,3 +54,13 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
 
 export const prefersReducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** While `active`, the Escape key calls `onEscape`. */
+export function useEscape(onEscape: () => void, active = true) {
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onEscape();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onEscape, active]);
+}

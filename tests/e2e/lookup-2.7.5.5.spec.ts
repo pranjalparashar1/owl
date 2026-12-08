@@ -1,26 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { openInSpread } from './helpers';
 
 /** 2.7.5.4 (pranjal: "Lookup has been frozen in Spread"). Since 2.7.3 a finger on the page armed the
  * pinch's switch over the whole page, under that finger too, so iOS's long press found a switch,
  * not words: nothing was selected and Look up never came. The switch now leaves the finger's spot
  * to the words, and still lies where a pinch's second finger lands. */
-const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
-async function openNovel(page: Page) {
-  await page.addInitScript(() =>
-    localStorage.setItem('owl.settings.v1', JSON.stringify({ theme: 'light', readingMode: 'spread', textSize: 2 })),
-  );
-  await page.goto('/');
-  await page.locator('input[type=file]').first().setInputFiles(path.join(FIX, 'novel.pdf'));
-  await page
-    .getByRole('button', { name: /^Open / })
-    .first()
-    .click();
-  await expect(page.locator('.sp-flow > *').first()).toBeAttached();
-  await page.waitForFunction(() => !document.querySelector('.sp-view[data-busy]'));
-}
+const openNovel = (page: Page) => openInSpread(page, 'novel.pdf');
 const wordSpot = (page: Page) =>
   page.evaluate(() => {
     const p = [...document.querySelectorAll('.sp-flow p')].find((el) => {

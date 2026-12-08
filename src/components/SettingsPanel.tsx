@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useRef } from 'react';
+import { useFocusTrap, useEscape } from '../hooks/useFocusTrap';
 import type { ReaderTheme } from '../types';
 import {
   TEXT_SIZES,
@@ -91,12 +91,7 @@ export default function SettingsPanel(props: Props) {
   const spread = epub || settings.readingMode === 'spread';
   const scrubberOn = spread ? settings.spreadScrubber : settings.scrubber;
   const sizePct = Math.round((TEXT_SIZES[settings.textSize] / TEXT_SIZES[DEFAULT_TEXT_SIZE]) * 100);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  useEscape(onClose, open);
   const panelRef = useRef<HTMLElement>(null);
   useFocusTrap(panelRef, open);
 

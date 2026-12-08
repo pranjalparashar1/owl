@@ -127,6 +127,7 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
   // 2.5: an EPUB has no pages to show as they are: it's always read in Spread
   const epub = book.format === 'epub';
   const spread = epub || settings.readingMode === 'spread';
+  const ClipFor = spread ? ClipModeSpread : ClipMode;
   const [startAt, setStartAt] = useState<BookPoint | null>(null);
   const onMode = (mode: ReadingMode) => {
     if (mode === settings.readingMode) return;
@@ -702,19 +703,8 @@ export default function ReaderShell({ book, settings, onSettings, onBack }: Prop
         />
       )}
       <Suspense fallback={null}>
-        {clip && spread && (
-          <ClipModeSpread
-            reader={readerRef}
-            initial={clip.initial}
-            onCancel={() => setClip(null)}
-            onExport={(r) => {
-              setExportFrom('clip');
-              setExportRange(r);
-            }}
-          />
-        )}
-        {clip && !spread && (
-          <ClipMode
+        {clip && (
+          <ClipFor
             reader={readerRef}
             initial={clip.initial}
             onCancel={() => setClip(null)}

@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { deleteClip, getBookFile, listClips } from '../../db/libraryDb';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useFocusTrap, useEscape } from '../../hooks/useFocusTrap';
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import type { BookRecord, ClipRange, ClipRecord } from '../../types';
 import { CloseIcon, TrashIcon } from '../../components/icons';
@@ -67,11 +67,7 @@ export default function ClipsSheet({ book, doc, onGo, onExport, onClose, stale }
       .then(setClips)
       .catch(() => setClips([]));
   }, [bookId]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   return (
     <div

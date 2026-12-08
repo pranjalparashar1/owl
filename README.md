@@ -68,4 +68,4 @@ Notes:
 
 Not in 1.x, on purpose: accounts and sync, OCR for scanned PDFs, automatic (unasked) entity scanning, streaks and quiz export, PDF reflow, and the 2.x backlog (bring-your-own-key lookups, Book Atlas, breadcrumb trails, clean-text view).
 
-Docs: [`docs/Learnings.md`](docs/Learnings.md) (what caused every stutter, bug and error so far, and the rules they left), [`docs/Perch.md`](docs/Perch.md) (spec for Perch, the 2.x rebuild of X-Ray, removed in 1.8.4) and [`docs/function_audit.md`](docs/function_audit.md) (axiomatic design audit and what to delete next).
+Docs: [`docs/Learnings.md`](docs/Learnings.md) (what caused every stutter, bug and error so far, and the rules they left) and [`docs/Perch.md`](docs/Perch.md) (spec for Perch, the 2.x rebuild of X-Ray, removed in 1.8.4).

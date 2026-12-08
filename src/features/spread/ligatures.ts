@@ -6,6 +6,7 @@
  * text, with its width and sometimes its name, so: line the glyphs up with the text, find each
  * glyph that painted ink but gave no letters (a hole), work out what it was, and put it back.
  */
+import { MOVE_TEXT, NEXT_LINE, OPS, SHOW_TEXT, numArgs, resync, type OpList } from '../../lib/ops';
 
 export const LIGS: Record<string, string> = {
   '\ufb00': 'ff',
@@ -115,10 +116,6 @@ interface Glyph {
   isSpace?: boolean;
   originalCharCode?: number;
 }
-interface OpList {
-  fnArray: ArrayLike<number>;
-  argsArray: unknown[];
-}
 interface Hole {
   /** where it falls in the glyphs' key text */
   at: number;
@@ -134,17 +131,7 @@ interface Hole {
   R: string;
 }
 
-const SHOW_TEXT = new Set([44, 45, 46, 47]);
-const BEGIN_TEXT = 31;
-const SET_LEADING = 36; // TL
-const CHAR_SPACING = 33; // Tc
-const WORD_SPACING = 34; // Tw
-const MOVE_TEXT = new Set([40, 41]); // Td, TD: [tx, ty]
-const SET_MATRIX = 42; // Tm: [a, b, c, d, e, f]
-const NEXT_LINE = new Set([43, 46, 47]); // T* and the two quote operators
-const SET_FONT = 37;
-const ANNOT_BEGIN = 80;
-const ANNOT_END = 81;
+const { BEGIN_TEXT, SET_LEADING, CHAR_SPACING, WORD_SPACING, SET_MATRIX, SET_FONT, ANNOT_BEGIN, ANNOT_END } = OPS;
 // 4: wider than three f's, a Th in a display font (an italic f is narrow next to it)
 const CANDIDATES: Record<number, string[]> = { 1: ['f'], 2: ['fi', 'fl', 'ff', 'ft', 'Th'], 3: ['ffi', 'ffl', 'Th'], 4: ['Th'] };
 
@@ -183,10 +170,7 @@ function holesOf(ops: OpList): { keys: string; holes: Hole[] } {
     if (fn === ANNOT_BEGIN) annot++;
     else if (fn === ANNOT_END) annot = Math.max(0, annot - 1);
     if (annot) continue;
-    // pdf.js 5 packs Tm's six numbers into one typed array
-    const raw = argsArray[i] as ArrayLike<unknown> | null;
-    const a = (raw && raw.length === 1 && typeof raw[0] === 'object' ? raw[0] : raw) as ArrayLike<number> | null;
-    const n = (k: number, or = 0) => Number(a?.[k]) || or;
+    const n = numArgs(argsArray[i]);
     if (fn === SET_FONT) {
       font = String((argsArray[i] as unknown[])?.[0] ?? '');
       size = Math.abs(n(1));
@@ -314,26 +298,7 @@ export function repairText(strs: string[], ops: OpList | null): { strs: string[]
   // line the glyphs' keys up with the text's; the text may skip a glyph (pdf.js drops a glyph
   // painted twice in one place, for fake bold), so resync on a run of 3
   const map = new Int32Array(keys.length + 1).fill(-1);
-  let i = 0;
-  let j = 0;
-  const same = (a: number, b: number) => keys.slice(a, a + 3) === tk.slice(b, b + 3).join('');
-  while (i < keys.length && j < tk.length) {
-    if (keys[i] === tk[j]) {
-      map[i++] = j++;
-      continue;
-    }
-    let found = false;
-    for (let d = 1; d <= 40 && !found; d++) {
-      if (i + d < keys.length && same(i + d, j)) {
-        i += d;
-        found = true;
-      } else if (d <= 8 && j + d < tk.length && same(i, j + d)) {
-        j += d;
-        found = true;
-      }
-    }
-    if (!found) break;
-  }
+  const i = resync(keys, tk, (i, j) => (map[i] = j));
   if (i >= keys.length) map[keys.length] = tk.length; // past the end
   const choice = decide(holes);
   const join: boolean[] = [];

@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useLayoutEffect, useRef } from 'react';
+import { useFocusTrap, useEscape } from '../hooks/useFocusTrap';
 import type { OutlineItem } from './readerTypes';
 import { CheckIcon } from './icons';
 
@@ -28,11 +28,7 @@ export default function ChapterMenu({ items, page, onPick, onClose, under }: Pro
   useLayoutEffect(() => {
     ref.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'center' });
   }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   return (
     <div className={under ? 'absolute inset-x-0 top-0 z-10 h-[100dvh]' : 'fixed inset-0 z-40'}>

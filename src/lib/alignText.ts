@@ -7,33 +7,19 @@
  * list says where every glyph is; each word of the text layer is spaced (letter-spacing) to start
  * and end where its glyphs do, so a selected word is highlighted from its first letter to its last.
  */
+import { MOVE_TEXT, NEXT_LINE, OPS, SHOW_TEXT, numArgs, resync, type OpList } from './ops';
 
 interface Glyph {
   unicode?: string;
   width?: number;
   isSpace?: boolean;
 }
-interface OpList {
-  fnArray: ArrayLike<number>;
-  argsArray: unknown[];
-}
 interface Item {
   str?: string;
   transform?: number[];
 }
 
-const SHOW_TEXT = new Set([44, 45, 46, 47]);
-const BEGIN_TEXT = 31;
-const CHAR_SPACING = 33;
-const WORD_SPACING = 34;
-const H_SCALE = 35;
-const SET_LEADING = 36;
-const SET_FONT = 37;
-const MOVE_TEXT = new Set([40, 41]);
-const SET_MATRIX = 42;
-const NEXT_LINE = new Set([43, 46, 47]);
-const ANNOT_BEGIN = 80;
-const ANNOT_END = 81;
+const { BEGIN_TEXT, CHAR_SPACING, WORD_SPACING, H_SCALE, SET_LEADING, SET_FONT, SET_MATRIX, ANNOT_BEGIN, ANNOT_END } = OPS;
 
 /** What lines glyphs up with text: letters, with spaces and invisible marks left out. */
 // eslint-disable-next-line no-control-regex -- control codes are what a lost ligature reads as
@@ -57,10 +43,7 @@ function glyphKeys(ops: OpList): { keys: string; x0: Float64Array; x1: Float64Ar
     if (fn === ANNOT_BEGIN) annot++;
     else if (fn === ANNOT_END) annot = Math.max(0, annot - 1);
     if (annot) continue;
-    // pdf.js 5 packs Tm's six numbers into one typed array
-    const raw = argsArray[i] as ArrayLike<unknown> | null;
-    const a = (raw && raw.length === 1 && typeof raw[0] === 'object' ? raw[0] : raw) as ArrayLike<number> | null;
-    const n = (k: number, or = 0) => Number(a?.[k]) || or;
+    const n = numArgs(argsArray[i]);
     if (fn === SET_FONT) size = Math.abs(Number((argsArray[i] as unknown[])?.[1]) || 0);
     else if (fn === CHAR_SPACING) tc = n(0);
     else if (fn === WORD_SPACING) tw = n(0);
@@ -116,26 +99,7 @@ export function charSpans(items: Item[], ops: OpList): Array<Array<[number, numb
   });
   // glyph key index for each text key (-1: none); resync on a run of 3, as repairText does
   const map = new Int32Array(tk.length).fill(-1);
-  const same = (a: number, b: number) => keys.slice(a, a + 3) === tk.slice(b, b + 3).join('');
-  let i = 0;
-  let j = 0;
-  while (i < keys.length && j < tk.length) {
-    if (keys[i] === tk[j]) {
-      map[j++] = i++;
-      continue;
-    }
-    let found = false;
-    for (let d = 1; d <= 40 && !found; d++) {
-      if (i + d < keys.length && same(i + d, j)) {
-        i += d;
-        found = true;
-      } else if (d <= 8 && j + d < tk.length && same(i, j + d)) {
-        j += d;
-        found = true;
-      }
-    }
-    if (!found) break;
-  }
+  resync(keys, tk, (i, j) => (map[j] = i));
   const out: Array<Array<[number, number] | null> | null> = items.map((it) => Array((it.str ?? '').length).fill(null));
   const bad = new Set<number>();
   for (let t = 0; t < tk.length; t++) {

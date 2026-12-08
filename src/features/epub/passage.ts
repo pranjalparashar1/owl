@@ -5,6 +5,7 @@
  */
 import type { ClipRange } from '../../types';
 import type { PageFlow, Run } from '../spread/extract';
+import { sliceRuns } from '../spread/book';
 import type { Block } from '../clip/text';
 
 const WORD = /[\p{L}\p{N}'’]/u;
@@ -29,18 +30,6 @@ function md(runs: Run[]): string {
   return out.replace(/\s+/g, ' ').trim();
 }
 
-function slice(runs: Run[], c0: number, c1: number): Run[] {
-  const out: Run[] = [];
-  let at = 0;
-  for (const r of runs) {
-    const a = Math.max(c0, at);
-    const b = Math.min(c1, at + r.t.length);
-    if (b > a) out.push({ ...r, t: r.t.slice(a - at, b - at) });
-    at += r.t.length;
-  }
-  return out;
-}
-
 export function epubPassage(flows: PageFlow[], range: ClipRange): Block[] {
   const out: Block[] = [];
   const { start, end } = range;
@@ -57,7 +46,7 @@ export function epubPassage(flows: PageFlow[], range: ClipRange): Block[] {
       while (c0 > 0 && WORD.test(text[c0 - 1]) && WORD.test(text[c0])) c0--;
       while (c1 < len && c1 > 0 && WORD.test(text[c1 - 1]) && WORD.test(text[c1])) c1++;
       if (c1 <= c0) continue;
-      const runs = slice(b.runs, c0, c1);
+      const runs = sliceRuns(b.runs, c0, c1);
       const plain = textOf(runs).replace(/\s+/g, ' ').trim();
       if (!plain) continue;
       const item = /^(•|\d+\.)\s/.test(plain);

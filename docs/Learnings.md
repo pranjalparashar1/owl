@@ -583,6 +583,15 @@ defaultHandled()`), so iOS doesn't scroll that touch; on touchend it returns tru
     copies of Spread's opening and the two-finger pinch (`openInSpread`, `pinch`, `fingers` in
     `tests/e2e/helpers.ts`). Rule: reach for those helpers before writing a new one. 2.7.6.33 is kept
     on the `backup/2.7.6.33` branch.
+64. **Ragged right isn't justified; only a justified line's short end closes a paragraph** (2.7.7.1,
+    Bond, pranjal: Napoleon p. 28 broke at "…the ones that have" / "survived and…" in Spread, one
+    paragraph in Classic and the PDF). `analyse` calls a column justified when most lines end at its
+    right edge, and there any line 2.5 letters short ends a paragraph. The edge allowed a body's width
+    (14 pt), and in ragged-right text most lines end that close, so the page passed as justified and
+    every line a long word pushed over (`survived`, `finished`) became its own indented paragraph.
+    Justified lines end within a fraction of a letter, so the test is now 0.3 of the body size; ragged
+    columns keep their old rule (a third of the column short). The captions fixture had the same false
+    breaks. Rule: a tolerance that decides a page's kind must be one that the other kind can't meet.
 
 ## 1. Scrolling, paging and zoom stutters
 

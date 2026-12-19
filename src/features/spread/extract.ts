@@ -816,7 +816,10 @@ export function analyse(input: PageInput): PageFlow {
       src.map((l) => l.x1),
       0.9,
     );
-    const flush = src.filter((l) => Math.abs(l.x1 - right) < body).length;
+    // 2.7.7.1 (pranjal, Napoleon p. 28): justified lines end together, within a fraction of a
+    // letter. A body's width (14 pt) let ragged-right text pass as justified, as most of its lines
+    // end that close to the edge, and then any line 2.5 letters short read as a paragraph's end
+    const flush = src.filter((l) => Math.abs(l.x1 - right) < body * 0.3).length;
     // 2.5.5.21 (pranjal, page 608): a page with too little text to find its margins (a chapter's
     // opener) took them from its own few lines, so its widest centred line ("Thursday, October 27,
     // 2022") set them and wasn't centred: it came out flush left. There a line is centred when it
@@ -917,6 +920,8 @@ export function analyse(input: PageInput): PageFlow {
         : cur.lines.length > 1 && cur.lines.every((c) => Math.abs(c.x0 - l.x0) < l.size * 0.5)
           ? Math.max(...cur.lines.map((c) => c.x1))
           : pm.right;
+      // a short line ends a paragraph: justified, 2.5 letters short of the edge; ragged right, where
+      // any line may end that short, a third of the column
       const prevShort = prev.x1 < edge - Math.max(l.size * 2.5, pm.justified ? 0 : (pm.right - pm.left) * 0.3);
       const sizeJump = Math.abs(l.size - prev.size) > body * 0.12;
       // centred lines stand alone, unless it's an evenly indented block (an abstract, a quote)
